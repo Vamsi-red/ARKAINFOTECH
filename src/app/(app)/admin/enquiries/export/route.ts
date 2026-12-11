@@ -1,0 +1,13 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getSession } from "@/lib/auth";
+import { findEnquiries, toCsv } from "@/lib/enquiry-query";
+
+export async function GET(req: NextRequest) {
+  const { profile } = await getSession();
+  if (profile?.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const p = req.nextUrl.searchParams;
+  const rows = await findEnquiries({ q: p.get("q") ?? "", status: p.get("status") ?? "", course: p.get("course") ?? "", from: p.get("from") ?? "", to: p.get("to") ?? "" }, 10000);
+  const csv = toCsv([["Received (IST)", "Name", "Phone", "Email", "Course", "Message", "Status", "Notes", "Source"],
+    ...rows.map((e) => [new Date(e.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }), e.name, e.phone, e.email, e.courses?.title ?? e.course_label, e.message, e.status, e.notes, e.source])]);
+  return new NextResponse(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="arka-enquiries-${new Date().toISOString().slice(0, 10)}.csv"`, "Cache-Control": "no-store" } });
+}

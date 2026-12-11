@@ -1,0 +1,173 @@
+import { getContent, waHello, waLink } from "@/lib/content";
+import { getCourses, getTestimonials, getTracks, inr, type Trainer } from "@/lib/catalog";
+import { U, WaBtn, initials } from "./ui";
+import EnquiryForm from "./EnquiryForm";
+import { allUpcomingBatches } from "@/lib/sales";
+
+export async function Testimonials({ title = "What our students say" }: { title?: string }) {
+  const quotes = await getTestimonials();
+  if (!quotes.length) return null;
+  return (
+    <section className="testi"><div className="wrap"><p className="eyebrow">Reviews</p>
+      <div className="top"><h2 className="h-sec reveal">{title}</h2><div className="ctrl"><div className="track-line"><i /></div>
+        <button className="arrow prev" aria-label="Previous" style={{ transform: "scaleX(-1)" }}><svg><use href="#arr" /></svg></button>
+        <button className="arrow next" aria-label="Next"><svg><use href="#arr" /></svg></button></div></div>
+      <div className="rail">{quotes.map((q) => (
+        <article className="quote" key={q.id}><svg><use href="#q" /></svg><blockquote>“{q.quote}”</blockquote>
+          <footer><div><b>{q.name}</b>{q.role}</div><span className="av" aria-hidden="true">{initials(q.name)}</span></footer></article>
+      ))}</div></div></section>
+  );
+}
+
+export async function Stats({ title = "Practical skills, built for work" }: { title?: string }) {
+  const { stats, home } = await getContent();
+  if (!stats.length) return null;
+  return (
+    <section className="stats yellow"><div className="wrap">
+      <div><p className="eyebrow">Why Arka</p><h2 className="h-sec reveal">{title}</h2><p className="lede">{home.hero_text}</p></div>
+      <div>{stats.map((s) => <div className="stat" key={s.label}><div className="num" data-v={s.value} aria-label={s.value} /><small>{s.label}</small></div>)}</div>
+    </div></section>
+  );
+}
+
+export async function Cta({ img = "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=2000&q=80" }: { img?: string }) {
+  const { home, contact } = await getContent();
+  return (
+    <section className="cta"><img data-par src={U(img, 2000)} alt="" /><div className="in-wrap">
+      <h2 className="reveal">{home.offer_title}</h2><p>{home.offer_text}</p>
+      <div className="btns"><a className="btn y" href="/courses">Buy a course</a><WaBtn href={waHello(contact)} cls="white" /></div>
+    </div></section>
+  );
+}
+
+export async function Enquiry({ courseId, title = "Send us an enquiry" }: { courseId?: string; title?: string }) {
+  const [courses, { contact }] = await Promise.all([getCourses(), getContent()]);
+  return (
+    <section className="news" id="enquire"><div className="wrap">
+      <div className="pimg"><img data-par src={U("https://images.unsplash.com/photo-1573164713988-8665fc963095?w=1200&q=80", 1200)} alt="" /></div>
+      <div><p className="eyebrow">Enquire</p><h2 className="h-sec reveal">{title}</h2>
+        <p className="lede">Tell us which course you are interested in. Our team will call or WhatsApp you with batch details and next steps.</p>
+        <EnquiryForm courses={courses.map((c) => ({ id: c.id, label: `${c.title} (${inr(c.fee)})` }))} defaultCourse={courseId} whatsapp={contact.whatsapp} />
+      </div></div></section>
+  );
+}
+
+export async function CompareTable() {
+  const { compare, contact } = await getContent();
+  const courses = await getCourses();
+  const price = (mode: string) => {
+    const c = courses.find((x) => x.mode === mode);
+    return c ? <>{c.original_fee ? <s className="muted">{inr(c.original_fee)}</s> : null} <b>{inr(c.fee)}</b></> : null;
+  };
+  return (
+    <>
+      <table><thead><tr><th></th><th>Self-Paced</th><th>Mentor-Led <span className="badge hot" style={{ marginLeft: 6 }}>Popular</span></th></tr></thead>
+        <tbody>{compare.map((r) => <tr key={r.label}><td><b>{r.label}</b></td><td>{r.self}</td><td>{r.mentor}</td></tr>)}
+          <tr><td><b>Price</b></td><td>{price("Self-Paced")}</td><td>{price("Mentor-Led")}</td></tr></tbody></table>
+      <div className="btn-row" style={{ marginTop: 22 }}>
+        <a className="btn" href="/courses?mode=Self-Paced">Self-Paced courses</a>
+        <a className="btn ghost" href="/courses?mode=Mentor-Led">Mentor-Led courses</a>
+        <WaBtn href={waLink(contact, "Hi Arka Infotech, I would like help choosing between Self-Paced and Mentor-Led.")} cls="ghost">Ask on WhatsApp</WaBtn>
+      </div>
+    </>
+  );
+}
+
+export function Trainers({ trainers, title = "Meet your trainers" }: { trainers: Trainer[]; title?: string }) {
+  if (!trainers.length) return null;
+  return (
+    <section className="pad wrap">
+      <div className="sec-head"><p className="eyebrow">Trainers</p><h2 className="h-sec reveal">{title}</h2><p className="lede">Learn from people who use these tools at work every day.</p></div>
+      <div className="trainers">{trainers.map((t) => (
+        <article className="trainer rise" key={t.id}>
+          {t.photo_url ? <img src={U(t.photo_url, 300)} alt={t.name} /> : <span className="av" aria-hidden="true">{initials(t.name)}</span>}
+          <h3>{t.name}</h3>{t.title ? <b style={{ color: "var(--blue)" }}>{t.title}</b> : null}<p>{t.bio}</p>
+          {t.linkedin_url ? <a className="link" href={t.linkedin_url} target="_blank" rel="noopener" style={{ textDecoration: "underline" }}>LinkedIn</a> : null}
+        </article>
+      ))}</div>
+    </section>
+  );
+}
+
+// "Recognised by" logo strip (Website content → Recognised by). Hidden until Arka adds logos.
+export async function Recognitions() {
+  const { recognitions, home } = await getContent();
+  if (!recognitions.length) return null;
+  const title = home.recognition_title || "Trusted. Recognised. Respected.";
+  const parts = title.split(/(?<=\.)\s+/);
+  return (
+    <section className="recog">
+      <div className="wrap">
+        <p className="recog-pill"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5zm-1.2 14-3.6-3.6 1.4-1.4 2.2 2.2 5-5 1.4 1.4z" /></svg>Recognised by</p>
+        <h2 className="recog-title reveal">{parts.length > 1 ? parts.map((p, i) => <span key={i} className={i === 1 ? "hl" : undefined}>{p}{i < parts.length - 1 ? " " : ""}</span>) : title}</h2>
+        <div className="recog-row">
+          {recognitions.map((r) => {
+            const card = <><img src={U(r.logo, 400)} alt={r.name} loading="lazy" /><span className="sr">{r.name}</span></>;
+            return r.link
+              ? <a key={r.name + r.logo} className="recog-card rise" href={r.link} target="_blank" rel="noopener" title={`${r.name} — verify`}>{card}</a>
+              : <div key={r.name + r.logo} className="recog-card rise" title={r.name}>{card}</div>;
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// "Upcoming batches" on the home page (Manager portal → Batches). Hidden when none are scheduled.
+export async function UpcomingBatches() {
+  const batches = (await allUpcomingBatches(6));
+  if (!batches.length) return null;
+  const d = (s: string) => new Date(s + "T00:00:00+05:30");
+  return (
+    <section className="pad-s wrap batches-home">
+      <div className="sec-head"><p className="eyebrow">Upcoming batches</p><h2 className="h-sec reveal">Pick your start date</h2>
+        <p className="lede">Seats are limited in every batch. Book online in a minute, or message us on WhatsApp.</p></div>
+      <div>{batches.map((b) => {
+        const full = b.seats_left === 0, low = b.seats_left !== null && b.seats_left <= 5;
+        return (
+          <div className="ev rise" key={b.id}>
+            <div className="date">{d(b.starts_on).toLocaleDateString("en-IN", { day: "numeric", timeZone: "Asia/Kolkata" })}
+              <small>{d(b.starts_on).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}</small></div>
+            <div><h3><a href={`/courses/${b.courses.slug}`}>{b.courses.title}</a></h3>
+              <p>{b.name}{b.schedule ? ` · ${b.schedule}` : ""} · {inr(b.courses.fee)}</p>
+              <p className={`seats${full ? " full" : low ? " low" : ""}`}>{b.seats_left === null ? "Seats open" : full ? "Batch full" : `${b.seats_left} seat${b.seats_left === 1 ? "" : "s"} left`}</p></div>
+            {full ? <a className="btn ghost" href={`/courses/${b.courses.slug}#batches`}>See other dates</a> : <a className="btn" href={`/checkout/${b.courses.slug}?batch=${b.id}`}>Book a seat</a>}
+          </div>
+        );
+      })}</div>
+    </section>
+  );
+}
+
+// Course cards on the home page — straight from Manager portal → Courses (published, in sort order).
+export async function CourseCards() {
+  const [courses, tracks] = await Promise.all([getCourses(), getTracks()]);
+  if (!courses.length) return null;
+  const trackName = (s: string) => tracks.find((t) => t.slug === s)?.name ?? s;
+  return (
+    <section className="pad wrap course-cards">
+      <div className="sec-head"><p className="eyebrow">Courses</p><h2 className="h-sec reveal">Choose your course</h2>
+        <p className="lede">Practical learning, live projects and a certificate in every course. Learn self-paced or live with a mentor.</p></div>
+      <div className="cc-grid">{courses.map((c) => {
+        const save = c.original_fee && c.original_fee > c.fee ? c.original_fee - c.fee : 0;
+        return (
+          <article className="ccard rise" key={c.id}>
+            <a href={`/courses/${c.slug}`} className="ccard-img">{c.image_url ? <img src={U(c.image_url, 800)} alt="" loading="lazy" /> : null}
+              {save ? <span className="ccard-save">Save {inr(save)}</span> : null}</a>
+            <div className="ccard-body">
+              <p className="ccard-meta">{trackName(c.track)} · {c.mode}{c.duration ? ` · ${c.duration}` : ""}</p>
+              <h3><a href={`/courses/${c.slug}`}>{c.title}</a></h3>
+              <p className="ccard-sum">{c.summary}</p>
+              <ul>{c.included.slice(0, 3).map((i) => <li key={i}>{i}</li>)}</ul>
+              <div className="ccard-foot">
+                <p className="ccard-price">{inr(c.fee)}{save ? <s>{inr(c.original_fee!)}</s> : null}</p>
+                <div className="btn-row"><a className="btn ghost" href={`/courses/${c.slug}`}>Details</a><a className="btn" href={`/checkout/${c.slug}`}>Buy now</a></div>
+              </div>
+            </div>
+          </article>
+        );
+      })}</div>
+      <div className="btn-row" style={{ justifyContent: "center", marginTop: 36 }}><a className="btn ghost" href="/courses#compare">Compare Self-Paced and Mentor-Led</a></div>
+    </section>
+  );
+}

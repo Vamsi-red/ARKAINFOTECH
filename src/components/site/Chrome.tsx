@@ -1,0 +1,133 @@
+import { getContent, waHello } from "@/lib/content";
+import { getCourses, getTracks, inr } from "@/lib/catalog";
+import { getSession } from "@/lib/auth";
+import { Arr, SearchIcon, acc } from "./ui";
+
+const chev = <svg className="chev-r" width="16" height="16" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>;
+const ACCENTS = ["var(--plt)", "var(--cpd)", "var(--psc)"];
+
+export const Symbols = () => (
+  <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
+    <symbol id="q" viewBox="0 0 40 26"><path fill="#1e8ff0" d="M0 0h16v14L10 26H3l5-12H0zM22 0h16v14l-6 12h-7l5-12h-8z" /></symbol>
+    <symbol id="arr" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" /></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.6" /></symbol>
+    <symbol id="wa" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2m4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.4-.3" /></symbol>
+  </svg>
+);
+
+export const Logo = ({ big }: { big?: boolean }) => (
+  <a href="/" className="logo" aria-label="Arka Infotech home">
+    <img className="mark-img" src="/assets/arka-logo.png" alt="ARKA" style={big ? { height: 40 } : undefined} />
+    <span className="txt" style={big ? { maxWidth: "none", opacity: 1 } : undefined}><b>Infotech</b><small>LEARN · GROW · SHINE</small></span>
+  </a>
+);
+
+function Panel({ id, title, sub, cols, featured, cta }: { id: string; title: string; sub: string; cols: [string, [string, string][]][]; featured?: [string, string][]; cta: [string, string] }) {
+  return (
+    <section className="mpanel" id={id} aria-label={title}>
+      <button className="back" type="button">← Back</button>
+      <div className="mp-head"><div><h3>{title}</h3><p>{sub}</p></div></div>
+      <div className="mp-cols">{cols.map(([h, links]) => <div key={h}><h4>{h}</h4>{links.map(([u, t]) => <a key={u + t} href={u}>{t}</a>)}</div>)}</div>
+      <div className="mp-foot">
+        {featured ? <div><h4>Featured</h4><div className="feat-links">{featured.map(([u, t]) => <a key={u} href={u}>{t}</a>)}</div></div> : <div />}
+        <a className="mp-cta" href={cta[0]}>{cta[1]} <Arr /></a>
+      </div>
+    </section>
+  );
+}
+
+export async function Header() {
+  const [{ contact }, tracks, courses, { user, profile }] = await Promise.all([getContent(), getTracks(), getCourses(), getSession()]);
+  const modes = [...new Set(courses.map((c) => c.mode))];
+  const account = user ? (profile?.role === "admin" ? ["/admin", "Admin"] : profile?.role === "manager" ? ["/manager", "Manager"] : ["/portal", "My account"]) : ["/login", "Login"];
+  return (
+    <>
+      <a className="skip" href="#main">Skip to main content</a>
+      <header className="hdr">
+        <div className="left"><button className="burger" aria-label="Toggle menu" aria-expanded="false" data-tip="Main menu"><i><span /></i><span className="l">Menu</span></button></div>
+        <Logo />
+        <div className="right">
+          <div className="tools">
+            <button type="button" className="icon-btn a11y-btn" aria-label="Accessibility" aria-expanded="false" data-tip="Accessibility">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="4" r="2" /><path d="M5 8h14M12 8v6l-4 7M12 14l4 7" /></svg></button>
+            <a href={waHello(contact)} target="_blank" rel="noopener" className="icon-btn" aria-label="Chat on WhatsApp" data-tip="Chat on WhatsApp"><svg><use href="#wa" /></svg></a>
+            <a href={account[0]} className="icon-btn acct-btn" aria-label={account[1]}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6z" /></svg><span>{account[1]}</span></a>
+            <button type="button" className="icon-btn search-btn" aria-expanded="false"><SearchIcon s={20} /><span>Search</span></button>
+          </div>
+          <form className="hsearch" action="/search" role="search"><SearchIcon s={20} />
+            <input name="s" aria-label="Search the site" placeholder="Search" autoComplete="off" /><button className="btn">Search</button><button type="button" className="hs-close">Close</button></form>
+        </div>
+        <div className="a11y" role="dialog" aria-label="Accessibility tools">
+          <button type="button" className="a11y-x" aria-label="Close accessibility panel">✕</button>
+          {([["dyslexic", "Dyslexia Friendly", " dys"], ["contrast", "High Contrast", ""], ["motion", "Reduce Motion", ""]] as const).map(([k, l, c]) => (
+            <label className={`a11y-row${c}`} key={k}><span>{l}</span><input type="checkbox" role="switch" data-a11y={k} /><i className="sw" /></label>
+          ))}
+          <div className="a11y-row"><span>Increase Text Size</span><button type="button" data-size="1">A+</button></div>
+          <div className="a11y-row"><span>Decrease Text Size</span><button type="button" data-size="-1">A−</button></div>
+          <button type="button" className="a11y-reset">Reset all</button>
+        </div>
+      </header>
+
+      <div className="scrim" aria-hidden="true" />
+      <div className="menu" role="dialog" aria-label="Main menu">
+        <nav className="mrail" aria-label="Main navigation">
+          <div className="rail-list">
+            {tracks.map((t, i) => <button type="button" className="ri" key={t.slug} data-panel={`p-${t.slug}`} style={acc(ACCENTS[i % 3])}>{t.name} {chev}</button>)}
+            <button type="button" className="ri" data-panel="p-modes" style={acc(ACCENTS[tracks.length % 3])}>Learning modes {chev}</button>
+            <a href="/courses">All courses</a><a href="/about">About us</a><a href="/blog">Blog</a><a href="/contact">Contact</a><a href="/faqs">FAQs</a>
+            <a href={account[0]}>{account[1]}</a>
+          </div>
+          <a className="hub-card" href="/courses"><img src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=400&q=80" alt="" /><b>Explore courses <Arr /></b></a>
+        </nav>
+        <div className="mpanels" style={acc("var(--plt)")}>
+          {tracks.map((t) => {
+            const list = courses.filter((c) => c.track === t.slug);
+            const skills = [...new Set(list.flatMap((c) => c.skills))];
+            return (
+              <Panel key={t.slug} id={`p-${t.slug}`} title={t.name} sub={t.lede}
+                cols={[["Courses", list.map((c) => [`/courses/${c.slug}`, `${c.title} · ${inr(c.fee)}`])], ["Skills you learn", skills.map((s) => [`/${t.slug}`, s])]]}
+                featured={[["/courses#compare", "Self-Paced vs Mentor-Led"], ["/faqs", "Quick answers"]]} cta={[`/${t.slug}`, `Explore ${t.name}`]} />
+            );
+          })}
+          <Panel id="p-modes" title="Learning modes" sub="Same syllabus, projects and certificate. Pick the pace that suits you."
+            cols={modes.map((m) => {
+              const list = courses.filter((c) => c.mode === m);
+              return [`${m} · from ${inr(Math.min(...list.map((c) => c.fee)))}`, [[`/courses?mode=${encodeURIComponent(m)}`, `All ${m} courses`], ...list.map((c): [string, string] => [`/courses/${c.slug}`, c.title])]];
+            })}
+            featured={[["/courses#compare", "Self-Paced vs Mentor-Led"]]} cta={["/courses", "See all courses"]} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+export async function Footer() {
+  const [{ brand, contact }, tracks] = await Promise.all([getContent(), getTracks()]);
+  return (
+    <>
+      <div className="foot-wrap">
+        <a href="#" className="totop" aria-label="Back to top"><svg width="16" height="16" style={{ rotate: "-90deg", color: "#000" }}><use href="#arr" /></svg></a>
+        <footer className="site"><div className="fgrid">
+          <div><Logo big />
+            <p className="muted" style={{ maxWidth: 380, marginTop: 22, lineHeight: 1.6 }}>{brand.footer_blurb}</p>
+            <div className="social">
+              {contact.linkedin ? <a href={contact.linkedin} target="_blank" rel="noopener" aria-label="LinkedIn"><svg viewBox="0 0 24 24"><rect width="24" height="24" rx="3" /><path fill="#fff" d="M5 9h3v10H5zM6.5 4.5a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4M10 9h3v1.4c.5-.9 1.6-1.6 3.2-1.6 3 0 3.8 2 3.8 4.6V19h-3v-5c0-1.3-.3-2.4-1.7-2.4S13 12.7 13 14v5h-3z" /></svg></a> : null}
+              {contact.instagram ? <a href={contact.instagram} target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="2" width="20" height="20" rx="6" /><circle cx="12" cy="12" r="4.5" /></svg></a> : null}
+              <a href={waHello(contact)} target="_blank" rel="noopener" aria-label="WhatsApp"><svg><use href="#wa" /></svg></a>
+            </div></div>
+          <div className="fcol"><h5>LINKS</h5><a href="/">Home</a><a href="/courses">Courses</a>{tracks.map((t) => <a key={t.slug} href={`/${t.slug}`}>{t.name}</a>)}<a href="/about">About us</a><a href="/blog">Blog</a><a href="/contact">Contact</a><a href="/faqs">FAQs</a></div>
+          <div className="fcol"><h5>STUDENTS</h5><a href="/login">Student login</a><a href="/register">Create account</a><a href="/portal">My courses</a><a href="/login?next=/admin">Admin login</a><a href="/privacy">Privacy Policy</a><a href="/disclaimer">Disclaimer</a></div>
+          <div className="fcol"><h5>CONTACT</h5><a href={`mailto:${contact.email}`}>{contact.email}</a><a href={`tel:+91${contact.phone}`}>{contact.phone}</a><a>{contact.location}</a></div>
+        </div><div className="legal">
+          <p>© {new Date().getFullYear()} {brand.legal_name}. All rights reserved.</p>
+          <p>{brand.tagline}</p>
+        </div></footer>
+      </div>
+      <nav className="quick" aria-label="Quick links">
+        {tracks.map((t) => <a key={t.slug} href={`/${t.slug}`}>{t.name.toUpperCase()} <Arr /></a>)}
+        <a href="/courses">BUY A COURSE <Arr /></a>
+      </nav>
+    </>
+  );
+}

@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #0b1f73;
+  --color-brand: #1e8ff0;
+  --color-brand-600: #1a73e0;
+  --color-ink: #0b1640;
+  --color-mist: #f4f7fc;
+  --color-line: #dde4f0;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+}
+
+body { @apply bg-mist text-ink antialiased; }
+
+@layer components {
+  .card { @apply rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(11,22,64,.06)] ring-1 ring-line; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand disabled:cursor-not-allowed disabled:opacity-60; }
+  .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-navy ring-1 ring-navy/30 transition hover:bg-navy hover:text-white; }
+  .btn-danger { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-50; }
+  .input { @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20; }
+  .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .h1 { @apply text-2xl font-bold tracking-tight text-navy sm:text-3xl; }
+  .muted { @apply text-sm text-slate-500; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-line px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .table td { @apply border-b border-line px-3 py-3 align-top; }
+  .pill { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+}
+
+/* blog preview in the editor */
+.prose-preview h2 { @apply mt-6 mb-2 text-xl font-bold text-navy; }
+.prose-preview h3 { @apply mt-5 mb-2 text-lg font-semibold text-navy; }
+.prose-preview p { @apply mb-3 leading-7; }
+.prose-preview ul { @apply mb-3 list-disc pl-6; }
+.prose-preview ol { @apply mb-3 list-decimal pl-6; }
+.prose-preview blockquote { @apply mb-3 border-l-4 border-brand pl-4 italic text-slate-600; }
+.prose-preview a { @apply text-brand-600 underline; }
+.prose-preview code { @apply rounded bg-mist px-1 font-mono text-sm; }
+.prose-preview pre { @apply mb-3 overflow-x-auto rounded-lg bg-ink p-4 text-sm text-white; }
+.prose-preview img { @apply my-3 rounded-lg; }

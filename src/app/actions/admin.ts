@@ -1,0 +1,339 @@
+"use server";
+// Admin mutations. Every action re-checks the admin role; writes go through the
+// signed-in admin's client, so Postgres RLS (is_admin()) is the second guard.
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireAdminWrite, requireEditorWrite, safeNext } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { CONTENT_SCHEMA } from "@/lib/content-schema";
+import type { TablesInsert } from "@/lib/database.types";
+
+// Redirect back with a flash message; the query goes before any #anchor.
+const back = (target: string, msg: string, kind: "ok" | "error" = "ok"): never => {
+  const [path, hash] = target.split("#");
+  return redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash ? `#${hash}` : ""}`);
+};
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+// which portal a content form was submitted from (admins and managers share the content screens)
+const area = (f: FormData) => (f.get("base") === "/manager" ? "/manager" : "/admin");
+const httpUrl = z.union([z.literal(""), z.url({ protocol: /^https?$/ })]);
+const slugify = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+
+const SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+const isOurPublicFile = (u: string) => !u || u.startsWith(`${SUPABASE}/storage/v1/object/public/public-media/`);
+
+/* ---------------- courses ---------------- */
+const courseSchema = z.object({
+  title: z.string().min(2, "Title is required").max(160),
+  slug: z.string().regex(/^[a-z0-9-]+$/, "Slug can only use a-z, 0-9 and -").max(80),
+  track: z.string().min(1, "Pick a track"),
+  mode: z.string().min(1).max(40),
+  summary: z.string().max(400),
+  description: z.string().max(8000),
+  fee: z.coerce.number().int("Fee must be whole rupees").min(0).max(10_000_000),
+  original_fee: z.union([z.literal("").transform(() => null), z.coerce.number().int().min(0).max(10_000_000)]),
+  duration: z.string().max(80),
+  image_url: httpUrl,
+  sample_url: httpUrl.transform((u) => u || null),
+  sort_order: z.coerce.number().int().default(0),
+});
+
+// "Title: description" per line → [{title, description}]
+const parseSyllabus = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+  const i = l.indexOf(":");
+  return i > 0 ? { title: l.slice(0, i).trim(), description: l.slice(i + 1).trim() } : { title: l, description: "" };
+});
+const list = (text: string) => text.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
+
+export async function saveCourse(form: FormData) {
+  await requireEditorWrite();
+  const id = str(form, "id");
+  const raw = Object.fromEntries(["title", "slug", "track", "mode", "summary", "description", "fee", "original_fee", "duration", "image_url", "sample_url", "sort_order"].map((k) => [k, str(form, k)]));
+  if (!raw.slug) raw.slug = slugify(raw.title);
+  raw.image_url = str(form, "image_upload") || raw.image_url;
+  const here = id ? `${area(form)}/courses/${id}` : `${area(form)}/courses/new`;
+  const parsed = courseSchema.safeParse(raw);
+  if (!parsed.success) back(here, parsed.error!.issues[0].message, "error");
+  const v = parsed.data!;
+  const sb = await createClient();
+  const row: TablesInsert<"courses"> = {
+    ...v, skills: list(str(form, "skills")), included: list(str(form, "included")),
+    syllabus: parseSyllabus(str(form, "syllabus")), published: form.get("published") === "on",
+  };
+  const pdf = str(form, "syllabus_pdf_url");
+  if (!isOurPublicFile(pdf)) back(here, "Upload the syllabus PDF with the upload button", "error");
+  row.syllabus_pdf_url = form.get("remove_pdf") === "on" ? null : pdf || null;
+
+  const { data, error } = id
+    ? await sb.from("courses").update(row).eq("id", id).select("id").single()
+    : await sb.from("courses").insert(row).select("id").single();
+  if (error || !data) back(here, error?.code === "23505" ? "Another course already uses this slug." : error?.message ?? "Could not save", "error");
+
+  const trainerIds = form.getAll("trainers").map(String);
+  await sb.from("course_trainers").delete().eq("course_id", data!.id);
+  if (trainerIds.length) await sb.from("course_trainers").insert(trainerIds.map((t) => ({ course_id: data!.id, trainer_id: t })));
+  revalidatePath("/", "layout");
+  back(`${area(form)}/courses/${data!.id}`, id ? "Course saved." : "Course created.");
+}
+
+export async function setPublished(form: FormData) {
+  await requireEditorWrite();
+  const sb = await createClient();
+  const published = form.get("published") === "true";
+  await sb.from("courses").update({ published }).eq("id", str(form, "id"));
+  revalidatePath("/", "layout");
+  back(safeNext(str(form, "back"), `${area(form)}/courses`), published ? "Course published." : "Course unpublished.");
+}
+
+export async function deleteCourse(form: FormData) {
+  await requireEditorWrite();
+  const sb = await createClient();
+  const { error } = await sb.from("courses").delete().eq("id", str(form, "id"));
+  if (error) back(`${area(form)}/courses/${str(form, "id")}`, "This course has payments or enrolments, so it cannot be deleted. Unpublish it instead.", "error");
+  revalidatePath("/", "layout");
+  back(`${area(form)}/courses`, "Course deleted.");
+}
+
+export async function addResource(form: FormData) {
+  await requireEditorWrite();
+  const courseId = str(form, "course_id"), here = `${area(form)}/courses/${courseId}#resources`;
+  const kind = str(form, "kind");
+  const title = str(form, "title");
+  if (!title) back(here, "Resource title is required", "error");
+  if (!["link", "video", "file", "note"].includes(kind)) back(here, "Pick a resource type", "error");
+  const url = str(form, "url");
+  if (!httpUrl.safeParse(url).success) back(here, "Links must start with https://", "error");
+  const row: { course_id: string; title: string; kind: string; url: string | null; body: string | null; file_path?: string; sort_order: number } =
+    { course_id: courseId, title, kind, url: url || null, body: str(form, "body") || null, sort_order: Number(str(form, "sort_order")) || 0 };
+  if (kind === "file") {
+    const path = str(form, "file_path");
+    if (!path || !path.startsWith(`${courseId}/`) || path.includes("..")) back(here, "Upload a file first (wait for “Uploaded”)", "error");
+    row.file_path = path;
+  }
+  if ((kind === "link" || kind === "video") && !row.url) back(here, "Add the link URL", "error");
+  const sb = await createClient();
+  const { error } = await sb.from("course_resources").insert(row);
+  if (error) back(here, error.message, "error");
+  back(here, "Resource added.");
+}
+
+export async function deleteResource(form: FormData) {
+  await requireEditorWrite();
+  const sb = await createClient();
+  const { data } = await sb.from("course_resources").delete().eq("id", str(form, "id")).select("file_path").single();
+  if (data?.file_path) await sb.storage.from("course-files").remove([data.file_path]);
+  back(`${area(form)}/courses/${str(form, "course_id")}#resources`, "Resource removed.");
+}
+
+export async function saveTrack(form: FormData) {
+  await requireEditorWrite();
+  const slug = str(form, "slug") || slugify(str(form, "name"));
+  if (!/^[a-z0-9-]+$/.test(slug) || !str(form, "name")) back(`${area(form)}/courses`, "Track needs a name", "error");
+  if (!httpUrl.safeParse(str(form, "image_url")).success) back(`${area(form)}/courses`, "Image must be an https:// URL", "error");
+  const sb = await createClient();
+  const { error } = await sb.from("tracks").upsert({ slug, name: str(form, "name"), lede: str(form, "lede"), image_url: str(form, "image_url") || null, sort_order: Number(str(form, "sort_order")) || 0 });
+  if (error) back(`${area(form)}/courses`, error.message, "error");
+  revalidatePath("/", "layout");
+  back(`${area(form)}/courses`, "Track saved.");
+}
+
+/* ---------------- enquiries ---------------- */
+const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"] as const;
+export async function updateEnquiry(form: FormData) {
+  await requireAdminWrite();
+  const status = str(form, "status") as (typeof STATUSES)[number];
+  if (!STATUSES.includes(status)) back(safeNext(str(form, "back"), "/admin/enquiries"), "Unknown status", "error");
+  const sb = await createClient();
+  await sb.from("enquiries").update({ status, notes: str(form, "notes").slice(0, 4000) || null }).eq("id", str(form, "id"));
+  back(safeNext(str(form, "back"), "/admin/enquiries"), "Enquiry updated.");
+}
+export async function deleteEnquiry(form: FormData) {
+  await requireAdminWrite();
+  const sb = await createClient();
+  await sb.from("enquiries").delete().eq("id", str(form, "id"));
+  back("/admin/enquiries", "Enquiry deleted.");
+}
+
+/* ---------------- students ---------------- */
+export async function enrolStudent(form: FormData) {
+  await requireAdminWrite();
+  const student = str(form, "student_id"), course = str(form, "course_id"), here = `/admin/students/${student}`;
+  if (!course) back(here, "Pick a course", "error");
+  const sb = await createClient();
+  const batch: string | null = str(form, "batch_id") || null;
+  if (batch) {
+    const { data: b } = await sb.from("batches").select("course_id").eq("id", batch).maybeSingle();
+    if (b?.course_id !== course) back(here, "That batch belongs to a different course", "error");
+  }
+  const { error } = await sb.from("enrolments").upsert({ student_id: student, course_id: course, batch_id: batch, source: "manual", status: "active" }, { onConflict: "student_id,course_id" });
+  if (error) back(here, error.message, "error");
+  back(here, "Student enrolled.");
+}
+export async function setEnrolmentStatus(form: FormData) {
+  await requireAdminWrite();
+  const status = str(form, "status") === "active" ? "active" : "revoked";
+  const sb = await createClient();
+  await sb.from("enrolments").update({ status }).eq("id", str(form, "id"));
+  back(`/admin/students/${str(form, "student_id")}`, status === "active" ? "Access restored." : "Access removed.");
+}
+export async function updateStudent(form: FormData) {
+  await requireAdminWrite();
+  const id = str(form, "id");
+  const sb = await createClient();
+  await sb.from("profiles").update({ full_name: str(form, "full_name").slice(0, 120), phone: str(form, "phone").slice(0, 20) || null }).eq("id", id);
+  back(`/admin/students/${id}`, "Student updated.");
+}
+
+/* ---------------- trainers + testimonials ---------------- */
+export async function saveTrainer(form: FormData) {
+  await requireEditorWrite();
+  const id = str(form, "id");
+  if (!str(form, "name")) back(`${area(form)}/trainers`, "Name is required", "error");
+  for (const k of ["photo_url", "linkedin_url"]) if (!httpUrl.safeParse(str(form, k)).success) back(`${area(form)}/trainers`, "Links must start with https://", "error");
+  const row: TablesInsert<"trainers"> = { name: str(form, "name"), title: str(form, "title"), bio: str(form, "bio").slice(0, 2000), photo_url: str(form, "photo_url") || null,
+    linkedin_url: str(form, "linkedin_url") || null, published: form.get("published") === "on", sort_order: Number(str(form, "sort_order")) || 0 };
+  const sb = await createClient();
+  const { error } = id ? await sb.from("trainers").update(row).eq("id", id) : await sb.from("trainers").insert(row);
+  if (error) back(`${area(form)}/trainers`, error.message, "error");
+  revalidatePath("/", "layout");
+  back(`${area(form)}/trainers`, "Trainer saved.");
+}
+export async function deleteTrainer(form: FormData) {
+  await requireEditorWrite();
+  const sb = await createClient();
+  await sb.from("trainers").delete().eq("id", str(form, "id"));
+  revalidatePath("/", "layout");
+  back(`${area(form)}/trainers`, "Trainer deleted.");
+}
+export async function saveTestimonial(form: FormData) {
+  await requireEditorWrite();
+  const id = str(form, "id");
+  if (!str(form, "name") || !str(form, "quote")) back(`${area(form)}/testimonials`, "Name and quote are required", "error");
+  const row = { name: str(form, "name"), role: str(form, "role"), quote: str(form, "quote").slice(0, 1000), published: form.get("published") === "on", sort_order: Number(str(form, "sort_order")) || 0 };
+  const sb = await createClient();
+  const { error } = id ? await sb.from("testimonials").update(row).eq("id", id) : await sb.from("testimonials").insert(row);
+  if (error) back(`${area(form)}/testimonials`, error.message, "error");
+  revalidatePath("/", "layout");
+  back(`${area(form)}/testimonials`, "Testimonial saved.");
+}
+export async function deleteTestimonial(form: FormData) {
+  await requireEditorWrite();
+  const sb = await createClient();
+  await sb.from("testimonials").delete().eq("id", str(form, "id"));
+  revalidatePath("/", "layout");
+  back(`${area(form)}/testimonials`, "Testimonial deleted.");
+}
+
+/* ---------------- website content ---------------- */
+export async function saveContent(form: FormData) {
+  await requireEditorWrite();
+  const key = str(form, "key");
+  const def = CONTENT_SCHEMA.find((d) => d.key === key);
+  if (!def) back(`${area(form)}/content`, "Unknown section", "error");
+  const here = `${area(form)}/content#${key}`;
+  let value: unknown;
+  if (def!.list) {
+    const count = Number(str(form, "count")) || 0;
+    const rows: Record<string, string>[] = [];
+    for (let i = 0; i < Math.min(count, 200); i++) {
+      if (form.get(`${i}.__delete`) === "on") continue;
+      const row = Object.fromEntries(def!.fields.map((f) => [f.name, f.type === "image" ? (str(form, `${i}.${f.name}__url`) || str(form, `${i}.${f.name}`)) : str(form, `${i}.${f.name}`)]));
+      if (Object.values(row).some(Boolean)) rows.push(row);
+    }
+    value = rows;
+  } else {
+    value = Object.fromEntries(def!.fields.map((f) => [f.name, f.type === "image" ? (str(form, `${f.name}__url`) || str(form, f.name)) : str(form, f.name)]));
+  }
+  for (const f of def!.fields) if (f.type === "url" || f.type === "image") {
+    const vals = Array.isArray(value) ? value.map((r) => (r as Record<string, string>)[f.name]) : [(value as Record<string, string>)[f.name]];
+    if (vals.some((u) => !httpUrl.safeParse(u ?? "").success)) back(here, `${f.label} must start with https://`, "error");
+  }
+  const sb = await createClient();
+  const { error } = await sb.from("site_content").upsert({ key, value: value as never });
+  if (error) back(here, error.message, "error");
+  revalidatePath("/", "layout");
+  back(here, `${def!.label} saved.`);
+}
+
+/* ---------------- batches ---------------- */
+export async function saveBatch(form: FormData) {
+  await requireEditorWrite();
+  const courseId = str(form, "course_id"), id = str(form, "id");
+  const here = form.get("return") === "batches" ? `${area(form)}/batches` : `${area(form)}/courses/${courseId}#batches`;
+  if (!/^[0-9a-f-]{36}$/.test(courseId)) back(here, "Pick a course", "error");
+  const parsed = z.object({
+    name: z.string().min(2, "Batch name is required").max(80),
+    starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a start date"),
+    schedule: z.string().max(120),
+    seats: z.union([z.literal("").transform(() => null), z.coerce.number().int().min(1, "Seats must be at least 1").max(10000)]),
+  }).safeParse({ name: str(form, "name"), starts_on: str(form, "starts_on"), schedule: str(form, "schedule"), seats: str(form, "seats") });
+  if (!parsed.success) back(here, parsed.error!.issues[0].message, "error");
+  const row = { ...parsed.data!, course_id: courseId, published: form.get("published") === "on" };
+  const sb = await createClient();
+  const { error } = id ? await sb.from("batches").update(row).eq("id", id) : await sb.from("batches").insert(row);
+  if (error) back(here, error.message, "error");
+  revalidatePath("/", "layout");
+  back(here, id ? "Batch saved." : "Batch added.");
+}
+export async function deleteBatch(form: FormData) {
+  await requireEditorWrite();
+  const sb = await createClient();
+  await sb.from("batches").delete().eq("id", str(form, "id"));
+  revalidatePath("/", "layout");
+  back(form.get("return") === "batches" ? `${area(form)}/batches` : `${area(form)}/courses/${str(form, "course_id")}#batches`, "Batch deleted.");
+}
+
+/* ---------------- coupons / referral codes ---------------- */
+export async function saveCoupon(form: FormData) {
+  await requireAdminWrite();
+  const id = str(form, "id");
+  const parsed = z.object({
+    code: z.string().transform((c) => c.toUpperCase().replace(/\s+/g, "")).pipe(z.string().regex(/^[A-Z0-9_-]{3,30}$/, "Code: 3–30 letters, numbers, - or _")),
+    kind: z.enum(["percent", "amount"]),
+    value: z.coerce.number().int().min(1, "Discount must be at least 1"),
+    description: z.string().max(120),
+    referrer: z.string().max(120).transform((r) => r || null),
+    course_id: z.union([z.literal("").transform(() => null), z.uuid()]),
+    max_uses: z.union([z.literal("").transform(() => null), z.coerce.number().int().min(1)]),
+    expires_at: z.union([z.literal("").transform(() => null), z.string().regex(/^\d{4}-\d{2}-\d{2}$/).transform((d) => `${d}T23:59:59+05:30`)]),
+  }).refine((v) => v.kind !== "percent" || v.value <= 100, "Percent can't be more than 100")
+    .safeParse(Object.fromEntries(["code", "kind", "value", "description", "referrer", "course_id", "max_uses", "expires_at"].map((k) => [k, str(form, k)])));
+  if (!parsed.success) back("/admin/coupons", parsed.error!.issues[0].message, "error");
+  const row = { ...parsed.data!, active: form.get("active") === "on" };
+  const sb = await createClient();
+  const { error } = id ? await sb.from("coupons").update(row).eq("id", id) : await sb.from("coupons").insert(row);
+  if (error) back("/admin/coupons", error.code === "23505" ? "That code already exists." : error.message, "error");
+  back("/admin/coupons", `Code ${row.code} saved.`);
+}
+export async function deleteCoupon(form: FormData) {
+  await requireAdminWrite();
+  const sb = await createClient();
+  const { count } = await sb.from("payments").select("id", { count: "exact", head: true }).eq("coupon_id", str(form, "id"));
+  if (count) {
+    await sb.from("coupons").update({ active: false }).eq("id", str(form, "id"));
+    back("/admin/coupons", "This code has been used, so it was switched off instead of deleted (keeps your sales history).");
+  }
+  await sb.from("coupons").delete().eq("id", str(form, "id"));
+  back("/admin/coupons", "Code deleted.");
+}
+
+/* ---------------- team (managers) ---------------- */
+export async function addManager(form: FormData) {
+  const { user } = await requireAdminWrite();
+  const email = str(form, "email").toLowerCase();
+  if (!z.email().safeParse(email).success) back("/admin/team", "Enter the email they registered with", "error");
+  const sb = await createClient();
+  const { data: p } = await sb.from("profiles").select("id, role").ilike("email", email).maybeSingle();
+  if (!p) back("/admin/team", `No account found for ${email}. Ask them to register at /register first, then add them here.`, "error");
+  if (p!.id === user.id || p!.role === "admin") back("/admin/team", "That account is an admin already.", "error");
+  const { error } = await sb.from("profiles").update({ role: "manager" }).eq("id", p!.id);
+  if (error) back("/admin/team", error.message, "error");
+  back("/admin/team", `${email} is now a content manager. They'll land in /manager when they log in.`);
+}
+export async function removeManager(form: FormData) {
+  await requireAdminWrite();
+  const sb = await createClient();
+  const { data } = await sb.from("profiles").update({ role: "student" }).eq("id", str(form, "id")).eq("role", "manager").select("email").maybeSingle();
+  back("/admin/team", data ? `${data.email} is no longer a manager.` : "Nothing changed.");
+}

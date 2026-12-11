@@ -1,0 +1,55 @@
+import type { Metadata } from "next";
+import { requireEditor } from "@/lib/auth";
+import type { Area } from "./area";
+import { createClient } from "@/lib/supabase/server";
+import { saveTrack, setPublished } from "@/app/actions/admin";
+import { Flash, PageTitle, Status, inr } from "@/components/app/ui";
+
+export const metadata: Metadata = { title: "Courses" };
+
+export async function CoursesList({ searchParams, base }: { searchParams: Promise<{ ok?: string; error?: string }>; base: Area }) {
+  await requireEditor(base);
+  const sp = await searchParams;
+  const sb = await createClient();
+  const [{ data: courses }, { data: tracks }, { data: enrol }] = await Promise.all([
+    sb.from("courses").select("*").order("sort_order"), sb.from("tracks").select("*").order("sort_order"),
+    sb.from("enrolments").select("course_id").eq("status", "active"),
+  ]);
+  const students = (id: string) => (enrol ?? []).filter((e) => e.course_id === id).length;
+  return (
+    <>
+      <PageTitle title="Courses" sub="Fees, duration, syllabus, resources and publishing."><a className="btn" href={`${base}/courses/new`}>+ New course</a></PageTitle>
+      <Flash ok={sp.ok} error={sp.error} />
+      <div className="card mb-10 overflow-x-auto p-0"><table className="table">
+        <thead><tr><th>Course</th><th>Track</th><th>Fee</th><th>Duration</th><th>Students</th><th>Status</th><th></th></tr></thead>
+        <tbody>{(courses ?? []).map((c) => (
+          <tr key={c.id}>
+            <td><a className="font-semibold text-navy underline-offset-4 hover:underline" href={`${base}/courses/${c.id}`}>{c.title}</a><p className="muted">/courses/{c.slug}</p></td>
+            <td>{tracks?.find((t) => t.slug === c.track)?.name}</td>
+            <td>{inr(c.fee)}{c.original_fee ? <s className="ml-1 text-xs text-slate-400">{inr(c.original_fee)}</s> : null}</td>
+            <td>{c.duration || "—"}</td><td>{students(c.id)}</td>
+            <td><Status s={c.published ? "published" : "draft"} /></td>
+            <td className="whitespace-nowrap"><a className="mr-3 text-sm text-brand-600 underline" href={`${base}/courses/${c.id}`}>Edit</a>
+              <form action={setPublished} className="inline"><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={c.id} /><input type="hidden" name="published" value={String(!c.published)} />
+                <button className="text-sm text-slate-600 underline">{c.published ? "Unpublish" : "Publish"}</button></form></td>
+          </tr>
+        ))}</tbody></table></div>
+
+      <h2 className="mb-3 text-lg font-bold text-navy">Tracks</h2>
+      <p className="muted mb-4">Each track has its own page (e.g. /data-science) and menu entry.</p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        {[...(tracks ?? []), null].map((t, i) => (
+          <form key={t?.slug ?? "new"} action={saveTrack} className="card grid gap-3 sm:grid-cols-2"><input type="hidden" name="base" value={base} />
+            <p className="font-semibold text-navy sm:col-span-2">{t ? t.name : "Add a track"}</p>
+            <input className="input" name="name" defaultValue={t?.name} placeholder="Name" required aria-label="Track name" />
+            <input className="input" name="slug" defaultValue={t?.slug} placeholder="slug (auto)" readOnly={!!t} aria-label="Track slug" />
+            <textarea className="input sm:col-span-2" name="lede" defaultValue={t?.lede} placeholder="One-line description" aria-label="Description" />
+            <input className="input" name="image_url" type="url" defaultValue={t?.image_url ?? ""} placeholder="Image URL" aria-label="Image URL" />
+            <input className="input" name="sort_order" type="number" defaultValue={t?.sort_order ?? i + 1} aria-label="Sort order" />
+            <button className="btn sm:col-span-2 sm:w-fit">{t ? "Save track" : "Add track"}</button>
+          </form>
+        ))}
+      </div>
+    </>
+  );
+}

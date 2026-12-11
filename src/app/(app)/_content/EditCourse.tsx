@@ -1,0 +1,92 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { requireEditor } from "@/lib/auth";
+import type { Area } from "./area";
+import { createClient } from "@/lib/supabase/server";
+import { addResource, deleteBatch, deleteCourse, deleteResource, saveBatch, setPublished } from "@/app/actions/admin";
+import { Flash, PageTitle, Status } from "@/components/app/ui";
+import Confirm from "@/components/app/Confirm";
+import CourseForm from "./CourseForm";
+import Uploader from "@/components/app/Uploader";
+
+export const metadata: Metadata = { title: "Edit course" };
+
+export async function EditCourse({ params, searchParams, base }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }>; base: Area }) {
+  await requireEditor(base);
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const sb = await createClient();
+  const [{ data: course }, { data: tracks }, { data: trainers }, { data: assigned }, { data: resources }, { data: batches }, { data: batchEnrol }] = await Promise.all([
+    sb.from("courses").select("*").eq("id", id).maybeSingle(), sb.from("tracks").select("*").order("sort_order"),
+    sb.from("trainers").select("*").order("sort_order"), sb.from("course_trainers").select("trainer_id").eq("course_id", id),
+    sb.from("course_resources").select("*").eq("course_id", id).order("sort_order"),
+    sb.from("batches").select("*").eq("course_id", id).order("starts_on"),
+    sb.from("enrolments").select("batch_id").eq("course_id", id).eq("status", "active").not("batch_id", "is", null),
+  ]);
+  const taken = (b: string) => (batchEnrol ?? []).filter((e) => e.batch_id === b).length;
+  if (!course) notFound();
+  return (
+    <>
+      <PageTitle title={course.title} sub={<><a className="underline" href={`${base}/courses`}>← All courses</a> · <Status s={course.published ? "published" : "draft"} /></>}>
+        <a className="btn-ghost" href={`/courses/${course.slug}`} target="_blank" rel="noopener">View on website</a>
+        <form action={setPublished}><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={course.id} /><input type="hidden" name="published" value={String(!course.published)} /><input type="hidden" name="back" value={`${base}/courses/${course.id}`} />
+          <button className="btn">{course.published ? "Unpublish" : "Publish"}</button></form>
+      </PageTitle>
+      <Flash ok={sp.ok} error={sp.error} />
+      <CourseForm base={base} course={course} tracks={tracks ?? []} trainers={trainers ?? []} assigned={(assigned ?? []).map((a) => a.trainer_id)} />
+
+      <section id="batches" className="mt-10">
+        <h2 className="mb-1 text-lg font-bold text-navy">Batches</h2>
+        <p className="muted mb-4">Upcoming batches show on the course page with seats left, and students pick one at checkout. Leave seats empty for unlimited.</p>
+        <div className="space-y-3">
+          {[...(batches ?? []), null].map((b) => (
+            <div key={b?.id ?? "new"} className="card">
+              <form action={saveBatch} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1.4fr_.7fr_auto_auto] lg:items-end"><input type="hidden" name="base" value={base} />
+                <input type="hidden" name="course_id" value={course.id} />{b ? <input type="hidden" name="id" value={b.id} /> : null}
+                <label className="block"><span className="label">{b ? "Batch" : "New batch"}</span><input className="input" name="name" defaultValue={b?.name} placeholder="January weekend batch" required /></label>
+                <label className="block"><span className="label">Starts</span><input className="input" name="starts_on" type="date" defaultValue={b?.starts_on} required /></label>
+                <label className="block"><span className="label">Schedule</span><input className="input" name="schedule" defaultValue={b?.schedule} placeholder="Sat & Sun, 10am–1pm IST" /></label>
+                <label className="block"><span className="label">Seats</span><input className="input" name="seats" type="number" min={1} defaultValue={b?.seats ?? ""} placeholder="∞" /></label>
+                <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="published" defaultChecked={b?.published ?? true} /> Show</label>
+                <button className="btn">{b ? "Save" : "Add batch"}</button>
+              </form>
+              {b ? <div className="mt-2 flex items-center justify-between text-sm text-slate-500"><span>{taken(b.id)} enrolled{b.seats ? ` of ${b.seats}` : ""}</span>
+                <form action={deleteBatch}><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={b.id} /><input type="hidden" name="course_id" value={course.id} /><Confirm message={`Delete “${b.name}”? Enrolled students keep their access.`} className="text-red-600 underline">Delete</Confirm></form></div> : null}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="resources" className="mt-10">
+        <h2 className="mb-1 text-lg font-bold text-navy">Learning resources</h2>
+        <p className="muted mb-4">Only enrolled students see these, in their portal. Files are private and opened with short-lived links.</p>
+        <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
+          <div className="card p-0">{resources?.length ? <ul className="divide-y divide-line">{resources.map((r) => (
+            <li key={r.id} className="flex items-start justify-between gap-4 px-5 py-3">
+              <div><p className="font-semibold">{r.title} <span className="pill ml-1 bg-mist text-slate-600">{r.kind}</span></p>
+                <p className="muted break-all">{r.url ?? r.file_path ?? r.body}</p></div>
+              <form action={deleteResource}><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="course_id" value={course.id} />
+                <Confirm message="Remove this resource?" className="text-sm text-red-600 underline">Remove</Confirm></form>
+            </li>))}</ul> : <p className="muted p-5">No resources yet.</p>}</div>
+          <form action={addResource} className="card space-y-3"><input type="hidden" name="base" value={base} />
+            <input type="hidden" name="course_id" value={course.id} />
+            <p className="font-semibold text-navy">Add a resource</p>
+            <input className="input" name="title" placeholder="Title (e.g. Week 1 live class)" required aria-label="Title" />
+            <select className="input" name="kind" aria-label="Type"><option value="link">Link (class link, docs)</option><option value="video">Video (recording link)</option><option value="file">File upload (PDF, slides, dataset)</option><option value="note">Note (text only)</option></select>
+            <input className="input" name="url" type="url" placeholder="https://… (for links and videos)" aria-label="URL" />
+            <Uploader bucket="course-files" folder={course.id} name="file_path" accept="*/*" label="File (for the file upload type)" />
+            <textarea className="input" name="body" placeholder="Description or note (optional)" aria-label="Note" />
+            <input className="input" name="sort_order" type="number" placeholder="Order (optional)" aria-label="Order" />
+            <button className="btn">Add resource</button>
+          </form>
+        </div>
+      </section>
+
+      <section className="mt-10 rounded-2xl border border-red-200 bg-red-50/50 p-5">
+        <h2 className="font-bold text-red-800">Delete course</h2>
+        <p className="mt-1 text-sm text-red-800/80">Only possible when nobody has bought it. Otherwise unpublish it.</p>
+        <form action={deleteCourse} className="mt-3"><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={course.id} /><Confirm message={`Delete “${course.title}” permanently?`} className="btn-danger">Delete course</Confirm></form>
+      </section>
+    </>
+  );
+}

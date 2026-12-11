@@ -1,0 +1,9 @@
+.env*.local
+LOCAL_TEST_ACCOUNTS.md
+supabase/.temp
+supabase/.branches
+.next
+node_modules
+.env.localdb.bak
+.supabase-remote-pins
+LIVE_TEST_ACCOUNTS.md

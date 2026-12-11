@@ -1,0 +1,473 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
+          Tables: {
+            "batches": {
+                  Row: {
+                    "course_id": string,"created_at": string,"id": string,"name": string,"published": boolean,"schedule": string,"seats": number | null,"starts_on": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id": string,"created_at"?: string,"id"?: string,"name": string,"published"?: boolean,"schedule"?: string,"seats"?: number | null,"starts_on": string
+                  }
+                  Update: {
+                    "course_id"?: string,"created_at"?: string,"id"?: string,"name"?: string,"published"?: boolean,"schedule"?: string,"seats"?: number | null,"starts_on"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "batches_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"coupons": {
+                  Row: {
+                    "active": boolean,"code": string,"course_id": string | null,"created_at": string,"description": string,"expires_at": string | null,"id": string,"kind": string,"max_uses": number | null,"referrer": string | null,"value": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"code": string,"course_id"?: string | null,"created_at"?: string,"description"?: string,"expires_at"?: string | null,"id"?: string,"kind": string,"max_uses"?: number | null,"referrer"?: string | null,"value": number
+                  }
+                  Update: {
+                    "active"?: boolean,"code"?: string,"course_id"?: string | null,"created_at"?: string,"description"?: string,"expires_at"?: string | null,"id"?: string,"kind"?: string,"max_uses"?: number | null,"referrer"?: string | null,"value"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "coupons_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"course_resources": {
+                  Row: {
+                    "body": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"sort_order": number,"title": string,"url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"sort_order"?: number,"title": string,"url"?: string | null
+                  }
+                  Update: {
+                    "body"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"sort_order"?: number,"title"?: string,"url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "course_resources_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"course_trainers": {
+                  Row: {
+                    "course_id": string,"trainer_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id": string,"trainer_id": string
+                  }
+                  Update: {
+                    "course_id"?: string,"trainer_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "course_trainers_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "course_trainers_trainer_id_fkey"
+      columns: ["trainer_id"]
+isOneToOne: false
+      referencedRelation: "trainers"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"courses": {
+                  Row: {
+                    "created_at": string,"description": string,"duration": string,"fee": number,"id": string,"image_url": string | null,"included": (string)[],"mode": string,"original_fee": number | null,"published": boolean,"sample_url": string | null,"skills": (string)[],"slug": string,"sort_order": number,"summary": string,"syllabus": NonNullable<Json>,"syllabus_pdf_url": string | null,"title": string,"track": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description"?: string,"duration"?: string,"fee": number,"id"?: string,"image_url"?: string | null,"included"?: (string)[],"mode"?: string,"original_fee"?: number | null,"published"?: boolean,"sample_url"?: string | null,"skills"?: (string)[],"slug": string,"sort_order"?: number,"summary"?: string,"syllabus"?: NonNullable<Json>,"syllabus_pdf_url"?: string | null,"title": string,"track": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string,"duration"?: string,"fee"?: number,"id"?: string,"image_url"?: string | null,"included"?: (string)[],"mode"?: string,"original_fee"?: number | null,"published"?: boolean,"sample_url"?: string | null,"skills"?: (string)[],"slug"?: string,"sort_order"?: number,"summary"?: string,"syllabus"?: NonNullable<Json>,"syllabus_pdf_url"?: string | null,"title"?: string,"track"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "courses_track_fkey"
+      columns: ["track"]
+isOneToOne: false
+      referencedRelation: "tracks"
+      referencedColumns: ["slug"]
+    }
+                  ]
+                },"enquiries": {
+                  Row: {
+                    "course_id": string | null,"course_label": string | null,"created_at": string,"email": string | null,"id": string,"message": string | null,"name": string,"notes": string | null,"phone": string,"source": string,"status": Database["public"]['Enums']["enquiry_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id"?: string | null,"course_label"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"message"?: string | null,"name": string,"notes"?: string | null,"phone": string,"source"?: string,"status"?: Database["public"]['Enums']["enquiry_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "course_id"?: string | null,"course_label"?: string | null,"created_at"?: string,"email"?: string | null,"id"?: string,"message"?: string | null,"name"?: string,"notes"?: string | null,"phone"?: string,"source"?: string,"status"?: Database["public"]['Enums']["enquiry_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "enquiries_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"enrolments": {
+                  Row: {
+                    "batch_id": string | null,"course_id": string,"created_at": string,"id": string,"payment_id": string | null,"source": string,"status": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id"?: string | null,"course_id": string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id": string
+                  }
+                  Update: {
+                    "batch_id"?: string | null,"course_id"?: string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "enrolments_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "enrolments_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "enrolments_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "enrolments_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payments": {
+                  Row: {
+                    "amount": number,"batch_id": string | null,"coupon_id": string | null,"course_id": string,"created_at": string,"currency": string,"error_code": string | null,"error_description": string | null,"id": string,"list_amount": number | null,"method": string | null,"paid_at": string | null,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"status": Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id": string,"created_at"?: string,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"id"?: string,"list_amount"?: number | null,"method"?: string | null,"paid_at"?: string | null,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "amount"?: number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id"?: string,"created_at"?: string,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"id"?: string,"list_amount"?: number | null,"method"?: string | null,"paid_at"?: string | null,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payments_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_coupon_id_fkey"
+      columns: ["coupon_id"]
+isOneToOne: false
+      referencedRelation: "coupons"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"posts": {
+                  Row: {
+                    "author_name": string,"body": string,"cover_url": string | null,"created_at": string,"created_by": string | null,"excerpt": string,"id": string,"published": boolean,"published_at": string | null,"seo_description": string | null,"seo_title": string | null,"slug": string,"tags": (string)[],"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_name"?: string,"body"?: string,"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"excerpt"?: string,"id"?: string,"published"?: boolean,"published_at"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"slug": string,"tags"?: (string)[],"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "author_name"?: string,"body"?: string,"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"excerpt"?: string,"id"?: string,"published"?: boolean,"published_at"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"slug"?: string,"tags"?: (string)[],"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "posts_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"email": string | null,"full_name": string,"id": string,"is_demo": boolean,"phone": string | null,"role": Database["public"]['Enums']["app_role"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email"?: string | null,"full_name"?: string,"id": string,"is_demo"?: boolean,"phone"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"is_demo"?: boolean,"phone"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"site_content": {
+                  Row: {
+                    "key": string,"updated_at": string,"value": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "key": string,"updated_at"?: string,"value": NonNullable<Json>
+                  }
+                  Update: {
+                    "key"?: string,"updated_at"?: string,"value"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"testimonials": {
+                  Row: {
+                    "course_id": string | null,"created_at": string,"id": string,"name": string,"published": boolean,"quote": string,"role": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id"?: string | null,"created_at"?: string,"id"?: string,"name": string,"published"?: boolean,"quote": string,"role"?: string,"sort_order"?: number
+                  }
+                  Update: {
+                    "course_id"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"published"?: boolean,"quote"?: string,"role"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "testimonials_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tracks": {
+                  Row: {
+                    "image_url": string | null,"lede": string,"name": string,"slug": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "image_url"?: string | null,"lede"?: string,"name": string,"slug": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "image_url"?: string | null,"lede"?: string,"name"?: string,"slug"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"trainers": {
+                  Row: {
+                    "bio": string,"created_at": string,"id": string,"linkedin_url": string | null,"name": string,"photo_url": string | null,"published": boolean,"sort_order": number,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bio"?: string,"created_at"?: string,"id"?: string,"linkedin_url"?: string | null,"name": string,"photo_url"?: string | null,"published"?: boolean,"sort_order"?: number,"title"?: string
+                  }
+                  Update: {
+                    "bio"?: string,"created_at"?: string,"id"?: string,"linkedin_url"?: string | null,"name"?: string,"photo_url"?: string | null,"published"?: boolean,"sort_order"?: number,"title"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "is_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_content_reader":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_editor":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_enrolled":
+{ Args: { "c": string }; Returns: boolean
+                           },
+"is_staff":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"seats_taken":
+{ Args: { "b": string }; Returns: number
+                           }
+          }
+          Enums: {
+            "app_role": "student"|"admin"|"manager","enquiry_status": "new"|"contacted"|"interested"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
+          Enums: {
+            "app_role": ["student", "admin", "manager"],"enquiry_status": ["new", "contacted", "interested", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
+          }
+        }
+} as const

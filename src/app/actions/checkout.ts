@@ -1,0 +1,68 @@
+"use server";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createOrder, publicKeyId, razorpayConfigured } from "@/lib/razorpay";
+import { quote, upcomingBatches } from "@/lib/sales";
+
+export type CheckoutResult =
+  | { ok: true; orderId: string; paymentId: string; amount: number; keyId: string; course: string; name: string; email: string; phone: string }
+  | { ok: false; error: string; enrolledSlug?: string };
+
+export type PriceResult = { ok: true; final: number; list: number; discount: number; label: string } | { ok: false; error: string };
+
+// "Apply" button on checkout: shows the discounted price. Checkout recomputes it anyway.
+export async function previewCode(slug: string, code: string): Promise<PriceResult> {
+  const sb = await createClient();
+  const { data: course } = await sb.from("courses").select("id, fee, published").eq("slug", slug).maybeSingle();
+  if (!course?.published) return { ok: false, error: "This course is not available." };
+  const q = await quote(course, code);
+  if (!q.ok) return q;
+  const c = q.coupon;
+  return { ok: true, final: q.finalPaise / 100, list: q.listPaise / 100, discount: q.discountPaise / 100,
+    label: c ? (c.kind === "percent" ? `${c.value}% off` : `₹${c.value.toLocaleString("en-IN")} off`) + (c.description ? ` · ${c.description}` : "") : "" };
+}
+
+// Creates our payment record + a Razorpay order. Price, coupon and seats are all checked here, never trusted from the browser.
+export async function startCheckout(slug: string, batchId: string | null, code: string | null): Promise<CheckoutResult> {
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return { ok: false, error: "Please sign in again." };
+  if (!razorpayConfigured()) return { ok: false, error: "Online payments are not switched on yet. Please enrol via WhatsApp for now." };
+
+  const [{ data: course }, { data: profile }] = await Promise.all([
+    sb.from("courses").select("id, title, slug, fee, published").eq("slug", slug).maybeSingle(),
+    sb.from("profiles").select("full_name, email, phone").eq("id", user.id).single(),
+  ]);
+  if (!course || !course.published) return { ok: false, error: "This course is not available." };
+  if (course.fee <= 0) return { ok: false, error: "This course has no price set. Please contact us." };
+  const { data: existing } = await sb.from("enrolments").select("id").eq("course_id", course.id).eq("student_id", user.id).eq("status", "active").maybeSingle();
+  if (existing) return { ok: false, error: "You are already enrolled in this course.", enrolledSlug: course.slug };
+
+  // ponytail: seats are checked when checkout starts; two buyers racing for the last seat can both get in
+  const batches = await upcomingBatches(course.id);
+  let batch: string | null = null;
+  if (batches.length) {
+    const b = batches.find((x) => x.id === batchId);
+    if (!b) return { ok: false, error: "Please choose a batch." };
+    if (b.seats_left === 0) return { ok: false, error: "That batch is full. Please choose another batch." };
+    batch = b.id;
+  }
+  const q = await quote(course, code);
+  if (!q.ok) return { ok: false, error: q.error };
+
+  const db = createAdminClient();
+  const { data: pay, error } = await db.from("payments").insert({
+    student_id: user.id, course_id: course.id, amount: q.finalPaise, list_amount: q.listPaise, coupon_id: q.coupon?.id ?? null,
+    batch_id: batch, currency: "INR", status: "created",
+  }).select("id").single();
+  if (error || !pay) return { ok: false, error: "Could not start the payment. Please try again." };
+  try {
+    const order = await createOrder(q.finalPaise, pay.id, { payment_id: pay.id, course: course.slug, student_id: user.id, coupon: q.coupon?.code ?? "" });
+    await db.from("payments").update({ razorpay_order_id: order.id }).eq("id", pay.id);
+    return { ok: true, orderId: order.id, paymentId: pay.id, amount: q.finalPaise, keyId: publicKeyId(), course: course.title, name: profile?.full_name ?? "", email: profile?.email ?? user.email ?? "", phone: profile?.phone ?? "" };
+  } catch (e) {
+    console.error("razorpay order", e);
+    await db.from("payments").update({ status: "failed", error_description: "Could not create Razorpay order" }).eq("id", pay.id);
+    return { ok: false, error: "Payment gateway is not responding. Please try again in a minute." };
+  }
+}

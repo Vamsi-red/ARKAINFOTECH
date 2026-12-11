@@ -1,0 +1,40 @@
+// Field definitions for Admin → Website content. Each entry is one row in site_content.
+export type Field = { name: string; label: string; type?: "text" | "textarea" | "url" | "image" };
+export type Section = { key: string; label: string; help?: string; list?: boolean; fields: Field[] };
+
+export const CONTENT_SCHEMA: Section[] = [
+  { key: "contact", label: "Contact details", help: "Used in the header, footer, contact page and every WhatsApp button.", fields: [
+    { name: "phone", label: "Phone" }, { name: "whatsapp", label: "WhatsApp number with country code (e.g. 918688872742)" },
+    { name: "email", label: "Email" }, { name: "location", label: "Location" },
+    { name: "instagram", label: "Instagram URL", type: "url" }, { name: "instagram_handle", label: "Instagram handle" },
+    { name: "linkedin", label: "LinkedIn URL", type: "url" }, { name: "linkedin_name", label: "LinkedIn name" }] },
+  { key: "brand", label: "Brand", fields: [
+    { name: "name", label: "Short name" }, { name: "legal_name", label: "Legal name" }, { name: "tagline", label: "Tagline" },
+    { name: "footer_blurb", label: "Footer text", type: "textarea" }] },
+  { key: "home", label: "Home page", fields: [
+    { name: "hero_title", label: "Hero title" }, { name: "hero_text", label: "Hero text", type: "textarea" }, { name: "hero_image", label: "Hero image URL", type: "url" },
+    { name: "mentor_title", label: "Mentor slide title" }, { name: "mentor_text", label: "Mentor slide text", type: "textarea" },
+    { name: "recognition_title", label: "Recognised-by heading (e.g. Trusted. Recognised. Respected.)" },
+    { name: "offer_title", label: "Offer banner title" }, { name: "offer_text", label: "Offer banner text", type: "textarea" }] },
+  { key: "recognitions", label: "Recognised by (logos below the hero)", list: true,
+    help: "Logos shown in a strip just under the home page hero. Only add recognitions Arka actually holds (e.g. MSME/Udyam registration, Startup India, ISO certificate). Add a link to the certificate or registration page so visitors can verify it. The section stays hidden while this list is empty.",
+    fields: [{ name: "name", label: "Name (e.g. MSME registered)" }, { name: "logo", label: "Logo", type: "image" }, { name: "link", label: "Verification link (optional)", type: "url" }] },
+  { key: "offer_popup", label: "Offer popup", help: "Pops up on the public site when a visitor scrolls down, is about to leave, or after a delay — whichever comes first. Each visitor sees it once every few days. To give a discount, first create the code in Admin → Coupons, then type the same code here.", fields: [
+    { name: "enabled", label: "Show popup? (yes / no)" }, { name: "eyebrow", label: "Small heading (e.g. Happy Diwali)" }, { name: "title", label: "Big headline (e.g. Flat 20% off)" },
+    { name: "subtitle", label: "Line under the headline", type: "textarea" }, { name: "code", label: "Coupon code to reveal (optional, must exist in Coupons)" },
+    { name: "ends_at", label: "Offer ends (YYYY-MM-DD, optional — shows a countdown and hides the popup after)" }, { name: "button", label: "Button text" },
+    { name: "scroll_percent", label: "Show after scrolling this % of the page" }, { name: "delay_seconds", label: "…or after this many seconds" },
+    { name: "show_again_days", label: "Show again to the same visitor after (days)" }] },
+  { key: "stats", label: "Stats (counters)", list: true, fields: [{ name: "value", label: "Value (e.g. 500+)" }, { name: "label", label: "Label" }] },
+  { key: "why", label: "Why Arka points", list: true, fields: [{ name: "title", label: "Title" }, { name: "text", label: "Text", type: "textarea" }] },
+  { key: "skills", label: "Skills tiles", list: true, fields: [{ name: "name", label: "Skill" }] },
+  { key: "about", label: "About page", fields: [
+    { name: "headline", label: "Headline" }, { name: "lede", label: "Intro", type: "textarea" }, { name: "quote", label: "Quote" },
+    { name: "story_1", label: "Story paragraph 1", type: "textarea" }, { name: "story_2", label: "Story paragraph 2", type: "textarea" },
+    { name: "mission", label: "Mission", type: "textarea" }, { name: "vision", label: "Vision", type: "textarea" }, { name: "image", label: "Image URL", type: "url" }] },
+  { key: "pillars", label: "About: what we stand for", list: true, fields: [{ name: "name", label: "Item" }] },
+  { key: "compare", label: "Self-Paced vs Mentor-Led table", list: true, fields: [{ name: "label", label: "Row" }, { name: "self", label: "Self-Paced" }, { name: "mentor", label: "Mentor-Led" }] },
+  { key: "faqs", label: "FAQs", list: true, fields: [{ name: "q", label: "Question" }, { name: "a", label: "Answer", type: "textarea" }] },
+  { key: "privacy", label: "Privacy policy", list: true, fields: [{ name: "title", label: "Heading" }, { name: "text", label: "Text", type: "textarea" }] },
+  { key: "disclaimer", label: "Disclaimer", list: true, fields: [{ name: "title", label: "Heading" }, { name: "text", label: "Text", type: "textarea" }] },
+];

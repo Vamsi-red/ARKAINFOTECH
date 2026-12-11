@@ -17,7 +17,7 @@ export default async function Register({ searchParams }: { searchParams: Promise
     <AuthShell title="Create your account" sub="Register to buy courses, track your enrolments and access learning resources."
       foot={<>Already registered? <a className="font-semibold text-brand-600 underline" href={`/login?next=${encodeURIComponent(next)}`}>Sign in</a></>}>
       {google ? <GoogleButton next={next} label="Sign up with Google" /> : null}
-      <AuthForm action={signUp} submit="Create account" event="sign_up" hidden={{ next }} fields={[
+      <AuthForm human action={signUp} submit="Create account" event="sign_up" hidden={{ next }} fields={[
         { name: "full_name", label: "Full name", autoComplete: "name" },
         { name: "phone", label: "Phone / WhatsApp", type: "tel", autoComplete: "tel" },
         { name: "email", label: "Email", type: "email", autoComplete: "email" },

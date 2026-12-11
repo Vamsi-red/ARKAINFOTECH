@@ -1,4 +1,5 @@
 "use client";
+import Turnstile from "@/components/Turnstile";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { submitEnquiry, type EnquiryState } from "@/app/actions/enquiry";
 import { track } from "@/components/Analytics";
@@ -102,6 +103,7 @@ export default function OfferPopup({ offer, courses, whatsapp }: { offer: Offer;
               </select>
               <input className="hp" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
               {state && !state.ok ? <p className="offer-err" role="alert">{state.error}</p> : null}
+              <Turnstile reset={state} />
               <button className="btn offer-cta" disabled={pending}>{pending ? "Claiming…" : offer.button || "Claim the offer"}</button>
               <p className="offer-privacy">🔒 We only use your details to contact you about Arka courses. No spam.</p>
             </form>

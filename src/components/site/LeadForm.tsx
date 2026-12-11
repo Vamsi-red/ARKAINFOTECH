@@ -1,4 +1,5 @@
 "use client";
+import Turnstile from "@/components/Turnstile";
 import { useActionState, useEffect } from "react";
 import { requestSyllabus, type LeadState } from "@/app/actions/lead";
 import { track } from "@/components/Analytics";
@@ -22,6 +23,7 @@ export default function LeadForm({ courseId, hasSample }: { courseId: string; ha
       <label className="full">Email (we&apos;ll send you a copy)<input type="email" name="email" autoComplete="email" maxLength={200} /></label>
       <label className="hp" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
       {state && !state.ok ? <p className="form-msg err-msg" role="alert">{state.error}</p> : null}
+      <Turnstile reset={state} />
       <button className="btn" type="submit" disabled={pending}>{pending ? "Sending…" : hasSample ? "Get syllabus + free sample lesson" : "Get the free syllabus"}</button>
     </form>
   );

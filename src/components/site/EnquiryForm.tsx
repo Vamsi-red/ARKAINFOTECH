@@ -1,4 +1,5 @@
 "use client";
+import Turnstile from "@/components/Turnstile";
 import { useActionState, useEffect } from "react";
 import { submitEnquiry, type EnquiryState } from "@/app/actions/enquiry";
 import { track } from "@/components/Analytics";
@@ -25,6 +26,7 @@ export default function EnquiryForm({ courses, defaultCourse, whatsapp }: { cour
         <option value="">Please select</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
       <label className="full">Message (optional)<textarea name="message" maxLength={2000} /></label>
       <label className="hp" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
+      <Turnstile reset={state} />
       {state?.error ? <p className="form-msg err-msg" role="alert">{state.error}</p> : null}
       <button className="btn" type="submit" disabled={pending}>{pending ? "Sending…" : "Send enquiry"}</button>
     </form>

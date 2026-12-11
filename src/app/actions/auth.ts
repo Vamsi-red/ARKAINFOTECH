@@ -1,4 +1,5 @@
 "use server";
+import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -30,6 +31,7 @@ export async function signUp(_p: FormState, form: FormData): Promise<FormState> 
   const parsed = signUpSchema.safeParse(Object.fromEntries(["full_name", "phone", "email", "password"].map((k) => [k, String(form.get(k) ?? "")])));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { email, password, full_name, phone } = parsed.data;
+  if (!(await isHuman(form))) return { error: HUMAN_ERROR };
   const next = safeNext(form.get("next"));
   const sb = await createClient();
   const { data, error } = await sb.auth.signUp({
@@ -45,6 +47,7 @@ export async function signUp(_p: FormState, form: FormData): Promise<FormState> 
 export async function forgotPassword(_p: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get("email") ?? "").trim();
   if (!z.email().safeParse(email).success) return { error: "Please enter a valid email." };
+  if (!(await isHuman(form))) return { error: HUMAN_ERROR };
   const sb = await createClient();
   await sb.auth.resetPasswordForEmail(email, { redirectTo: `${SITE()}/auth/confirm?next=/reset-password` });
   return { ok: "If an account exists for that email, a reset link is on its way." };

@@ -1,4 +1,5 @@
 "use server";
+import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
@@ -19,6 +20,7 @@ export async function requestSyllabus(_p: LeadState, form: FormData): Promise<Le
   const parsed = schema.safeParse(Object.fromEntries(["name", "phone", "email", "course_id", "website"].map((k) => [k, String(form.get(k) ?? "")])));
   if (!parsed.success) return parsed.error.issues.some((i) => i.path[0] === "website") ? { ok: false, error: "Please try again." } : { ok: false, error: parsed.error.issues[0].message };
   const v = parsed.data;
+  if (!(await isHuman(form))) return { ok: false, error: HUMAN_ERROR };
   const db = createAdminClient();
   const { data: course } = await db.from("courses").select("id, title, slug, syllabus_pdf_url, sample_url, published").eq("id", v.course_id).maybeSingle();
   if (!course?.published) return { ok: false, error: "This course is not available." };

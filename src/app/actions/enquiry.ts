@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { getAttribution } from "@/lib/attribution";
+import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Please enter your name").max(120),
@@ -23,6 +24,7 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
     return { ok: false, error: parsed.error.issues[0].message };
   }
   const v = parsed.data;
+  if (!(await isHuman(form))) return { ok: false, error: HUMAN_ERROR };
   const db = createAdminClient();
 
   // ponytail: duplicate guard by phone (2 min); put a real rate limiter in front if spam appears

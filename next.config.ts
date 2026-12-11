@@ -6,13 +6,13 @@ const supabaseWs = supabase.replace(/^http/, "ws");
 // Content Security Policy: our own code plus Supabase, Razorpay checkout, GA4, Clarity, Unsplash images, Google Fonts.
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms" +
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://checkout.razorpay.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms" +
     (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
   `img-src 'self' data: blob: https://images.unsplash.com ${supabase} https://*.razorpay.com https://www.googletagmanager.com https://*.google-analytics.com https://*.clarity.ms https://c.bing.com`,
-  `connect-src 'self' ${supabase} ${supabaseWs} https://*.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms`,
-  "frame-src https://api.razorpay.com https://checkout.razorpay.com",
+  `connect-src 'self' https://challenges.cloudflare.com ${supabase} ${supabaseWs} https://*.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms`,
+  "frame-src https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

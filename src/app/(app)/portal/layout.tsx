@@ -6,5 +6,14 @@ export default async function PortalLayout({ children }: { children: React.React
   const nav: [string, string][] = [["/portal", "Dashboard"], ["/portal/courses", "My courses"], ["/portal/browse", "Browse courses"], ["/portal/payments", "Payments"], ["/portal/profile", "Profile"]];
   if (profile.role === "admin") nav.push(["/admin", "Admin dashboard"]);
   if (profile.role === "manager") nav.push(["/manager", "Manager portal"]);
-  return <Shell area="Student portal" nav={nav} name={profile.full_name || profile.email || ""}>{children}</Shell>;
+  return (
+    <Shell area="Student portal" nav={nav} name={profile.full_name || profile.email || ""}>
+      {!profile.phone ? (
+        <p className="mb-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Add your phone / WhatsApp number so our team can share batch details and class links. <a className="font-semibold underline" href="/portal/profile">Add it now</a>
+        </p>
+      ) : null}
+      {children}
+    </Shell>
+  );
 }

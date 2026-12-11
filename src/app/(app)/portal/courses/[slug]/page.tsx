@@ -13,8 +13,9 @@ export default async function CourseRoom({ params }: { params: Promise<{ slug: s
   const sb = await createClient();
   const { data: course } = await sb.from("courses").select("*").eq("slug", slug).maybeSingle();
   if (!course) notFound();
-  const { data: enrolment } = await sb.from("enrolments").select("id").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
-  if (!enrolment) {
+  const { data: enrolment } = await sb.from("enrolments").select("id, certificate_code").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
+  const preview = !enrolment && (profile.role === "admin" || profile.role === "manager"); // staff "view as student"
+  if (!enrolment && !preview) {
     return (
       <div className="card max-w-xl"><h1 className="h1">{course.title}</h1><p className="muted mt-2">You are not enrolled in this course yet.</p>
         <div className="mt-5 flex gap-3"><a className="btn" href={`/checkout/${course.slug}`}>Buy this course</a><a className="btn-ghost" href={`/courses/${course.slug}`}>Course details</a></div></div>
@@ -32,6 +33,8 @@ export default async function CourseRoom({ params }: { params: Promise<{ slug: s
       <PageTitle title={course.title} sub={`${course.mode}${course.duration ? ` · ${course.duration}` : ""}`}>
         <a className="btn-ghost" href={`/courses/${course.slug}`}>Public course page</a>
       </PageTitle>
+      {preview ? <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Student view preview — this is what enrolled students see{course.published ? "" : " (course is still a draft)"}. <a className="underline" href={`/${profile.role}/courses/${course.id}`}>Back to editing</a></p> : null}
+      {enrolment?.certificate_code ? <p className="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">🎓 You have completed this course. <a className="font-semibold underline" href={`/certificate/${enrolment.certificate_code}`} target="_blank" rel="noopener">View &amp; share your certificate</a></p> : null}
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <section className="card">
           <h2 className="mb-4 text-lg font-bold text-navy">Learning resources</h2>

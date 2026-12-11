@@ -13,7 +13,7 @@ type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ code?: st
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const c = await getCourse((await params).slug);
-  return c ? { title: c.title, description: c.summary, openGraph: { images: c.image_url ? [c.image_url] : undefined } } : {};
+  return c ? { title: c.title, description: c.summary, robots: c.published ? undefined : { index: false }, openGraph: { images: c.image_url ? [c.image_url] : undefined } } : {};
 }
 
 const IMGS = ["photo-1517694712202-14dd9538aa97", "photo-1551288049-bebda4e38f71", "photo-1555066931-4365d14bab8c", "photo-1504639725590-34d0984388bd", "photo-1522071820081-009f0129c71c"];
@@ -21,8 +21,10 @@ const IMGS = ["photo-1517694712202-14dd9538aa97", "photo-1551288049-bebda4e38f71
 export default async function CoursePage({ params, searchParams }: P) {
   const course = await getCourse((await params).slug);
   const code = ((await searchParams)?.code ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 30);
-  if (!course || !course.published) notFound();
-  const [tracks, all, trainers, { contact, compare, faqs }, { user }, batches] = await Promise.all([getTracks(), getCourses(), getTrainers(course.id), getContent(), getSession(), upcomingBatches(course.id)]);
+  if (!course) notFound();
+  const [tracks, all, trainers, { contact, compare, faqs }, { user, profile }, batches] = await Promise.all([getTracks(), getCourses(), getTrainers(course.id), getContent(), getSession(), upcomingBatches(course.id)]);
+  const draft = !course.published;
+  if (draft && profile?.role !== "admin" && profile?.role !== "manager") notFound(); // drafts: Arka team preview only
   const next = batches.find((b) => b.seats_left !== 0);
   const checkout = (batch?: string) => {
     const q = new URLSearchParams(Object.entries({ batch, code }).filter(([, v]) => v) as [string, string][]).toString();
@@ -43,6 +45,7 @@ export default async function CoursePage({ params, searchParams }: P) {
 
   return (
     <>
+      {draft ? <p className="wrap" style={{ background: "#fff4d6", padding: "10px 16px", borderRadius: 10, marginTop: 16 }}>Draft preview — only the Arka team can see this page. Publish the course to show it to everyone.</p> : null}
       <Crumbs items={[["Courses", "/courses"], [course.title]]} />
       <PageHead eyebrow={`${track?.name ?? course.track} · ${course.mode}`} title={course.title} lede={course.summary}>
         {buy}<WaBtn href={wa} cls="ghost">Enrol via WhatsApp</WaBtn>

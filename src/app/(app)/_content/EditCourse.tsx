@@ -28,7 +28,8 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
   return (
     <>
       <PageTitle title={course.title} sub={<><a className="underline" href={`${base}/courses`}>← All courses</a> · <Status s={course.published ? "published" : "draft"} /></>}>
-        <a className="btn-ghost" href={`/courses/${course.slug}`} target="_blank" rel="noopener">View on website</a>
+        <a className="btn-ghost" href={`/courses/${course.slug}`} target="_blank" rel="noopener">{course.published ? "View on website" : "Preview draft"}</a>
+        <a className="btn-ghost" href={`/portal/courses/${course.slug}`} target="_blank" rel="noopener">View as student</a>
         <form action={setPublished}><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={course.id} /><input type="hidden" name="published" value={String(!course.published)} /><input type="hidden" name="back" value={`${base}/courses/${course.id}`} />
           <button className="btn">{course.published ? "Unpublish" : "Publish"}</button></form>
       </PageTitle>

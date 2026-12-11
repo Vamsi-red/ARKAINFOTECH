@@ -56,6 +56,7 @@ export async function Batches({ searchParams, base }: { searchParams: Promise<{ 
               <b className="text-navy">{b.courses?.title}</b><span className="text-slate-400">·</span><span>{day(b.starts_on)}</span>
               <Status s={b.published ? "published" : "draft"} label={b.published ? "shown" : "hidden"} />
               <span className={`pill ${b.seats && taken(b.id) >= b.seats ? "bg-red-50 text-red-700" : "bg-mist text-slate-600"}`}>{taken(b.id)} enrolled{b.seats ? ` / ${b.seats} seats` : ""}</span>
+              {base === "/admin" ? <a className="ml-auto text-sm font-semibold text-brand-600 underline" href={`/admin/batches/${b.id}`}>Students &amp; completion →</a> : null}
             </div>
             <BatchRow b={b} courses={courses ?? []} base={base} />
             <form action={deleteBatch} className="mt-2"><input type="hidden" name="base" value={base} /><input type="hidden" name="return" value="batches" />

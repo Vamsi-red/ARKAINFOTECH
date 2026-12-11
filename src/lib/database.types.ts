@@ -163,14 +163,14 @@ isOneToOne: false
                   ]
                 },"enrolments": {
                   Row: {
-                    "batch_id": string | null,"course_id": string,"created_at": string,"id": string,"payment_id": string | null,"source": string,"status": string,"student_id": string
+                    "batch_id": string | null,"certificate_code": string | null,"completed_at": string | null,"course_id": string,"created_at": string,"id": string,"payment_id": string | null,"source": string,"status": string,"student_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id"?: string | null,"course_id": string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id": string
+                    "batch_id"?: string | null,"certificate_code"?: string | null,"completed_at"?: string | null,"course_id": string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id": string
                   }
                   Update: {
-                    "batch_id"?: string | null,"course_id"?: string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id"?: string
+                    "batch_id"?: string | null,"certificate_code"?: string | null,"completed_at"?: string | null,"course_id"?: string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id"?: string
                   }
                   Relationships: [
                     {

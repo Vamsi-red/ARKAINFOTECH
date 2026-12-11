@@ -29,6 +29,10 @@ export async function convertLead(form: FormData) {
     if (error || !data.user) fail(here, error?.message ?? "Could not create the account.");
     studentId = data.user!.id;
     await db.from("profiles").update({ signup_channel: lead.channel, phone: lead.phone }).eq("id", studentId);
+    await sendEmail(email, "Welcome to Arka Infotech — your student account", [
+      `Hi ${lead.name},`, "Your Arka Infotech student account is ready. Your courses, materials and receipts will all be in the student portal.",
+      `Sign in with Google using ${email}, or choose “Forgot password” on the sign-in page to set a password.`,
+    ], { label: "Sign in", url: `${siteUrl()}/login` });
   }
   await db.from("enquiries").update({ student_id: studentId }).eq("id", id);
   revalidatePath("/admin/enquiries");

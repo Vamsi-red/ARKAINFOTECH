@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { enrolStudent, setEnrolmentStatus, updateStudent } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
+import RecordPayment from "./RecordPayment";
 
 export const metadata: Metadata = { title: "Student" };
 
@@ -16,7 +17,7 @@ export default async function Student({ params, searchParams }: { params: Promis
     sb.from("profiles").select("*").eq("id", id).maybeSingle(),
     sb.from("enrolments").select("*, courses(title), batches(name)").eq("student_id", id).order("created_at", { ascending: false }),
     sb.from("payments").select("*, courses(title)").eq("student_id", id).order("created_at", { ascending: false }),
-    sb.from("courses").select("id, title, batches(id, name, starts_on)").order("sort_order"),
+    sb.from("courses").select("id, title, fee, batches(id, name, starts_on)").order("sort_order"),
   ]);
   if (!s) notFound();
   const has = new Set((enrolments ?? []).filter((e) => e.status === "active").map((e) => e.course_id));
@@ -53,9 +54,12 @@ export default async function Student({ params, searchParams }: { params: Promis
           </form>
         </section>
       </div>
+      <div className="mt-6"><RecordPayment studentId={s.id} courses={courses ?? []} /></div>
       <section className="card mt-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Payments</h2>
-        <table className="table mt-2"><thead><tr><th>Date</th><th>Course</th><th>Amount</th><th>Status</th><th>Razorpay</th></tr></thead>
-          <tbody>{(payments ?? []).map((p) => <tr key={p.id}><td>{when(p.created_at)}</td><td>{p.courses?.title}</td><td>{paise(p.amount)}</td><td><Status s={p.status} /></td><td className="font-mono text-xs">{p.razorpay_payment_id ?? p.razorpay_order_id}</td></tr>)}</tbody></table>
+        <table className="table mt-2"><thead><tr><th>Date</th><th>Course</th><th>Amount</th><th>Status</th><th>How</th><th>Receipt</th></tr></thead>
+          <tbody>{(payments ?? []).map((p) => <tr key={p.id}><td>{when(p.paid_at ?? p.created_at)}</td><td>{p.courses?.title}</td><td>{paise(p.amount)}</td><td><Status s={p.status} /></td>
+            <td className="text-xs">{p.provider === "manual" ? `${(p.method ?? "").toUpperCase()}${p.reference ? ` · ${p.reference}` : ""}` : <span className="font-mono">{p.razorpay_payment_id ?? p.razorpay_order_id}</span>}</td>
+            <td>{p.receipt_no ? <a className="text-sm text-brand-600 underline" href={`/receipt/${p.id}`} target="_blank" rel="noopener">ARKA-{p.receipt_no}</a> : "—"}</td></tr>)}</tbody></table>
         {!payments?.length ? <p className="muted p-5">No payments.</p> : null}</section>
     </>
   );

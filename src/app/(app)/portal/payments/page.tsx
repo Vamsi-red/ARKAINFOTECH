@@ -22,7 +22,7 @@ export default async function Payments() {
           <tbody>{payments.map((p) => (
             <tr key={p.id}><td className="whitespace-nowrap">{when(p.created_at)}</td><td>{p.courses?.title}</td><td>{paise(p.amount)}</td><td><Status s={p.status} /></td>
               <td className="font-mono text-xs text-slate-500">{p.razorpay_payment_id ?? p.razorpay_order_id}</td>
-              <td><a className="text-sm font-semibold text-brand-600 underline" href={`/portal/payments/${p.id}`}>View</a></td></tr>
+              <td className="whitespace-nowrap"><a className="text-sm font-semibold text-brand-600 underline" href={`/portal/payments/${p.id}`}>View</a>{p.receipt_no ? <> · <a className="text-sm text-brand-600 underline" href={`/receipt/${p.id}`} target="_blank" rel="noopener">Receipt</a></> : null}</td></tr>
           ))}</tbody></table></div>
       ) : <div className="mb-10"><Empty>No payments yet.</Empty></div>}
       <h2 className="mb-3 text-lg font-bold text-navy">Enrolment history</h2>

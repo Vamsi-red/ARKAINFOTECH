@@ -33,6 +33,7 @@ export default async function PaymentStatus({ params }: { params: Promise<{ id: 
           <dt className="text-slate-500">Order ID</dt><dd className="font-mono text-xs">{p.razorpay_order_id}</dd>
         </dl>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
+          {paid && p.receipt_no ? <a className="btn-ghost" href={`/receipt/${p.id}`} target="_blank" rel="noopener">Download receipt</a> : null}
           {paid ? <a className="btn" href={`/portal/courses/${p.courses?.slug}`}>Start learning</a> : failed ? <a className="btn" href={`/checkout/${p.courses?.slug}`}>Try again</a> : null}
           <a className="btn-ghost" href="/portal/payments">All payments</a>
         </div>

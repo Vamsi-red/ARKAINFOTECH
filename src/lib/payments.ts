@@ -39,7 +39,7 @@ export async function markOrderFailed(orderId: string, paymentId: string | null,
 // Confirmation to the student + alert to Arka (only once per payment; no-op until email is configured).
 async function purchaseEmails(paymentId: string) {
   const db = createAdminClient();
-  const { data: p } = await db.from("payments").select("amount, courses(title, slug), profiles(full_name, email, phone), batches(name, starts_on, schedule), coupons(code)").eq("id", paymentId).single();
+  const { data: p } = await db.from("payments").select("amount, courses(title, slug), profiles!payments_student_id_fkey(full_name, email, phone), batches(name, starts_on, schedule), coupons(code)").eq("id", paymentId).single();
   if (!p) return;
   const amount = "₹" + (p.amount / 100).toLocaleString("en-IN");
   const batch = p.batches ? `${p.batches.name}, starting ${p.batches.starts_on}${p.batches.schedule ? ` (${p.batches.schedule})` : ""}` : "";

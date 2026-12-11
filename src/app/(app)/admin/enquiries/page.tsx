@@ -1,65 +1,76 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { findEnquiries, type EnquiryFilters } from "@/lib/enquiry-query";
-import { deleteEnquiry, updateEnquiry } from "@/app/actions/admin";
+import { findEnquiries, todayIST, type EnquiryFilters } from "@/lib/enquiry-query";
 import { Flash, PageTitle, Status, when } from "@/components/app/ui";
-import Confirm from "@/components/app/Confirm";
+import LeadBoard, { type BoardLead } from "./LeadBoard";
 
-export const metadata: Metadata = { title: "Enquiries" };
+export const metadata: Metadata = { title: "Leads" };
 const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"];
-const followUp = (name: string, course?: string | null) =>
-  `Hi ${name.split(" ")[0]}, this is Arka Infotech. Thanks for your interest${course ? ` in ${course}` : ""}! When is a good time to talk about the course, batch timings and fees?`;
-const since24h = () => Date.now() - 24 * 3600e3;
+const CHANNELS = ["direct", "google", "instagram", "facebook", "whatsapp", "linkedin", "youtube", "referral", "referral-code", "email"];
+const msAgo = (ms: number) => Date.now() - ms;
+const initials = (n?: string | null) => (n ?? "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+const age = (d: string) => { const h = Math.floor((Date.now() - Date.parse(d)) / 36e5); return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`; };
 
-export default async function Enquiries({ searchParams }: { searchParams: Promise<EnquiryFilters & { ok?: string; error?: string }> }) {
-  await requireAdmin();
+type SP = EnquiryFilters & { ok?: string; error?: string; view?: string };
+
+export default async function Leads({ searchParams }: { searchParams: Promise<SP> }) {
+  const { profile } = await requireAdmin();
   const sp = await searchParams;
+  const board = sp.view !== "list";
   const sb = await createClient();
-  const [rows, { data: courses }] = await Promise.all([findEnquiries(sp), sb.from("courses").select("id, title").order("sort_order")]);
-  const qs = new URLSearchParams(Object.entries({ q: sp.q, status: sp.status, course: sp.course, from: sp.from, to: sp.to }).filter(([, v]) => v) as [string, string][]).toString();
-  const here = `/admin/enquiries${qs ? `?${qs}` : ""}`;
-  const cutoff = since24h();
+  const [rows, { data: courses }] = await Promise.all([
+    findEnquiries({ ...sp, status: board ? undefined : sp.status }, board ? 300 : 500, profile.id),
+    sb.from("courses").select("id, title").order("sort_order"),
+  ]);
+  const today = todayIST(), dayAgo = msAgo(864e5);
+  const overdue = (e: (typeof rows)[number]) =>
+    !["enrolled", "closed"].includes(e.status) && ((!!e.next_follow_up && e.next_follow_up <= today) || (e.status === "new" && !e.next_follow_up && Date.parse(e.created_at) < dayAgo));
+  const filters = Object.entries({ q: sp.q, status: sp.status, course: sp.course, from: sp.from, to: sp.to, owner: sp.owner, due: sp.due, channel: sp.channel }).filter(([, v]) => v) as [string, string][];
+  const qs = new URLSearchParams(filters).toString();
+  const link = (view: string) => `/admin/enquiries?${new URLSearchParams([...filters, ["view", view]]).toString()}`;
+  const due = rows.filter(overdue).length;
+  const cards: BoardLead[] = rows.map((e) => ({
+    id: e.id, name: e.name, phone: e.phone, course: e.courses?.title ?? e.course_label, status: e.status,
+    owner: e.owner ? initials(e.owner.full_name || e.owner.email) : null, follow: e.next_follow_up, overdue: overdue(e), channel: e.channel, age: age(e.created_at),
+  }));
   return (
     <>
-      <PageTitle title="Enquiries" sub={`${rows.length} shown${rows.length === 500 ? " (latest 500 — narrow the filters)" : ""}`}>
+      <PageTitle title="Leads" sub={<>{rows.length} leads{due ? <> · <a className="font-semibold text-red-600 underline" href={`/admin/enquiries?${new URLSearchParams([...filters.filter(([k]) => k !== "due"), ["due", "1"], ["view", board ? "board" : "list"]])}`}>{due} need follow-up now</a></> : null}</>}>
+        <div className="flex rounded-lg bg-white p-1 ring-1 ring-line">
+          <a className={`rounded-md px-3 py-1.5 text-sm font-semibold ${board ? "bg-navy text-white" : "text-slate-600"}`} href={link("board")}>Board</a>
+          <a className={`rounded-md px-3 py-1.5 text-sm font-semibold ${!board ? "bg-navy text-white" : "text-slate-600"}`} href={link("list")}>List</a>
+        </div>
         <a className="btn-ghost" href={`/admin/enquiries/export${qs ? `?${qs}` : ""}`}>Export CSV</a>
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
-      <form className="card mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1.4fr_1fr_1fr_auto]" method="get">
+      <form className="card mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1.3fr_auto]" method="get">
+        <input type="hidden" name="view" value={board ? "board" : "list"} />
         <input className="input" name="q" defaultValue={sp.q} placeholder="Search name, phone, email, message" aria-label="Search" />
-        <select className="input" name="status" defaultValue={sp.status ?? ""} aria-label="Status"><option value="">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select>
+        <select className="input" name="owner" defaultValue={sp.owner ?? ""} aria-label="Owner"><option value="">Any owner</option><option value="me">My leads</option><option value="none">Unassigned</option></select>
+        <select className="input" name="channel" defaultValue={sp.channel ?? ""} aria-label="Source"><option value="">Any source</option>{CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        {board ? <select className="input" name="due" defaultValue={sp.due ?? ""} aria-label="Follow-up"><option value="">All leads</option><option value="1">Follow-up due</option></select>
+          : <select className="input" name="status" defaultValue={sp.status ?? ""} aria-label="Status"><option value="">All stages</option>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select>}
         <select className="input" name="course" defaultValue={sp.course ?? ""} aria-label="Course"><option value="">All courses</option>{(courses ?? []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
-        <input className="input" type="date" name="from" defaultValue={sp.from} aria-label="From date" />
-        <input className="input" type="date" name="to" defaultValue={sp.to} aria-label="To date" />
-        <div className="flex gap-2"><button className="btn">Filter</button>{qs ? <a className="btn-ghost" href="/admin/enquiries">Clear</a> : null}</div>
+        <div className="flex gap-2"><button className="btn">Filter</button>{qs ? <a className="btn-ghost" href={link(board ? "board" : "list")}>Clear</a> : null}</div>
       </form>
-      <div className="card overflow-x-auto p-0"><table className="table">
-        <thead><tr><th>Received</th><th>Student</th><th>Course</th><th>Message</th><th>Status & notes</th></tr></thead>
-        <tbody>{rows.map((e) => (
-          <tr key={e.id}>
-            <td className="whitespace-nowrap text-slate-500">{when(e.created_at)}</td>
-            <td><p className="font-semibold">{e.name}</p>
-              <p className="text-sm"><a className="underline" href={`tel:${e.phone}`}>{e.phone}</a> · <a className="text-emerald-700 underline" href={`https://wa.me/${e.phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}?text=${encodeURIComponent(followUp(e.name, e.courses?.title ?? e.course_label))}`} target="_blank" rel="noopener">WhatsApp follow-up</a></p>
-              <div className="mt-1 flex flex-wrap gap-1">{e.source === "syllabus" ? <span className="pill bg-violet-50 text-violet-700">Syllabus download</span> : null}
-                {e.source === "offer" ? <span className="pill bg-amber-50 text-amber-800">Popup offer</span> : null}
-                {e.status === "new" && Date.parse(e.created_at) < cutoff ? <span className="pill bg-red-50 text-red-700">Waiting 24h+</span> : null}</div>
-              {e.email ? <a className="text-sm text-slate-500 underline" href={`mailto:${e.email}`}>{e.email}</a> : null}</td>
-            <td className="text-slate-600">{e.courses?.title ?? e.course_label ?? "—"}</td>
-            <td className="max-w-xs whitespace-pre-line text-slate-600">{e.message ?? "—"}</td>
-            <td className="min-w-64">
-              <form action={updateEnquiry} className="space-y-2">
-                <input type="hidden" name="id" value={e.id} /><input type="hidden" name="back" value={here} />
-                <div className="flex items-center gap-2"><Status s={e.status} />
-                  <select className="input py-1.5" name="status" defaultValue={e.status} aria-label="Status">{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
-                <textarea className="input min-h-16 py-1.5" name="notes" defaultValue={e.notes ?? ""} placeholder="Notes (e.g. called, follow up Monday)" aria-label="Notes" />
-                <button className="btn py-1.5">Save</button>
-              </form>
-              <form action={deleteEnquiry} className="mt-2"><input type="hidden" name="id" value={e.id} /><Confirm message="Delete this enquiry permanently?" className="text-xs text-red-600 underline">Delete</Confirm></form>
-            </td>
-          </tr>
-        ))}</tbody></table>
-        {!rows.length ? <p className="muted p-6 text-center">No enquiries match these filters.</p> : null}</div>
+
+      {board ? <LeadBoard leads={cards} /> : (
+        <div className="card overflow-x-auto p-0"><table className="table">
+          <thead><tr><th>Received</th><th>Lead</th><th>Course</th><th>Source</th><th>Stage</th><th>Owner</th><th>Follow-up</th></tr></thead>
+          <tbody>{rows.map((e) => (
+            <tr key={e.id}>
+              <td className="whitespace-nowrap text-slate-500">{when(e.created_at)}</td>
+              <td><a className="font-semibold text-navy hover:underline" href={`/admin/enquiries/${e.id}`}>{e.name}</a><p className="text-sm text-slate-500">{e.phone}</p></td>
+              <td className="text-slate-600">{e.courses?.title ?? e.course_label ?? "—"}</td>
+              <td>{e.channel ? <span className="pill bg-mist text-slate-600">{e.channel}</span> : "—"}{e.source !== "website" ? <p className="mt-1 text-xs text-slate-500">{e.source === "syllabus" ? "Syllabus download" : e.source === "offer" ? "Popup offer" : e.source}</p> : null}</td>
+              <td><Status s={e.status} /></td>
+              <td>{e.owner?.full_name || e.owner?.email || <span className="text-slate-400">—</span>}</td>
+              <td className={overdue(e) ? "font-semibold text-red-600" : ""}>{e.next_follow_up ?? (overdue(e) ? "Waiting 24h+" : "—")}</td>
+            </tr>
+          ))}</tbody></table>
+          {!rows.length ? <p className="muted p-6 text-center">No leads match these filters.</p> : null}</div>
+      )}
     </>
   );
 }

@@ -1,13 +1,20 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 
-export type EnquiryFilters = { q?: string; status?: string; course?: string; from?: string; to?: string };
+export type EnquiryFilters = { q?: string; status?: string; course?: string; from?: string; to?: string; owner?: string; due?: string; channel?: string };
+export const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"] as const;
 
 // Shared by the enquiries table and its CSV export so both show the same rows.
-export async function findEnquiries(f: EnquiryFilters, limit = 500) {
+export async function findEnquiries(f: EnquiryFilters, limit = 500, me?: string) {
   const sb = await createClient();
-  let q = sb.from("enquiries").select("*, courses(title)").order("created_at", { ascending: false }).limit(limit);
+  let q = sb.from("enquiries").select("*, courses(title), owner:profiles!enquiries_owner_id_fkey(full_name, email)").order("created_at", { ascending: false }).limit(limit);
+  if (f.owner === "me" && me) q = q.eq("owner_id", me);
+  else if (f.owner === "none") q = q.is("owner_id", null);
+  if (f.channel && /^[a-z0-9_-]{2,30}$/.test(f.channel)) q = q.eq("channel", f.channel);
+  // due: follow-up date today or earlier, or brand-new leads nobody touched for 24h (closed/enrolled excluded)
+  if (f.due === "1") q = q.not("status", "in", "(enrolled,closed)")
+    .or(`next_follow_up.lte.${todayIST()},and(status.eq.new,created_at.lt.${new Date(Date.now() - 864e5).toISOString()})`);
   if (f.status && (STATUSES as readonly string[]).includes(f.status)) q = q.eq("status", f.status as (typeof STATUSES)[number]);
   if (f.course && /^[0-9a-f-]{36}$/.test(f.course)) q = q.eq("course_id", f.course);
   if (f.from && /^\d{4}-\d{2}-\d{2}$/.test(f.from)) q = q.gte("created_at", `${f.from}T00:00:00+05:30`);

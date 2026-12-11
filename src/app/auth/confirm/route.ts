@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, safeNext } from "@/lib/auth";
+import { getAttribution } from "@/lib/attribution";
 
 // Landing point for email confirmation, password-reset links and Google sign-in.
 export async function GET(req: NextRequest) {
@@ -16,6 +17,9 @@ export async function GET(req: NextRequest) {
     ? await sb.auth.exchangeCodeForSession(code)
     : tokenHash && type ? await sb.auth.verifyOtp({ token_hash: tokenHash, type }) : { error: new Error("missing token") };
   if (error) return NextResponse.redirect(new URL(code ? "/login?error=oauth" : "/login?error=link", url.origin));
+  // first sign-in (e.g. Google): remember where this student came from
+  const { data: { user: me } } = await sb.auth.getUser();
+  if (me) await sb.from("profiles").update({ signup_channel: (await getAttribution()).channel }).eq("id", me.id).is("signup_channel", null);
   // no explicit destination: send admins/managers to their portal, students to theirs
   let next = safeNext(explicitNext);
   if (!explicitNext) {

@@ -9,7 +9,7 @@ export default async function Students({ searchParams }: { searchParams: Promise
   await requireAdmin();
   const { q = "" } = await searchParams;
   const sb = await createClient();
-  let query = sb.from("profiles").select("*, enrolments(status), payments(amount, status)").eq("role", "student").order("created_at", { ascending: false }).limit(500);
+  let query = sb.from("profiles").select("*, enrolments(status), payments!payments_student_id_fkey(amount, status)").eq("role", "student").order("created_at", { ascending: false }).limit(500);
   const term = q.replace(/[%,()*\\]/g, " ").trim().slice(0, 80);
   if (term) query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%,phone.ilike.%${term}%`);
   const { data } = await query;

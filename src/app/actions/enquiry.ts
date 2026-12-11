@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
+import { getAttribution } from "@/lib/attribution";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Please enter your name").max(120),
@@ -35,7 +36,7 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
   if (!count) {
     const { error } = await db.from("enquiries").insert({
       name: v.name, phone: v.phone, email: v.email || null, course_id: v.course_id || null,
-      course_label: courseLabel || null, message: v.message || null, source: v.source,
+      course_label: courseLabel || null, message: v.message || null, source: v.source, ...(await getAttribution()),
     });
     if (error) return { ok: false, error: "Something went wrong. Please try again or message us on WhatsApp." };
     await Promise.all([

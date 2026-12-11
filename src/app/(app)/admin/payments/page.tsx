@@ -11,7 +11,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
   await requireAdmin();
   const sp = await searchParams;
   const sb = await createClient();
-  let q = sb.from("payments").select("*, courses(title), profiles(full_name, email, phone), coupons(code), batches(name)").order("created_at", { ascending: false }).limit(1000);
+  let q = sb.from("payments").select("*, courses(title), profiles!payments_student_id_fkey(full_name, email, phone), coupons(code), batches(name)").order("created_at", { ascending: false }).limit(1000);
   if (sp.status && STATUSES.includes(sp.status as S)) q = q.eq("status", sp.status as S);
   if (sp.from && /^\d{4}-\d{2}-\d{2}$/.test(sp.from)) q = q.gte("created_at", `${sp.from}T00:00:00+05:30`);
   if (sp.to && /^\d{4}-\d{2}-\d{2}$/.test(sp.to)) q = q.lte("created_at", `${sp.to}T23:59:59+05:30`);
@@ -41,7 +41,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
           <tr key={p.id}><td className="whitespace-nowrap">{when(p.created_at)}</td>
             <td><a className="font-medium underline-offset-4 hover:underline" href={`/admin/students/${p.student_id}`}>{p.profiles?.full_name || p.profiles?.email}</a><p className="muted">{p.profiles?.phone}</p></td>
             <td>{p.courses?.title}{p.batches ? <p className="muted">{p.batches.name}</p> : null}</td><td>{paise(p.amount)}{p.coupons ? <p className="text-xs text-emerald-700">{p.coupons.code} · −{paise((p.list_amount ?? p.amount) - p.amount)}</p> : null}</td><td><Status s={p.status} />{p.error_description ? <p className="mt-1 max-w-48 text-xs text-red-700">{p.error_description}</p> : null}</td>
-            <td>{p.method ?? "—"}</td><td className="font-mono text-xs"><p>{p.razorpay_order_id}</p><p className="text-slate-500">{p.razorpay_payment_id}</p></td></tr>
+            <td>{p.provider === "manual" ? `Manual · ${p.method ?? ""}` : p.method ?? "—"}</td><td className="font-mono text-xs">{p.provider === "manual" ? <p>{p.reference ?? "—"}</p> : <><p>{p.razorpay_order_id}</p><p className="text-slate-500">{p.razorpay_payment_id}</p></>}{p.receipt_no ? <a className="mt-1 block font-sans text-brand-600 underline" href={`/receipt/${p.id}`} target="_blank" rel="noopener">ARKA-{p.receipt_no}</a> : null}</td></tr>
         ))}</tbody></table>
         {!rows.length ? <p className="muted p-6 text-center">No payments match.</p> : null}</div>
     </>

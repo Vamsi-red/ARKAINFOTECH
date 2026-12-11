@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, safeNext } from "@/lib/auth";
+import { getAttribution } from "@/lib/attribution";
 
 export type FormState = { ok?: string; error?: string } | null;
 const SITE = () => process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3243";
@@ -36,6 +37,7 @@ export async function signUp(_p: FormState, form: FormData): Promise<FormState> 
     options: { data: { full_name, phone }, emailRedirectTo: `${SITE()}/auth/confirm?next=${encodeURIComponent(next)}` },
   });
   if (error) return { error: /registered/i.test(error.message) ? "An account with this email already exists. Try signing in." : error.message };
+  if (data.session && data.user) await sb.from("profiles").update({ signup_channel: (await getAttribution()).channel }).eq("id", data.user.id);
   if (!data.session) return { ok: "Almost there — we sent a confirmation link to your email. Open it to activate your account." };
   redirect(`${next}${next.includes("?") ? "&" : "?"}welcome=1`);
 }

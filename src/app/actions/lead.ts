@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
+import { getAttribution } from "@/lib/attribution";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Please enter your name").max(120),
@@ -27,7 +28,7 @@ export async function requestSyllabus(_p: LeadState, form: FormData): Promise<Le
   const { count } = await db.from("enquiries").select("id", { count: "exact", head: true }).eq("phone", v.phone).eq("course_id", course.id).gte("created_at", since);
   if (!count) {
     await db.from("enquiries").insert({ name: v.name, phone: v.phone, email: v.email || null, course_id: course.id, course_label: course.title,
-      message: course.sample_url ? "Downloaded the syllabus and sample lesson" : "Downloaded the syllabus", source: "syllabus" });
+      message: course.sample_url ? "Downloaded the syllabus and sample lesson" : "Downloaded the syllabus", source: "syllabus", ...(await getAttribution()) });
     const link = syllabus.startsWith("http") ? syllabus : `${siteUrl()}${syllabus}`;
     await sendEmail(v.email, `Your ${course.title} syllabus`, [`Hi ${v.name},`, `Here is the syllabus for ${course.title}.`,
       ...(course.sample_url ? [`Your free sample lesson: ${course.sample_url}`] : []), "Reply to this email or message us on WhatsApp if you have any questions."],

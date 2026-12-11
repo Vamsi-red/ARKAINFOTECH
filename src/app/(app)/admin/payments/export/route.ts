@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   if (profile?.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const sp = req.nextUrl.searchParams;
   const sb = await createClient();
-  let q = sb.from("payments").select("*, courses(title), profiles(full_name, email, phone)").order("created_at", { ascending: false });
+  let q = sb.from("payments").select("*, courses(title), profiles!payments_student_id_fkey(full_name, email, phone)").order("created_at", { ascending: false });
   const st = sp.get("status") as (typeof STATUSES)[number] | null;
   if (st && STATUSES.includes(st)) q = q.eq("status", st);
   const from = sp.get("from"), to = sp.get("to");

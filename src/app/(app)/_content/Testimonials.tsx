@@ -1,3 +1,4 @@
+import Reorder from "./Reorder";
 import type { Metadata } from "next";
 import { requireEditor } from "@/lib/auth";
 import type { Area } from "./area";
@@ -17,6 +18,7 @@ export async function Testimonials({ searchParams, base }: { searchParams: Promi
     <>
       <PageTitle title="Testimonials" sub="Student reviews shown in the carousel across the website." />
       <Flash ok={sp.ok} error={sp.error} />
+      <Reorder table="testimonials" base={base} items={(data ?? []).map((t) => ({ id: t.id, label: t.name, sub: t.role || undefined }))} />
       <div className="grid gap-4 lg:grid-cols-2">
         {[...(data ?? []), null].map((t) => (
           <div key={t?.id ?? "new"} className="card">
@@ -26,7 +28,7 @@ export async function Testimonials({ searchParams, base }: { searchParams: Promi
               <input className="input" name="name" defaultValue={t?.name} placeholder="Student name" required aria-label="Name" />
               <input className="input" name="role" defaultValue={t?.role} placeholder="e.g. Fresh Graduate" aria-label="Role" />
               <textarea className="input min-h-24 sm:col-span-2" name="quote" defaultValue={t?.quote} placeholder="Quote" required aria-label="Quote" />
-              <input className="input" name="sort_order" type="number" defaultValue={t?.sort_order ?? 0} aria-label="Order" />
+              <input type="hidden" name="sort_order" value={t?.sort_order ?? (data?.length ?? 0) + 1} />
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked={t?.published ?? true} /> Show on website</label>
               <button className="btn sm:w-fit">{t ? "Save" : "Add"}</button>
             </form>

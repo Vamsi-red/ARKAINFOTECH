@@ -43,6 +43,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"change_log": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"actor_name": string | null,"at": string,"changed": (string)[],"id": number,"label": string | null,"row_id": string | null,"table_name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"actor_name"?: string | null,"at"?: string,"changed"?: (string)[],"id"?: never,"label"?: string | null,"row_id"?: string | null,"table_name": string
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"actor_name"?: string | null,"at"?: string,"changed"?: (string)[],"id"?: never,"label"?: string | null,"row_id"?: string | null,"table_name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "change_log_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"coupons": {
                   Row: {
                     "active": boolean,"code": string,"course_id": string | null,"created_at": string,"description": string,"expires_at": string | null,"id": string,"kind": string,"max_uses": number | null,"referrer": string | null,"value": number

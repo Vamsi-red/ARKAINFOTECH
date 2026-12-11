@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdminWrite } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { sendEmail, siteUrl } from "@/lib/email";
 
 const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I — easy to read off paper
@@ -19,10 +20,11 @@ export async function completeEnrolments(form: FormData) {
   let q = db.from("enrolments").select("id, profiles(full_name, email), courses(title)").eq("batch_id", batch).eq("status", "active").is("completed_at", null);
   if (form.get("all") !== "1") q = q.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
   const { data: rows } = await q;
+  const sb = await createClient(); // writes as the signed-in admin, so change history records who
   for (const r of rows ?? []) {
     let c = code();
     for (let i = 0; i < 3; i++) {
-      const { error } = await db.from("enrolments").update({ completed_at: new Date().toISOString(), certificate_code: c }).eq("id", r.id);
+      const { error } = await sb.from("enrolments").update({ completed_at: new Date().toISOString(), certificate_code: c }).eq("id", r.id);
       if (!error) break;
       c = code(); // unique clash — practically never
     }
@@ -40,7 +42,7 @@ export async function undoCompletion(form: FormData) {
   await requireAdminWrite();
   const id = form.get("id"), batch = form.get("batch_id");
   if (!isId(id) || !isId(batch)) redirect("/admin/batches");
-  await createAdminClient().from("enrolments").update({ completed_at: null, certificate_code: null }).eq("id", id);
+  await (await createClient()).from("enrolments").update({ completed_at: null, certificate_code: null }).eq("id", id);
   revalidatePath(`/admin/batches/${batch}`);
   redirect(`/admin/batches/${batch}?ok=${encodeURIComponent("Completion undone — that certificate no longer verifies.")}`);
 }

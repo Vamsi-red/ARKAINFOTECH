@@ -1,3 +1,4 @@
+import Sortable from "@/components/app/Sortable";
 import type { Metadata } from "next";
 import { requireEditor } from "@/lib/auth";
 import type { Area } from "./area";
@@ -43,13 +44,12 @@ export async function Content({ searchParams, base }: { searchParams: Promise<{ 
               {d.list ? (
                 <>
                   <input type="hidden" name="count" value={rows.length} />
-                  <div className="space-y-3">{rows.map((row: Record<string, string>, i) => (
-                    <div key={i} className="grid gap-2 rounded-xl bg-mist p-3 sm:grid-cols-[1fr_1fr_auto]">
-                      {d.fields.map((f) => <label key={f.name} className={`block ${f.type === "textarea" && d.fields.length < 3 ? "" : ""}`}><span className="label">{f.label}</span><Input f={f} name={`${i}.${f.name}`} value={row[f.name] ?? ""} /></label>)}
+                  <Sortable name="order" items={rows.map((row: Record<string, string>, i) => ({ key: String(i), node: (
+                    <div className="grid gap-2 rounded-xl bg-mist p-3 sm:grid-cols-[1fr_1fr_auto]">
+                      {d.fields.map((f) => <label key={f.name} className="block"><span className="label">{f.label}</span><Input f={f} name={`${i}.${f.name}`} value={row[f.name] ?? ""} /></label>)}
                       {i < rows.length - 2 ? <label className="flex items-center gap-1 self-end text-xs text-red-600"><input type="checkbox" name={`${i}.__delete`} /> remove</label> : <span className="self-end text-xs text-slate-400">new</span>}
-                    </div>
-                  ))}</div>
-                  <p className="muted mt-2">Fill an empty row to add an item. Save, and two fresh empty rows appear.</p>
+                    </div>) }))} />
+                  <p className="muted mt-2">Fill an empty row to add an item. Drag ⠿ or use ▲▼ to change the order. Save, and two fresh empty rows appear.</p>
                 </>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">{d.fields.map((f) => (

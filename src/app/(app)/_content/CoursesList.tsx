@@ -1,3 +1,4 @@
+import Reorder from "./Reorder";
 import type { Metadata } from "next";
 import { requireEditor } from "@/lib/auth";
 import type { Area } from "./area";
@@ -35,6 +36,10 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
           </tr>
         ))}</tbody></table></div>
 
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Reorder table="courses" base={base} title="Course order on the website" items={(courses ?? []).map((c) => ({ id: c.id, label: c.title, sub: c.published ? undefined : "draft" }))} />
+        <Reorder table="tracks" base={base} title="Track order (menu & home)" items={(tracks ?? []).map((t) => ({ id: t.slug, label: t.name }))} />
+      </div>
       <h2 className="mb-3 text-lg font-bold text-navy">Tracks</h2>
       <p className="muted mb-4">Each track has its own page (e.g. /data-science) and menu entry.</p>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -45,7 +50,7 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
             <input className="input" name="slug" defaultValue={t?.slug} placeholder="slug (auto)" readOnly={!!t} aria-label="Track slug" />
             <textarea className="input sm:col-span-2" name="lede" defaultValue={t?.lede} placeholder="One-line description" aria-label="Description" />
             <input className="input" name="image_url" type="url" defaultValue={t?.image_url ?? ""} placeholder="Image URL" aria-label="Image URL" />
-            <input className="input" name="sort_order" type="number" defaultValue={t?.sort_order ?? i + 1} aria-label="Sort order" />
+            <input type="hidden" name="sort_order" value={t?.sort_order ?? i + 1} />
             <button className="btn sm:col-span-2 sm:w-fit">{t ? "Save track" : "Add track"}</button>
           </form>
         ))}

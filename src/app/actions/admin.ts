@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireAdminWrite, requireEditorWrite, safeNext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CONTENT_SCHEMA } from "@/lib/content-schema";
+import { mediaUsage } from "@/lib/media";
 import type { TablesInsert } from "@/lib/database.types";
 
 // Redirect back with a flash message; the query goes before any #anchor.
@@ -22,6 +23,34 @@ const slugify = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a
 
 const SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const isOurPublicFile = (u: string) => !u || u.startsWith(`${SUPABASE}/storage/v1/object/public/public-media/`);
+
+/* ---------------- ordering (drag & drop) ---------------- */
+const SORTABLE = { courses: "/courses", tracks: "/courses", trainers: "/trainers", testimonials: "/testimonials" } as const;
+export async function reorderRows(form: FormData) {
+  await requireEditorWrite();
+  const table = str(form, "table") as keyof typeof SORTABLE;
+  if (!(table in SORTABLE)) back(`${area(form)}`, "Unknown list", "error");
+  const ids = str(form, "ids").split(",").filter((v) => /^[a-z0-9-]{1,80}$/.test(v)).slice(0, 300);
+  const sb = await createClient();
+  const results = await Promise.all(ids.map((id, i) => table === "tracks"
+    ? sb.from("tracks").update({ sort_order: i + 1 }).eq("slug", id)
+    : sb.from(table as "courses").update({ sort_order: i + 1 }).eq("id", id))); // same shape for courses/trainers/testimonials
+  const failed = results.find((r) => r.error);
+  if (failed) back(`${area(form)}${SORTABLE[table]}`, failed.error!.message, "error");
+  revalidatePath("/", "layout");
+  back(`${area(form)}${SORTABLE[table]}`, "Order saved.");
+}
+
+/* ---------------- media library ---------------- */
+export async function deleteMedia(form: FormData) {
+  await requireEditorWrite();
+  const path = str(form, "path"), here = `${area(form)}/media`;
+  if (!/^[a-z0-9/._-]{3,200}$/i.test(path) || path.includes("..")) back(here, "Bad file", "error");
+  if ((await mediaUsage()).includes(path)) back(here, "That file is used on the website. Remove it there first.", "error");
+  const { error } = await (await createClient()).storage.from("public-media").remove([path]);
+  if (error) back(here, error.message, "error");
+  back(here, "File deleted.");
+}
 
 /* ---------------- courses ---------------- */
 const courseSchema = z.object({
@@ -234,9 +263,12 @@ export async function saveContent(form: FormData) {
   const here = `${area(form)}/content#${key}`;
   let value: unknown;
   if (def!.list) {
-    const count = Number(str(form, "count")) || 0;
+    const count = Math.min(Number(str(form, "count")) || 0, 200);
     const rows: Record<string, string>[] = [];
-    for (let i = 0; i < Math.min(count, 200); i++) {
+    // rows come in the order the editor dragged them into (hidden "order" field), else as numbered
+    const seq = str(form, "order").split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < count);
+    const order = [...new Set([...seq, ...Array.from({ length: count }, (_, i) => i)])];
+    for (const i of order) {
       if (form.get(`${i}.__delete`) === "on") continue;
       const row = Object.fromEntries(def!.fields.map((f) => [f.name, f.type === "image" ? (str(form, `${i}.${f.name}__url`) || str(form, `${i}.${f.name}`)) : str(form, `${i}.${f.name}`)]));
       if (Object.values(row).some(Boolean)) rows.push(row);

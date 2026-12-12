@@ -27,7 +27,7 @@ export default async function Post({ params }: P) {
     <>
       <div className="progress" />
       <Crumbs items={[["Blog", "/blog"], [post.title]]} />
-      {!post.published ? <p className="wrap" style={{ background: "#fff4d6", padding: "10px 16px", borderRadius: 10, marginBottom: 20 }}>Draft preview — only the Arka team can see this page.</p> : null}
+      {!post.published ? <p className="wrap" style={{ background: "#fff4d6", padding: "10px 16px", borderRadius: 10, marginBottom: 20 }}>Draft preview: only the Arka team can see this page.</p> : null}
       <section className="ph wrap" style={{ paddingBottom: 50 }}>
         <p className="eyebrow" style={{ justifyContent: "center" }}>{post.tags[0] ?? "Blog"}</p>
         <h1 className="reveal" style={{ fontSize: "clamp(36px,5vw,64px)" }}>{post.title}</h1>

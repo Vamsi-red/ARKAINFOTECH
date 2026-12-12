@@ -104,7 +104,7 @@ export async function Recognitions() {
           {recognitions.map((r) => {
             const card = <><img src={U(r.logo, 400)} alt={r.name} loading="lazy" /><span className="sr">{r.name}</span></>;
             return r.link
-              ? <a key={r.name + r.logo} className="recog-card rise" href={r.link} target="_blank" rel="noopener" title={`${r.name} — verify`}>{card}</a>
+              ? <a key={r.name + r.logo} className="recog-card rise" href={r.link} target="_blank" rel="noopener" title={`Verify ${r.name}`}>{card}</a>
               : <div key={r.name + r.logo} className="recog-card rise" title={r.name}>{card}</div>;
           })}
         </div>
@@ -139,7 +139,7 @@ export async function UpcomingBatches() {
   );
 }
 
-// Course cards on the home page — straight from Manager portal → Courses (published, in sort order).
+// Course cards on the home page, straight from Manager portal → Courses (published, in sort order).
 export async function CourseCards() {
   const [courses, tracks] = await Promise.all([getCourses(), getTracks()]);
   if (!courses.length) return null;

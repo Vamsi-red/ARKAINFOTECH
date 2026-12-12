@@ -40,7 +40,7 @@ export default async function Roster({ params, searchParams }: { params: Promise
             return (
               <tr key={r.id} className={r.status !== "active" ? "opacity-50" : undefined}>
                 <td><a className="font-semibold text-navy hover:underline" href={`/admin/students/${r.student_id}`}>{r.profiles?.full_name || r.profiles?.email}</a><p className="muted">{r.profiles?.email}</p></td>
-                <td>{r.profiles?.phone ? <a className="underline" href={`https://wa.me/${r.profiles.phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}`} target="_blank" rel="noopener">{r.profiles.phone}</a> : "—"}</td>
+                <td>{r.profiles?.phone ? <a className="underline" href={`https://wa.me/${r.profiles.phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}`} target="_blank" rel="noopener">{r.profiles.phone}</a> : "-"}</td>
                 <td>{when(r.created_at)}</td>
                 <td>{paise(paid(r.student_id))}{due > 0 ? <p className="text-xs font-semibold text-amber-700">{paise(due)} due</p> : null}</td>
                 <td>{r.status !== "active" ? "Access removed" : r.completed_at ? <a className="pill bg-emerald-50 text-emerald-700" href={`/certificate/${r.certificate_code}`} target="_blank" rel="noopener">Completed · certificate</a> : <span className="pill bg-mist text-navy">Learning</span>}</td>

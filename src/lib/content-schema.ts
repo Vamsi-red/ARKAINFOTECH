@@ -19,10 +19,10 @@ export const CONTENT_SCHEMA: Section[] = [
   { key: "recognitions", label: "Recognised by (logos below the hero)", list: true,
     help: "Logos shown in a strip just under the home page hero. Only add recognitions Arka actually holds (e.g. MSME/Udyam registration, Startup India, ISO certificate). Add a link to the certificate or registration page so visitors can verify it. The section stays hidden while this list is empty.",
     fields: [{ name: "name", label: "Name (e.g. MSME registered)" }, { name: "logo", label: "Logo", type: "image" }, { name: "link", label: "Verification link (optional)", type: "url" }] },
-  { key: "offer_popup", label: "Offer popup", help: "Pops up on the public site when a visitor scrolls down, is about to leave, or after a delay — whichever comes first. Each visitor sees it once every few days. To give a discount, first create the code in Admin → Coupons, then type the same code here.", fields: [
+  { key: "offer_popup", label: "Offer popup", help: "Pops up on the public site when a visitor scrolls down, is about to leave, or after a delay, whichever comes first. Each visitor sees it once every few days. To give a discount, first create the code in Admin → Coupons, then type the same code here.", fields: [
     { name: "enabled", label: "Show popup? (yes / no)" }, { name: "eyebrow", label: "Small heading (e.g. Happy Diwali)" }, { name: "title", label: "Big headline (e.g. Flat 20% off)" },
     { name: "subtitle", label: "Line under the headline", type: "textarea" }, { name: "code", label: "Coupon code to reveal (optional, must exist in Coupons)" },
-    { name: "ends_at", label: "Offer ends (YYYY-MM-DD, optional — shows a countdown and hides the popup after)" }, { name: "button", label: "Button text" },
+    { name: "ends_at", label: "Offer ends (YYYY-MM-DD, optional; shows a countdown and hides the popup after)" }, { name: "button", label: "Button text" },
     { name: "scroll_percent", label: "Show after scrolling this % of the page" }, { name: "delay_seconds", label: "…or after this many seconds" },
     { name: "show_again_days", label: "Show again to the same visitor after (days)" }] },
   { key: "stats", label: "Stats (counters)", list: true, fields: [{ name: "value", label: "Value (e.g. 500+)" }, { name: "label", label: "Label" }] },

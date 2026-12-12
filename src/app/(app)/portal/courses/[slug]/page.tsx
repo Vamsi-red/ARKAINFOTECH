@@ -33,7 +33,7 @@ export default async function CourseRoom({ params }: { params: Promise<{ slug: s
       <PageTitle title={course.title} sub={`${course.mode}${course.duration ? ` · ${course.duration}` : ""}`}>
         <a className="btn-ghost" href={`/courses/${course.slug}`}>Public course page</a>
       </PageTitle>
-      {preview ? <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Student view preview — this is what enrolled students see{course.published ? "" : " (course is still a draft)"}. <a className="underline" href={`/${profile.role}/courses/${course.id}`}>Back to editing</a></p> : null}
+      {preview ? <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Student view preview. This is what enrolled students see{course.published ? "" : " (course is still a draft)"}. <a className="underline" href={`/${profile.role}/courses/${course.id}`}>Back to editing</a></p> : null}
       {enrolment?.certificate_code ? <p className="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">🎓 You have completed this course. <a className="font-semibold underline" href={`/certificate/${enrolment.certificate_code}`} target="_blank" rel="noopener">View &amp; share your certificate</a></p> : null}
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <section className="card">

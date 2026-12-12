@@ -28,7 +28,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const keep = new URLSearchParams(Object.entries({ t: sp.t, who: sp.who }).filter(([, v]) => v) as [string, string][]);
   return (
     <>
-      <PageTitle title="Change history" sub="Who added, changed or deleted what — courses, content, leads, payments and accounts." />
+      <PageTitle title="Change history" sub="Who added, changed or deleted what: courses, content, leads, payments and accounts." />
       <form className="card mb-6 flex flex-wrap gap-3">
         <select className="input max-w-xs" name="t" defaultValue={sp.t ?? ""} aria-label="What"><option value="">Everything</option>
           {Object.entries(NAMES).map(([k, v]) => <option key={k} value={k}>{v}s</option>)}</select>

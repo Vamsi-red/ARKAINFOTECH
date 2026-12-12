@@ -12,7 +12,7 @@ const left = (ms: number) => {
   return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h ${m % 60}m`;
 };
 
-// Lead-capture offer popup. Opens on scroll depth, exit intent (desktop) or after a delay — whichever is first —
+// Lead-capture offer popup. Opens on scroll depth, exit intent (desktop) or after a delay, whichever is first;
 // or when anything with [data-offer-open] is clicked. Each visitor sees it once every `show_again_days`.
 export default function OfferPopup({ offer, courses, whatsapp }: { offer: Offer; courses: { id: string; label: string }[]; whatsapp: string }) {
   const [open, setOpen] = useState(false);

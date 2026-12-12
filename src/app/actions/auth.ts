@@ -14,7 +14,7 @@ export async function signIn(_p: FormState, form: FormData): Promise<FormState> 
   if (!email || !password) return { error: "Enter your email and password." };
   const sb = await createClient();
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
-  if (error || !data.user) return { error: error?.message === "Email not confirmed" ? "Please confirm your email first — check your inbox." : "Wrong email or password." };
+  if (error || !data.user) return { error: error?.message === "Email not confirmed" ? "Please confirm your email first. Check your inbox." : "Wrong email or password." };
   const { data: profile } = await sb.from("profiles").select("role").eq("id", data.user.id).single();
   const next = form.get("next");
   redirect(safeNext(next, homeFor(profile?.role)));
@@ -40,7 +40,7 @@ export async function signUp(_p: FormState, form: FormData): Promise<FormState> 
   });
   if (error) return { error: /registered/i.test(error.message) ? "An account with this email already exists. Try signing in." : error.message };
   if (data.session && data.user) await sb.from("profiles").update({ signup_channel: (await getAttribution()).channel }).eq("id", data.user.id);
-  if (!data.session) return { ok: "Almost there — we sent a confirmation link to your email. Open it to activate your account." };
+  if (!data.session) return { ok: "Almost there! We sent a confirmation link to your email. Open it to activate your account." };
   redirect(`${next}${next.includes("?") ? "&" : "?"}welcome=1`);
 }
 

@@ -19,7 +19,7 @@ export default async function Syllabus({ params }: P) {
       <Crumbs items={[["Courses", "/courses"], [course.title, `/courses/${course.slug}`], ["Syllabus"]]} />
       <section className="pad-s wrap"><div className="prose" style={{ maxWidth: 780, margin: "0 auto" }}>
         <p className="eyebrow">{track?.name} · {course.mode}</p>
-        <h1 style={{ fontSize: 44, fontWeight: 800, letterSpacing: "-.03em", margin: "16px 0" }}>{course.title} — syllabus</h1>
+        <h1 style={{ fontSize: 44, fontWeight: 800, letterSpacing: "-.03em", margin: "16px 0" }}>{course.title} syllabus</h1>
         <p>{course.summary}</p>
         <table><tbody>
           <tr><th>Fee</th><td>{inr(course.fee)}{course.original_fee ? ` (was ${inr(course.original_fee)})` : ""}</td></tr>
@@ -28,7 +28,7 @@ export default async function Syllabus({ params }: P) {
           {course.skills.length ? <tr><th>Skills</th><td>{course.skills.join(", ")}</td></tr> : null}
         </tbody></table>
         <h2>Modules</h2>
-        <ol>{modules(course).map((m) => <li key={m.title}><b>{m.title}</b> — {m.description}</li>)}</ol>
+        <ol>{modules(course).map((m) => <li key={m.title}><b>{m.title}:</b> {m.description}</li>)}</ol>
         <div className="btn-row" style={{ marginTop: 30 }}><a className="btn" href={`/courses/${course.slug}`}>Enrol in this course</a></div>
       </div></section>
     </>

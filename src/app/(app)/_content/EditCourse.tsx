@@ -46,7 +46,7 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
                 <input type="hidden" name="course_id" value={course.id} />{b ? <input type="hidden" name="id" value={b.id} /> : null}
                 <label className="block"><span className="label">{b ? "Batch" : "New batch"}</span><input className="input" name="name" defaultValue={b?.name} placeholder="January weekend batch" required /></label>
                 <label className="block"><span className="label">Starts</span><input className="input" name="starts_on" type="date" defaultValue={b?.starts_on} required /></label>
-                <label className="block"><span className="label">Schedule</span><input className="input" name="schedule" defaultValue={b?.schedule} placeholder="Sat & Sun, 10am–1pm IST" /></label>
+                <label className="block"><span className="label">Schedule</span><input className="input" name="schedule" defaultValue={b?.schedule} placeholder="Sat & Sun, 10am to 1pm IST" /></label>
                 <label className="block"><span className="label">Seats</span><input className="input" name="seats" type="number" min={1} defaultValue={b?.seats ?? ""} placeholder="∞" /></label>
                 <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="published" defaultChecked={b?.published ?? true} /> Show</label>
                 <button className="btn">{b ? "Save" : "Add batch"}</button>

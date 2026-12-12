@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { sendEmail, siteUrl } from "@/lib/email";
 
-const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I — easy to read off paper
+const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I: easy to read off paper
 const code = () => Array.from({ length: 10 }, () => ABC[randomInt(ABC.length)]).join("");
 const isId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/.test(v);
 
@@ -26,11 +26,11 @@ export async function completeEnrolments(form: FormData) {
     for (let i = 0; i < 3; i++) {
       const { error } = await sb.from("enrolments").update({ completed_at: new Date().toISOString(), certificate_code: c }).eq("id", r.id);
       if (!error) break;
-      c = code(); // unique clash — practically never
+      c = code(); // unique clash, practically never
     }
     await sendEmail(r.profiles?.email ?? "", `Your certificate: ${r.courses?.title}`, [
       `Congratulations ${r.profiles?.full_name || ""}!`.trim(), `You've completed ${r.courses?.title} at Arka Infotech.`,
-      "Your certificate has a QR code anyone can scan to verify it — add the link to your LinkedIn and résumé.",
+      "Your certificate has a QR code anyone can scan to verify it. Add the link to your LinkedIn and résumé.",
     ], { label: "View certificate", url: `${siteUrl()}/certificate/${c}` });
   }
   revalidatePath(`/admin/batches/${batch}`);
@@ -44,5 +44,5 @@ export async function undoCompletion(form: FormData) {
   if (!isId(id) || !isId(batch)) redirect("/admin/batches");
   await (await createClient()).from("enrolments").update({ completed_at: null, certificate_code: null }).eq("id", id);
   revalidatePath(`/admin/batches/${batch}`);
-  redirect(`/admin/batches/${batch}?ok=${encodeURIComponent("Completion undone — that certificate no longer verifies.")}`);
+  redirect(`/admin/batches/${batch}?ok=${encodeURIComponent("Completion undone. That certificate no longer verifies.")}`);
 }

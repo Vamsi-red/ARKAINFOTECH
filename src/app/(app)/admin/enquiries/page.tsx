@@ -63,11 +63,11 @@ export default async function Leads({ searchParams }: { searchParams: Promise<SP
             <tr key={e.id}>
               <td className="whitespace-nowrap text-slate-500">{when(e.created_at)}</td>
               <td><a className="font-semibold text-navy hover:underline" href={`/admin/enquiries/${e.id}`}>{e.name}</a><p className="text-sm text-slate-500">{e.phone}{e.college ? ` · ${e.college}` : ""}</p></td>
-              <td className="text-slate-600">{e.courses?.title ?? e.course_label ?? "—"}</td>
-              <td>{e.channel ? <span className="pill bg-mist text-slate-600">{e.channel}</span> : "—"}{e.source !== "website" ? <p className="mt-1 text-xs text-slate-500">{e.source === "syllabus" ? "Brochure download" : e.source === "offer" ? "Popup offer" : e.source}</p> : null}</td>
+              <td className="text-slate-600">{e.courses?.title ?? e.course_label ?? "-"}</td>
+              <td>{e.channel ? <span className="pill bg-mist text-slate-600">{e.channel}</span> : "-"}{e.source !== "website" ? <p className="mt-1 text-xs text-slate-500">{e.source === "syllabus" ? "Brochure download" : e.source === "offer" ? "Popup offer" : e.source}</p> : null}</td>
               <td><Status s={e.status} /></td>
-              <td>{e.owner?.full_name || e.owner?.email || <span className="text-slate-400">—</span>}</td>
-              <td className={overdue(e) ? "font-semibold text-red-600" : ""}>{e.next_follow_up ?? (overdue(e) ? "Waiting 24h+" : "—")}</td>
+              <td>{e.owner?.full_name || e.owner?.email || <span className="text-slate-400">-</span>}</td>
+              <td className={overdue(e) ? "font-semibold text-red-600" : ""}>{e.next_follow_up ?? (overdue(e) ? "Waiting 24h+" : "-")}</td>
             </tr>
           ))}</tbody></table>
           {!rows.length ? <p className="muted p-6 text-center">No leads match these filters.</p> : null}</div>

@@ -4,7 +4,7 @@ import { getContent } from "@/lib/content";
 import { Crumbs, Faqs, PhotoHead, SearchIcon, SecHead, TextTable } from "@/components/site/ui";
 import { CompareTable, Enquiry } from "@/components/site/sections";
 
-export const metadata: Metadata = { title: "Courses", description: "Pick Data Science or DevOps — learn self-paced or live with a mentor." };
+export const metadata: Metadata = { title: "Courses", description: "Pick Data Science or DevOps, and learn self-paced or live with a mentor." };
 
 export default async function Courses({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const code = ((await searchParams).code ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 30);
@@ -14,7 +14,7 @@ export default async function Courses({ searchParams }: { searchParams: Promise<
   return (
     <>
       <Crumbs items={[["Courses"]]} />
-      <PhotoHead eyebrow="Courses" title="Industry-ready courses" lede="Pick Data Science or DevOps — learn self-paced or live with a mentor. Buy online and start learning straight away." img="https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=2000&q=80">
+      <PhotoHead eyebrow="Courses" title="Industry-ready courses" lede="Pick Data Science or DevOps, and learn self-paced or live with a mentor. Buy online and start learning straight away." img="https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=2000&q=80">
         <a className="btn y" href="#programs">Browse courses</a><a className="btn white" href="#compare">Compare modes</a>
       </PhotoHead>
       <section className="pad wrap" id="programs">

@@ -53,7 +53,7 @@ export default function BodyEditor({ defaultValue }: { defaultValue: string }) {
       el.setRangeText(`\n\n![${f.name.replace(/\.[^.]+$/, "")}](${sb.storage.from("public-media").getPublicUrl(path).data.publicUrl})\n\n`, el.selectionStart, el.selectionEnd, "end");
       setBody(el.value);
     }
-    setState("Image added ✓ — edit the text in [ ] to describe it.");
+    setState("Image added ✓. Edit the text in [ ] to describe it.");
   }
 
   const words = body.trim() ? body.trim().split(/\s+/).length : 0;

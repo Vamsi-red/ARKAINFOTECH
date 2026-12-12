@@ -8,7 +8,7 @@ const RANGES = [["30", "30 days"], ["90", "90 days"], ["365", "12 months"], ["al
 const daysBack = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
 const since = (d: string) => (d === "all" ? "2000-01-01" : daysBack(Number(d)));
 const monthKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
-const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
+const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
 
 function Bars({ rows }: { rows: { label: string; value: number; sub?: string; text: string }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
@@ -58,7 +58,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       </PageTitle>
       <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Revenue" value={paise(revenue)} hint={`${inRange.length} payments · ${paise(sum(inRange.filter((p) => p.provider === "manual")))} manual`} />
-        <Stat label="Average sale" value={inRange.length ? paise(Math.round(revenue / inRange.length)) : "—"} hint={discounts ? `${paise(discounts)} given in discounts` : "No discounts given"} />
+        <Stat label="Average sale" value={inRange.length ? paise(Math.round(revenue / inRange.length)) : "-"} hint={discounts ? `${paise(discounts)} given in discounts` : "No discounts given"} />
         <Stat label="Leads" value={n} hint={`${won} became students`} />
         <Stat label="Lead → student" value={pct(won, n)} hint={`${pct(contacted, n)} of leads were contacted`} />
       </div>

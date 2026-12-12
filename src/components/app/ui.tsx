@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 
 export const inr = (rupees: number) => "₹" + rupees.toLocaleString("en-IN");
 export const paise = (p: number) => inr(Math.round(p / 100));
-export const when = (d: string | null) => (d ? new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "—");
-export const day = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }) : "—");
+export const when = (d: string | null) => (d ? new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "-");
+export const day = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }) : "-");
 
 const TONES: Record<string, string> = {
   paid: "bg-emerald-50 text-emerald-700", active: "bg-emerald-50 text-emerald-700", enrolled: "bg-emerald-50 text-emerald-700", published: "bg-emerald-50 text-emerald-700",

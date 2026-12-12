@@ -21,7 +21,7 @@ function BatchRow({ b, courses, base }: { b?: BatchRowData; courses: { id: strin
         <select className="input" name="course_id" required defaultValue={b?.course_id ?? ""}><option value="" disabled>Choose…</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
       <label className="block"><span className="label">Batch name</span><input className="input" name="name" defaultValue={b?.name} placeholder="January weekend batch" required /></label>
       <label className="block"><span className="label">Starts</span><input className="input" name="starts_on" type="date" defaultValue={b?.starts_on} required /></label>
-      <label className="block"><span className="label">Schedule</span><input className="input" name="schedule" defaultValue={b?.schedule} placeholder="Sat & Sun, 10am–1pm IST" /></label>
+      <label className="block"><span className="label">Schedule</span><input className="input" name="schedule" defaultValue={b?.schedule} placeholder="Sat & Sun, 10am to 1pm IST" /></label>
       <label className="block"><span className="label">Seats</span><input className="input" name="seats" type="number" min={1} defaultValue={b?.seats ?? ""} placeholder="∞" /></label>
       <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="published" defaultChecked={b?.published ?? true} /> Show</label>
       <button className="btn">{b ? "Save" : "Add batch"}</button>
@@ -64,7 +64,7 @@ export async function Batches({ searchParams, base }: { searchParams: Promise<{ 
               <Confirm message={`Delete “${b.name}”? Enrolled students keep their access.`} className="text-sm text-red-600 underline">Delete</Confirm></form>
           </div>
         ))}
-        {!batches?.length ? <p className="muted card text-center">{showPast ? "No past batches." : "No upcoming batches yet — add one above."}</p> : null}
+        {!batches?.length ? <p className="muted card text-center">{showPast ? "No past batches." : "No upcoming batches yet. Add one above."}</p> : null}
       </div>
     </>
   );

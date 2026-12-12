@@ -2,7 +2,7 @@ import Shell from "@/components/app/Shell";
 import { requireEditor } from "@/lib/auth";
 
 // Content portal for Arka's content team: courses, blog, trainers, testimonials, website text.
-// No enquiries, students, payments or coupons here — those stay in /admin.
+// No enquiries, students, payments or coupons here; those stay in /admin.
 export default async function ManagerLayout({ children }: { children: React.ReactNode }) {
   const { profile } = await requireEditor("/manager");
   const nav: [string, string][] = [["/manager", "Dashboard"], ["/manager/courses", "Courses"], ["/manager/batches", "Batches"], ["/manager/blog", "Blog"], ["/manager/media", "Media"], ["/manager/brochures", "Brochures"], ["/manager/trainers", "Trainers"],

@@ -12,7 +12,7 @@ export default function EnquiryForm({ courses, defaultCourse, whatsapp }: { cour
     const text = `Hi Arka Infotech, I just sent an enquiry${state.courseLabel ? ` about ${state.courseLabel}` : ""}. Name: ${state.name ?? ""}`;
     return (
       <div className="form-msg ok-msg" role="status">
-        <b>Thanks — we have your enquiry.</b> Our team will contact you soon. Want a faster reply?{" "}
+        <b>Thanks, we have your enquiry.</b> Our team will contact you soon. Want a faster reply?{" "}
         <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener">Message us on WhatsApp</a>.
       </div>
     );

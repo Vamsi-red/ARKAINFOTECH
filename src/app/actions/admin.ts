@@ -335,7 +335,7 @@ export async function saveCoupon(form: FormData) {
   await requireAdminWrite();
   const id = str(form, "id");
   const parsed = z.object({
-    code: z.string().transform((c) => c.toUpperCase().replace(/\s+/g, "")).pipe(z.string().regex(/^[A-Z0-9_-]{3,30}$/, "Code: 3–30 letters, numbers, - or _")),
+    code: z.string().transform((c) => c.toUpperCase().replace(/\s+/g, "")).pipe(z.string().regex(/^[A-Z0-9_-]{3,30}$/, "Code: 3 to 30 letters, numbers, - or _")),
     kind: z.enum(["percent", "amount"]),
     value: z.coerce.number().int().min(1, "Discount must be at least 1"),
     description: z.string().max(120),

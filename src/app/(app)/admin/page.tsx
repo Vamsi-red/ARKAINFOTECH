@@ -56,7 +56,7 @@ export default async function AdminHome() {
             <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
               <div><a className="font-semibold text-navy hover:underline" href={`/admin/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {e.phone}</p></div>
               <span className="pill shrink-0 bg-red-50 text-red-700">{e.next_follow_up ?? "waiting 24h+"}</span></li>))}</ul>
-            : <p className="muted px-5 pb-5 pt-2">Nothing due — every lead has been followed up 🎉</p>}
+            : <p className="muted px-5 pb-5 pt-2">Nothing due. Every lead has been followed up 🎉</p>}
         </section>
         <section className="card"><h2 className="mb-3 font-bold text-navy">Leads by source <span className="font-normal text-slate-500">(last 90 days)</span></h2>
           {sources.length ? <table className="table"><thead><tr><th>Source</th><th>Leads</th><th>Became students</th><th>Conversion</th></tr></thead>
@@ -75,7 +75,7 @@ export default async function AdminHome() {
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="card overflow-x-auto p-0"><div className="flex items-center justify-between px-5 pt-5"><h2 className="font-bold text-navy">Latest enquiries</h2><a className="text-sm text-brand-600 underline" href="/admin/enquiries">All</a></div>
-          <table className="table mt-2"><tbody>{recentEnq.map((e) => <tr key={e.id}><td><p className="font-medium">{e.name}</p><p className="muted">{e.phone}</p></td><td className="text-slate-600">{e.courses?.title ?? e.course_label ?? "—"}</td><td><Status s={e.status} /></td><td className="whitespace-nowrap text-slate-500">{when(e.created_at)}</td></tr>)}</tbody></table>
+          <table className="table mt-2"><tbody>{recentEnq.map((e) => <tr key={e.id}><td><p className="font-medium">{e.name}</p><p className="muted">{e.phone}</p></td><td className="text-slate-600">{e.courses?.title ?? e.course_label ?? "-"}</td><td><Status s={e.status} /></td><td className="whitespace-nowrap text-slate-500">{when(e.created_at)}</td></tr>)}</tbody></table>
           {!recentEnq.length ? <p className="muted p-5">No enquiries yet.</p> : null}</section>
         <section className="card overflow-x-auto p-0"><div className="flex items-center justify-between px-5 pt-5"><h2 className="font-bold text-navy">Latest payments</h2><a className="text-sm text-brand-600 underline" href="/admin/payments">All</a></div>
           <table className="table mt-2"><tbody>{recentPay.map((p) => <tr key={p.id}><td><p className="font-medium">{p.profiles?.full_name || p.profiles?.email}</p><p className="muted">{p.courses?.title}</p></td><td>{paise(p.amount)}</td><td><Status s={p.status} /></td><td className="whitespace-nowrap text-slate-500">{when(p.created_at)}</td></tr>)}</tbody></table>

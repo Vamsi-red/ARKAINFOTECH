@@ -33,7 +33,7 @@ export async function Brochures({ searchParams, base }: { searchParams: Promise<
               <p className="font-semibold text-navy">{c.title} {c.published ? null : <Status s="draft" />}</p>
               <p className="mt-1 text-sm">{c.syllabus_pdf_url
                 ? <><a className="text-brand-600 underline" href={c.syllabus_pdf_url} target="_blank" rel="noopener">View current brochure</a> · <label className="inline-flex items-center gap-1 text-red-600"><input type="checkbox" name="remove" /> remove</label></>
-                : <span className="text-amber-700">No brochure yet — visitors get the auto-generated syllabus page instead.</span>}</p>
+                : <span className="text-amber-700">No brochure yet. Visitors get the auto-generated syllabus page instead.</span>}</p>
               <p className="muted mt-1 text-sm">{count(c.id)} download{count(c.id) === 1 ? "" : "s"} · {count(c.id, d30)} in the last 30 days
                 {admin && count(c.id) ? <> · <a className="underline" href={`/admin/enquiries?view=list&source=syllabus&course=${c.id}`}>See who downloaded</a></> : null}</p>
             </div>

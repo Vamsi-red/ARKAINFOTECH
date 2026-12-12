@@ -4,7 +4,7 @@ import { jakarta } from "@/lib/fonts";
 import Analytics from "@/components/Analytics";
 
 export const metadata: Metadata = {
-  title: { default: "Arka Infotech", template: "%s – Arka Infotech" },
+  title: { default: "Arka Infotech", template: "%s | Arka Infotech" },
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = { themeColor: "#0b1f73" };

@@ -59,7 +59,7 @@ export default async function Student({ params, searchParams }: { params: Promis
         <table className="table mt-2"><thead><tr><th>Date</th><th>Course</th><th>Amount</th><th>Status</th><th>How</th><th>Receipt</th></tr></thead>
           <tbody>{(payments ?? []).map((p) => <tr key={p.id}><td>{when(p.paid_at ?? p.created_at)}</td><td>{p.courses?.title}</td><td>{paise(p.amount)}</td><td><Status s={p.status} /></td>
             <td className="text-xs">{p.provider === "manual" ? `${(p.method ?? "").toUpperCase()}${p.reference ? ` · ${p.reference}` : ""}` : <span className="font-mono">{p.razorpay_payment_id ?? p.razorpay_order_id}</span>}</td>
-            <td>{p.receipt_no ? <a className="text-sm text-brand-600 underline" href={`/receipt/${p.id}`} target="_blank" rel="noopener">ARKA-{p.receipt_no}</a> : "—"}</td></tr>)}</tbody></table>
+            <td>{p.receipt_no ? <a className="text-sm text-brand-600 underline" href={`/receipt/${p.id}`} target="_blank" rel="noopener">ARKA-{p.receipt_no}</a> : "-"}</td></tr>)}</tbody></table>
         {!payments?.length ? <p className="muted p-5">No payments.</p> : null}</section>
     </>
   );

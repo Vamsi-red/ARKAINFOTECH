@@ -11,7 +11,7 @@ export default async function Search() {
   const index = [
     ...courses.map((c) => ({ u: `/courses/${c.slug}`, t: c.title, d: `${c.summary} ${c.skills.join(", ")}` })),
     ...tracks.map((t) => ({ u: `/${t.slug}`, t: `${t.name} training`, d: t.lede })),
-    { u: "/courses", t: "All courses", d: "Pick Data Science or DevOps — learn self-paced or live with a mentor." },
+    { u: "/courses", t: "All courses", d: "Pick Data Science or DevOps, and learn self-paced or live with a mentor." },
     { u: "/about", t: "About us", d: "Bridging college theory and workplace readiness through hands-on projects." },
     { u: "/contact", t: "Contact", d: "Email, phone, WhatsApp, Instagram and LinkedIn." },
     ...faqs.map((f) => ({ u: "/faqs", t: f.q, d: f.a })),

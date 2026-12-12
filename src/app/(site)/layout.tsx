@@ -12,7 +12,7 @@ const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3243";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: { default: "Arka Infotech Pvt. Ltd | Learn. Grow. Shine — Job-Ready IT Courses", template: "%s – Arka Infotech" },
+  title: { default: "Arka Infotech Pvt. Ltd | Learn. Grow. Shine. Job-Ready IT Courses", template: "%s | Arka Infotech" },
   description: "Industry-oriented Data Science & DevOps training, live projects, and internships to make you job-ready.",
   openGraph: { siteName: "Arka Infotech", type: "website", images: ["/assets/arka-logo.png"] },
 };

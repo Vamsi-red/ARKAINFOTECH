@@ -39,7 +39,7 @@ export default async function Lead({ params, searchParams }: { params: Promise<{
           <section className="card space-y-2 text-sm">
             <h2 className="mb-2 font-bold text-navy">Contact</h2>
             <p><span className="text-slate-500">Phone:</span> {e.phone}</p>
-            <p><span className="text-slate-500">Email:</span> {e.email ? <a className="underline" href={`mailto:${e.email}`}>{e.email}</a> : "—"}</p>
+            <p><span className="text-slate-500">Email:</span> {e.email ? <a className="underline" href={`mailto:${e.email}`}>{e.email}</a> : "-"}</p>
             {e.college ? <p><span className="text-slate-500">College:</span> {e.college}</p> : null}
             <p><span className="text-slate-500">Course:</span> {course ?? "General enquiry"}</p>
             {e.message ? <p className="whitespace-pre-line rounded-lg bg-mist p-3 text-slate-700">{e.message}</p> : null}
@@ -71,7 +71,7 @@ export default async function Lead({ params, searchParams }: { params: Promise<{
               <label className="block"><span className="label">Owner</span><select className="input" name="owner_id" defaultValue={e.owner_id ?? ""}><option value="">Unassigned</option>{(admins ?? []).map((a) => <option key={a.id} value={a.id}>{a.full_name || a.email}</option>)}</select></label>
             </div>
             <div><span className="label">Next follow-up</span><FollowUp value={e.next_follow_up ?? ""} /></div>
-            <label className="block"><span className="label">Add a note (call outcome, objections, next step)</span><textarea className="input min-h-20" name="note" maxLength={2000} placeholder="e.g. Called — interested in weekend batch, asked about EMI. Call back Monday." /></label>
+            <label className="block"><span className="label">Add a note (call outcome, objections, next step)</span><textarea className="input min-h-20" name="note" maxLength={2000} placeholder="e.g. Called, interested in weekend batch, asked about EMI. Call back Monday." /></label>
             <button className="btn">Save</button>
           </form>
           <section className="card">

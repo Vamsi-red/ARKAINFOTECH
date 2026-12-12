@@ -16,7 +16,7 @@ export function MediaUpload() {
     let ok = 0;
     for (const [i, f] of files.entries()) {
       setState(`Uploading ${i + 1} of ${files.length}…`);
-      if (f.size > 10 * 1024 * 1024) { setState(`${f.name} is over 10 MB — compress it first.`); continue; }
+      if (f.size > 10 * 1024 * 1024) { setState(`${f.name} is over 10 MB. Compress it first.`); continue; }
       const { error } = await sb.storage.from("public-media").upload(`library/${Date.now()}-${clean(f.name)}`, f, { contentType: f.type });
       if (error) setState(`${f.name}: ${error.message}`); else ok++;
     }

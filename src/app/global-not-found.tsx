@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./(site)/site.css";
 import { jakarta } from "@/lib/fonts";
 
-export const metadata: Metadata = { title: "Page not found – Arka Infotech" };
+export const metadata: Metadata = { title: "Page not found | Arka Infotech" };
 
 export default function GlobalNotFound() {
   return (

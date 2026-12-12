@@ -43,7 +43,7 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
     });
     if (error) return { ok: false, error: "Something went wrong. Please try again or message us on WhatsApp.", values };
     await Promise.all([
-      sendEmail(v.email, "We got your enquiry — Arka Infotech", [`Hi ${v.name},`,
+      sendEmail(v.email, "We got your enquiry | Arka Infotech", [`Hi ${v.name},`,
         `Thanks for your interest${courseLabel ? ` in ${courseLabel}` : ""}. Our team will call or WhatsApp you on ${v.phone} soon.`,
         "Meanwhile, you can browse every course and its syllabus on our website."], { label: "View courses", url: `${siteUrl()}/courses` }),
       sendEmail(adminInbox(), `New enquiry: ${v.name}${courseLabel ? ` · ${courseLabel}` : ""}`, [`${v.name} · ${v.phone}${v.email ? ` · ${v.email}` : ""}`,

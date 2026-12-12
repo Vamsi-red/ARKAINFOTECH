@@ -29,7 +29,7 @@ export async function convertLead(form: FormData) {
     if (error || !data.user) fail(here, error?.message ?? "Could not create the account.");
     studentId = data.user!.id;
     await db.from("profiles").update({ signup_channel: lead.channel, phone: lead.phone }).eq("id", studentId);
-    await sendEmail(email, "Welcome to Arka Infotech — your student account", [
+    await sendEmail(email, "Welcome to Arka Infotech: your student account", [
       `Hi ${lead.name},`, "Your Arka Infotech student account is ready. Your courses, materials and receipts will all be in the student portal.",
       `Sign in with Google using ${email}, or choose “Forgot password” on the sign-in page to set a password.`,
     ], { label: "Sign in", url: `${siteUrl()}/login` });
@@ -76,10 +76,10 @@ export async function recordPayment(form: FormData) {
     await db.from("enquiries").update({ status: "enrolled" }).eq("student_id", v.student_id).neq("status", "enrolled");
   }
   const { data: s } = await db.from("profiles").select("full_name, email").eq("id", v.student_id).single();
-  await sendEmail(s?.email ?? "", `Payment received — receipt ARKA-${pay!.receipt_no}`, [
+  await sendEmail(s?.email ?? "", `Payment received, receipt ARKA-${pay!.receipt_no}`, [
     `Hi ${s?.full_name || "there"},`, `We've received your payment of ₹${v.amount.toLocaleString("en-IN")} for ${course!.title}. Thank you!`,
     "Your receipt and course materials are in your student portal.",
   ], { label: "View receipt", url: `${siteUrl()}/receipt/${pay!.id}` });
   revalidatePath("/admin");
-  redirect(`/admin/students/${v.student_id}?ok=${encodeURIComponent(`Payment recorded — receipt ARKA-${pay!.receipt_no}.`)}`);
+  redirect(`/admin/students/${v.student_id}?ok=${encodeURIComponent(`Payment recorded. Receipt ARKA-${pay!.receipt_no}.`)}`);
 }

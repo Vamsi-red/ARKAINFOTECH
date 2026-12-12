@@ -38,9 +38,9 @@ export async function Media({ searchParams, base }: { searchParams: Promise<{ ok
               </a>
               <figcaption className="space-y-1 p-3 text-xs">
                 <p className="truncate font-medium text-navy" title={f.name}>{f.name.replace(/^\d+-/, "")}</p>
-                <p className="text-slate-500">{f.folder || "—"} · {kb(Number(f.metadata?.size ?? 0))} · {when(f.created_at ?? "")}</p>
+                <p className="text-slate-500">{f.folder || "-"} · {kb(Number(f.metadata?.size ?? 0))} · {when(f.created_at ?? "")}</p>
                 <div className="flex items-center justify-between gap-2"><CopyLink url={url} />
-                  {inUse ? <span className="pill bg-emerald-50 text-emerald-700" title="Used on the website — remove it there first">In use</span> : (
+                  {inUse ? <span className="pill bg-emerald-50 text-emerald-700" title="Used on the website. Remove it there first">In use</span> : (
                     <form action={deleteMedia}><input type="hidden" name="base" value={base} /><input type="hidden" name="path" value={f.path} />
                       <Confirm message="Delete this file permanently?" className="text-red-600 underline">Delete</Confirm></form>)}
                 </div>
@@ -48,7 +48,7 @@ export async function Media({ searchParams, base }: { searchParams: Promise<{ ok
             </figure>);
         })}
       </div>
-      {!files.length ? <p className="muted card mt-6 text-center">No files yet — upload some above.</p> : null}
+      {!files.length ? <p className="muted card mt-6 text-center">No files yet. Upload some above.</p> : null}
     </>
   );
 }

@@ -28,7 +28,7 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
             <td><a className="font-semibold text-navy underline-offset-4 hover:underline" href={`${base}/courses/${c.id}`}>{c.title}</a><p className="muted">/courses/{c.slug}</p></td>
             <td>{tracks?.find((t) => t.slug === c.track)?.name}</td>
             <td>{inr(c.fee)}{c.original_fee ? <s className="ml-1 text-xs text-slate-400">{inr(c.original_fee)}</s> : null}</td>
-            <td>{c.duration || "—"}</td><td>{students(c.id)}</td>
+            <td>{c.duration || "-"}</td><td>{students(c.id)}</td>
             <td><Status s={c.published ? "published" : "draft"} /></td>
             <td className="whitespace-nowrap"><a className="mr-3 text-sm text-brand-600 underline" href={`${base}/courses/${c.id}`}>Edit</a>
               <form action={setPublished} className="inline"><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={c.id} /><input type="hidden" name="published" value={String(!c.published)} />

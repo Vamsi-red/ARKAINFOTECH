@@ -20,7 +20,7 @@ export default async function Home() {
 
   return (
     <>
-      <h1 className="slide-label">Arka Infotech — Data Science &amp; DevOps courses with live projects and internships</h1>
+      <h1 className="slide-label">Arka Infotech: Data Science &amp; DevOps courses with live projects and internships</h1>
       <section className="hero">
         {slides.map((s, i) => (
           <div className={`slide${i === last ? " on" : ""}`} key={i}>

@@ -15,16 +15,17 @@ const schema = z.object({
   source: z.enum(["website", "offer"]).catch("website"),
 });
 
-export type EnquiryState = { ok: boolean; error?: string; courseLabel?: string; name?: string } | null;
+export type EnquiryState = { ok: boolean; error?: string; courseLabel?: string; name?: string; values?: Record<string, string> } | null;
 
 export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promise<EnquiryState> {
+  const values = Object.fromEntries(["name", "phone", "email", "course_id", "message"].map((k) => [k, String(form.get(k) ?? "").slice(0, 2000)]));
   const parsed = schema.safeParse(Object.fromEntries(["name", "phone", "email", "course_id", "message", "website", "source"].map((k) => [k, String(form.get(k) ?? "")])));
   if (!parsed.success) {
     if (parsed.error.issues.some((i) => i.path[0] === "website")) return { ok: true }; // bot: pretend success
-    return { ok: false, error: parsed.error.issues[0].message };
+    return { ok: false, error: parsed.error.issues[0].message, values };
   }
   const v = parsed.data;
-  if (!(await isHuman(form))) return { ok: false, error: HUMAN_ERROR };
+  if (!(await isHuman(form))) return { ok: false, error: HUMAN_ERROR, values };
   const db = createAdminClient();
 
   // ponytail: duplicate guard by phone (2 min); put a real rate limiter in front if spam appears
@@ -40,7 +41,7 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
       name: v.name, phone: v.phone, email: v.email || null, course_id: v.course_id || null,
       course_label: courseLabel || null, message: v.message || null, source: v.source, ...(await getAttribution()),
     });
-    if (error) return { ok: false, error: "Something went wrong. Please try again or message us on WhatsApp." };
+    if (error) return { ok: false, error: "Something went wrong. Please try again or message us on WhatsApp.", values };
     await Promise.all([
       sendEmail(v.email, "We got your enquiry — Arka Infotech", [`Hi ${v.name},`,
         `Thanks for your interest${courseLabel ? ` in ${courseLabel}` : ""}. Our team will call or WhatsApp you on ${v.phone} soon.`,

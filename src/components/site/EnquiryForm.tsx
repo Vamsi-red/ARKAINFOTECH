@@ -17,14 +17,15 @@ export default function EnquiryForm({ courses, defaultCourse, whatsapp }: { cour
       </div>
     );
   }
+  const v = state?.values ?? {}; // React clears the form after submit: refill what they typed
   return (
-    <form action={action}>
-      <label className="full">Name *<input required name="name" autoComplete="name" maxLength={120} /></label>
-      <label className="full">Phone / WhatsApp *<input required type="tel" name="phone" autoComplete="tel" maxLength={20} /></label>
-      <label className="full">Email<input type="email" name="email" autoComplete="email" maxLength={200} /></label>
-      <label className="full">Course *<select required name="course_id" defaultValue={defaultCourse ?? ""}>
+    <form action={action} key={JSON.stringify(v)}>
+      <label className="full">Name *<input required name="name" defaultValue={v.name} autoComplete="name" maxLength={120} /></label>
+      <label className="full">Phone / WhatsApp *<input required type="tel" name="phone" defaultValue={v.phone} autoComplete="tel" maxLength={20} /></label>
+      <label className="full">Email<input type="email" name="email" defaultValue={v.email} autoComplete="email" maxLength={200} /></label>
+      <label className="full">Course *<select required name="course_id" defaultValue={v.course_id ?? defaultCourse ?? ""}>
         <option value="">Please select</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
-      <label className="full">Message (optional)<textarea name="message" maxLength={2000} /></label>
+      <label className="full">Message (optional)<textarea name="message" defaultValue={v.message} maxLength={2000} /></label>
       <label className="hp" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
       <Turnstile reset={state} />
       {state?.error ? <p className="form-msg err-msg" role="alert">{state.error}</p> : null}

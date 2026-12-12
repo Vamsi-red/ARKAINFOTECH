@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Cards, Crumbs, Faqs, PageHead, Timeline, WaBtn } from "@/components/site/ui";
 import { Enquiry, Testimonials, Trainers } from "@/components/site/sections";
 import LeadForm from "@/components/site/LeadForm";
+import BrochureButton from "@/components/site/BrochureButton";
 import { batchLabel, upcomingBatches } from "@/lib/sales";
 
 type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ code?: string }> };
@@ -57,7 +58,7 @@ export default async function CoursePage({ params, searchParams }: P) {
           {course.skills.length ? <><h3>Skills you learn</h3><ul>{course.skills.map((s) => <li key={s}>{s}</li>)}</ul></> : null}
           <h3>What is included</h3><ul>{course.included.map((s) => <li key={s}>{s}</li>)}</ul>
           {modules(course).length ? <><h3>Syllabus</h3><ol>{modules(course).map((m) => <li key={m.title}><b>{m.title}</b> — {m.description}</li>)}</ol></> : null}
-          {course.syllabus_pdf_url ? <a className="syllabus-dl" href={course.syllabus_pdf_url} target="_blank" rel="noopener">Download full syllabus (PDF)</a> : null}
+          <p style={{ marginTop: 20 }}><BrochureButton courseId={course.id} courseTitle={course.title} hasSample={!!course.sample_url} /></p>
           {compare.length && (course.mode === "Self-Paced" || mentor) ? <><h3>How this mode works</h3><table><tbody>{compare.map((r) => <tr key={r.label}><th>{r.label}</th><td>{mentor ? r.mentor : r.self}</td></tr>)}</tbody></table></> : null}
         </div>
         <aside className="course-card price-card">
@@ -72,6 +73,7 @@ export default async function CoursePage({ params, searchParams }: P) {
           {buy}
           <WaBtn href={wa} cls="ghost">Enrol via WhatsApp</WaBtn>
           <a className="btn ghost" href={`tel:+91${contact.phone}`}>Call {contact.phone}</a>
+          <BrochureButton courseId={course.id} courseTitle={course.title} hasSample={!!course.sample_url} />
           <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>Secure payment by Razorpay: UPI, cards, net banking and wallets. Access starts as soon as payment succeeds.</p>
         </aside>
       </div></section>
@@ -87,8 +89,8 @@ export default async function CoursePage({ params, searchParams }: P) {
       ) : null}
       <section className="news" id="syllabus"><div className="wrap">
         <div className="pimg"><img data-par src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=1200&q=80" alt="" /></div>
-        <div><p className="eyebrow">Free</p><h2 className="h-sec reveal">{course.sample_url ? "Get the syllabus + a free sample lesson" : "Get the full syllabus free"}</h2>
-          <p className="lede">See every module before you decide. Leave your number and we&apos;ll send it straight away.</p>
+        <div><p className="eyebrow">Free</p><h2 className="h-sec reveal">{course.sample_url ? "Download the brochure + a free sample lesson" : "Download the course brochure"}</h2>
+          <p className="lede">Fees, modules, projects and batch details in one PDF. Fill in your details and it&apos;s yours straight away.</p>
           <LeadForm courseId={course.id} hasSample={!!course.sample_url} /></div>
       </div></section>
       <Timeline eyebrow="Course structure" title="What you’ll cover" lede="Practical modules that build towards a live project you can show in interviews."

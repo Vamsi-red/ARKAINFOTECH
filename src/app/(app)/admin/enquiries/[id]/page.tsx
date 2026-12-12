@@ -40,12 +40,13 @@ export default async function Lead({ params, searchParams }: { params: Promise<{
             <h2 className="mb-2 font-bold text-navy">Contact</h2>
             <p><span className="text-slate-500">Phone:</span> {e.phone}</p>
             <p><span className="text-slate-500">Email:</span> {e.email ? <a className="underline" href={`mailto:${e.email}`}>{e.email}</a> : "—"}</p>
+            {e.college ? <p><span className="text-slate-500">College:</span> {e.college}</p> : null}
             <p><span className="text-slate-500">Course:</span> {course ?? "General enquiry"}</p>
             {e.message ? <p className="whitespace-pre-line rounded-lg bg-mist p-3 text-slate-700">{e.message}</p> : null}
           </section>
           <section className="card space-y-1.5 text-sm">
             <h2 className="mb-2 font-bold text-navy">Where they came from</h2>
-            <p><span className="text-slate-500">Channel:</span> <span className="pill bg-mist text-navy">{e.channel ?? "unknown"}</span> · <span className="text-slate-500">form:</span> {e.source === "syllabus" ? "Syllabus download" : e.source === "offer" ? "Popup offer" : "Enquiry form"}</p>
+            <p><span className="text-slate-500">Channel:</span> <span className="pill bg-mist text-navy">{e.channel ?? "unknown"}</span> · <span className="text-slate-500">form:</span> {e.source === "syllabus" ? "Brochure download" : e.source === "offer" ? "Popup offer" : "Enquiry form"}</p>
             {e.utm_source || e.utm_medium || e.utm_campaign ? <p><span className="text-slate-500">Campaign:</span> {[e.utm_source, e.utm_medium, e.utm_campaign].filter(Boolean).join(" / ")}</p> : null}
             {e.referrer ? <p><span className="text-slate-500">Referring site:</span> {e.referrer}</p> : null}
             {e.landing_page ? <p className="break-all"><span className="text-slate-500">First page:</span> {e.landing_page}</p> : null}

@@ -57,7 +57,7 @@ export default async function CourseRoom({ params }: { params: Promise<{ slug: s
             <li key={m.title} className="flex gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-mist text-xs font-bold text-navy">{i + 1}</span>
               <div><p className="font-semibold">{m.title}</p><p className="text-sm text-slate-600">{m.description}</p></div></li>
           ))}</ol>
-          {course.syllabus_pdf_url ? <a className="btn-ghost mt-5" href={course.syllabus_pdf_url} target="_blank" rel="noopener">Download syllabus PDF</a> : null}
+          {course.syllabus_pdf_url ? <a className="btn-ghost mt-5" href={course.syllabus_pdf_url} target="_blank" rel="noopener">Download brochure (PDF)</a> : null}
         </section>
       </div>
     </>

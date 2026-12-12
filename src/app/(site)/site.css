@@ -748,3 +748,14 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .ccard-price{font-size:28px;font-weight:800;color:var(--navy);letter-spacing:-.03em}
 .ccard-price s{font-size:15px;font-weight:500;color:var(--grey);margin-left:8px}
 .ccard .btn-row{gap:8px}.ccard .btn-row .btn{flex:1;justify-content:center}
+
+/* brochure pop-up + brochure form */
+.brochure-dlg{margin:auto;border:0;padding:0;border-radius:20px;width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 24px);background:#fff;box-shadow:0 30px 80px rgba(8,20,60,.35)}
+.brochure-dlg::backdrop{background:rgba(8,16,48,.55);backdrop-filter:blur(3px)}
+.brochure-box{position:relative;padding:28px 24px 24px}
+.brochure-box h3{margin:4px 0 6px;font-size:1.5rem}
+.brochure-box form{gap:14px 12px}
+.brochure-box input{background:#f1f4fb}
+.brochure-box form>:not(label),#syllabus form>:not(label){grid-column:1/-1}
+.brochure-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;background:#eef2fb;font-size:15px}
+@media(max-width:560px){.brochure-box form,#syllabus form{grid-template-columns:1fr}}

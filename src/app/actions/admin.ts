@@ -41,6 +41,20 @@ export async function reorderRows(form: FormData) {
   back(`${area(form)}${SORTABLE[table]}`, "Order saved.");
 }
 
+/* ---------------- brochures ---------------- */
+export async function saveBrochure(form: FormData) {
+  await requireEditorWrite();
+  const id = str(form, "id"), pdf = str(form, "pdf"), here = `${area(form)}/brochures`;
+  if (!/^[0-9a-f-]{36}$/.test(id)) back(here, "Unknown course", "error");
+  const remove = form.get("remove") === "on";
+  if (!remove && !pdf) back(here, "Choose a PDF to upload first (or tick remove).", "error");
+  if (pdf && (!isOurPublicFile(pdf) || !/\.pdf$/i.test(pdf))) back(here, "Brochure must be a PDF uploaded here", "error");
+  const { error } = await (await createClient()).from("courses").update({ syllabus_pdf_url: remove ? null : pdf }).eq("id", id);
+  if (error) back(here, error.message, "error");
+  revalidatePath("/", "layout");
+  back(here, remove ? "Brochure removed." : "Brochure saved.");
+}
+
 /* ---------------- media library ---------------- */
 export async function deleteMedia(form: FormData) {
   await requireEditorWrite();

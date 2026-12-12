@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 
-export type EnquiryFilters = { q?: string; status?: string; course?: string; from?: string; to?: string; owner?: string; due?: string; channel?: string };
+export type EnquiryFilters = { q?: string; status?: string; course?: string; from?: string; to?: string; owner?: string; due?: string; channel?: string; source?: string };
 export const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"] as const;
 
@@ -12,6 +12,7 @@ export async function findEnquiries(f: EnquiryFilters, limit = 500, me?: string)
   if (f.owner === "me" && me) q = q.eq("owner_id", me);
   else if (f.owner === "none") q = q.is("owner_id", null);
   if (f.channel && /^[a-z0-9_-]{2,30}$/.test(f.channel)) q = q.eq("channel", f.channel);
+  if (f.source === "website" || f.source === "syllabus" || f.source === "offer") q = q.eq("source", f.source);
   // due: follow-up date today or earlier, or brand-new leads nobody touched for 24h (closed/enrolled excluded)
   if (f.due === "1") q = q.not("status", "in", "(enrolled,closed)")
     .or(`next_follow_up.lte.${todayIST()},and(status.eq.new,created_at.lt.${new Date(Date.now() - 864e5).toISOString()})`);
@@ -21,7 +22,7 @@ export async function findEnquiries(f: EnquiryFilters, limit = 500, me?: string)
   if (f.to && /^\d{4}-\d{2}-\d{2}$/.test(f.to)) q = q.lte("created_at", `${f.to}T23:59:59+05:30`);
   if (f.q) {
     const term = f.q.replace(/[%,()*\\]/g, " ").trim().slice(0, 80);
-    if (term) q = q.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%,message.ilike.%${term}%`);
+    if (term) q = q.or(`name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%,college.ilike.%${term}%,message.ilike.%${term}%`);
   }
   const { data } = await q;
   return data ?? [];

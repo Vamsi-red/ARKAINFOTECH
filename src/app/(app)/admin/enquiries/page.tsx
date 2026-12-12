@@ -26,7 +26,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<SP
   const today = todayIST(), dayAgo = msAgo(864e5);
   const overdue = (e: (typeof rows)[number]) =>
     !["enrolled", "closed"].includes(e.status) && ((!!e.next_follow_up && e.next_follow_up <= today) || (e.status === "new" && !e.next_follow_up && Date.parse(e.created_at) < dayAgo));
-  const filters = Object.entries({ q: sp.q, status: sp.status, course: sp.course, from: sp.from, to: sp.to, owner: sp.owner, due: sp.due, channel: sp.channel }).filter(([, v]) => v) as [string, string][];
+  const filters = Object.entries({ q: sp.q, status: sp.status, course: sp.course, from: sp.from, to: sp.to, owner: sp.owner, due: sp.due, channel: sp.channel, source: sp.source }).filter(([, v]) => v) as [string, string][];
   const qs = new URLSearchParams(filters).toString();
   const link = (view: string) => `/admin/enquiries?${new URLSearchParams([...filters, ["view", view]]).toString()}`;
   const due = rows.filter(overdue).length;
@@ -44,11 +44,12 @@ export default async function Leads({ searchParams }: { searchParams: Promise<SP
         <a className="btn-ghost" href={`/admin/enquiries/export${qs ? `?${qs}` : ""}`}>Export CSV</a>
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
-      <form className="card mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1.3fr_auto]" method="get">
+      <form className="card mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_1.3fr_auto]" method="get">
         <input type="hidden" name="view" value={board ? "board" : "list"} />
-        <input className="input" name="q" defaultValue={sp.q} placeholder="Search name, phone, email, message" aria-label="Search" />
+        <input className="input" name="q" defaultValue={sp.q} placeholder="Search name, phone, email, college" aria-label="Search" />
         <select className="input" name="owner" defaultValue={sp.owner ?? ""} aria-label="Owner"><option value="">Any owner</option><option value="me">My leads</option><option value="none">Unassigned</option></select>
         <select className="input" name="channel" defaultValue={sp.channel ?? ""} aria-label="Source"><option value="">Any source</option>{CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        <select className="input" name="source" defaultValue={sp.source ?? ""} aria-label="Form"><option value="">Any form</option><option value="website">Enquiry form</option><option value="syllabus">Brochure download</option><option value="offer">Popup offer</option></select>
         {board ? <select className="input" name="due" defaultValue={sp.due ?? ""} aria-label="Follow-up"><option value="">All leads</option><option value="1">Follow-up due</option></select>
           : <select className="input" name="status" defaultValue={sp.status ?? ""} aria-label="Status"><option value="">All stages</option>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select>}
         <select className="input" name="course" defaultValue={sp.course ?? ""} aria-label="Course"><option value="">All courses</option>{(courses ?? []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
@@ -61,9 +62,9 @@ export default async function Leads({ searchParams }: { searchParams: Promise<SP
           <tbody>{rows.map((e) => (
             <tr key={e.id}>
               <td className="whitespace-nowrap text-slate-500">{when(e.created_at)}</td>
-              <td><a className="font-semibold text-navy hover:underline" href={`/admin/enquiries/${e.id}`}>{e.name}</a><p className="text-sm text-slate-500">{e.phone}</p></td>
+              <td><a className="font-semibold text-navy hover:underline" href={`/admin/enquiries/${e.id}`}>{e.name}</a><p className="text-sm text-slate-500">{e.phone}{e.college ? ` · ${e.college}` : ""}</p></td>
               <td className="text-slate-600">{e.courses?.title ?? e.course_label ?? "—"}</td>
-              <td>{e.channel ? <span className="pill bg-mist text-slate-600">{e.channel}</span> : "—"}{e.source !== "website" ? <p className="mt-1 text-xs text-slate-500">{e.source === "syllabus" ? "Syllabus download" : e.source === "offer" ? "Popup offer" : e.source}</p> : null}</td>
+              <td>{e.channel ? <span className="pill bg-mist text-slate-600">{e.channel}</span> : "—"}{e.source !== "website" ? <p className="mt-1 text-xs text-slate-500">{e.source === "syllabus" ? "Brochure download" : e.source === "offer" ? "Popup offer" : e.source}</p> : null}</td>
               <td><Status s={e.status} /></td>
               <td>{e.owner?.full_name || e.owner?.email || <span className="text-slate-400">—</span>}</td>
               <td className={overdue(e) ? "font-semibold text-red-600" : ""}>{e.next_follow_up ?? (overdue(e) ? "Waiting 24h+" : "—")}</td>

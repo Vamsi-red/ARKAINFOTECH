@@ -25,11 +25,11 @@ export default function CourseForm({ course, tracks, trainers, assigned, base }:
       <F label="Short summary" wide><input className="input" name="summary" defaultValue={course?.summary} maxLength={400} /></F>
       <F label="Description (blank line = new paragraph)" wide><textarea className="input min-h-36" name="description" defaultValue={course?.description} maxLength={8000} /></F>
       <F label="Syllabus: one module per line, as “Module: what it covers”" wide><textarea className="input min-h-40 font-mono text-xs" name="syllabus" defaultValue={syllabus} /></F>
-      <F label="Free sample lesson link (YouTube/Drive, optional — given with the free syllabus)" wide><input className="input" name="sample_url" type="url" defaultValue={course?.sample_url ?? ""} placeholder="https://…" /></F>
+      <F label="Free sample lesson link (YouTube/Drive, optional — given with the brochure)" wide><input className="input" name="sample_url" type="url" defaultValue={course?.sample_url ?? ""} placeholder="https://…" /></F>
       <F label="Skills (comma separated)"><input className="input" name="skills" defaultValue={course?.skills.join(", ")} /></F>
       <F label="Included (comma separated)"><input className="input" name="included" defaultValue={(course?.included ?? ["Practical learning", "Live projects", "Certification"]).join(", ")} /></F>
       <div>
-        <Uploader bucket="public-media" folder="syllabus" name="syllabus_pdf_url" accept="application/pdf" label="Syllabus PDF (upload replaces the current one)" current={course?.syllabus_pdf_url} />
+        <Uploader bucket="public-media" folder="syllabus" name="syllabus_pdf_url" accept="application/pdf" label="Brochure PDF — given after visitors fill in their details (upload replaces the current one)" current={course?.syllabus_pdf_url} />
         {course?.syllabus_pdf_url ? <span className="mt-2 flex items-center gap-3 text-sm"><a className="text-brand-600 underline" href={course.syllabus_pdf_url} target="_blank" rel="noopener">Current PDF</a><label className="flex items-center gap-1 text-red-600"><input type="checkbox" name="remove_pdf" /> remove</label></span> : null}
       </div>
       <div>

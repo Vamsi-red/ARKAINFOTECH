@@ -17,7 +17,7 @@ export default async function ManagerHome() {
   ]);
   const todo = [
     ...(courses ?? []).filter((c) => !c.duration).map((c) => [`/manager/courses/${c.id}`, `Add a duration to ${c.title}`]),
-    ...(courses ?? []).filter((c) => !c.syllabus_pdf_url).map((c) => [`/manager/courses/${c.id}`, `Upload a syllabus PDF for ${c.title}`]),
+    ...(courses ?? []).filter((c) => !c.syllabus_pdf_url).map((c) => [`/manager/courses/${c.id}`, `Upload a brochure PDF for ${c.title}`]),
     ...(courses ?? []).filter((c) => c.published && !(batches ?? []).some((b) => b.course_id === c.id)).map((c) => [`/manager/courses/${c.id}#batches`, `Add an upcoming batch for ${c.title}`]),
     ...(!trainers ? [["/manager/trainers", "Add trainer profiles (the section stays hidden until you do)"]] : []),
     ...(!(posts ?? []).some((p) => p.published) ? [["/manager/blog/new", "Publish your first blog post"]] : []),

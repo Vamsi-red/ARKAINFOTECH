@@ -1,7 +1,7 @@
 "use server";
 import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import { z } from "@/lib/zod-friendly";
 import { createClient } from "@/lib/supabase/server";
 import { homeFor, safeNext } from "@/lib/auth";
 import { getAttribution } from "@/lib/attribution";

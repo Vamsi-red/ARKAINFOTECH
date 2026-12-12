@@ -18,7 +18,10 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await sb.auth.getUser();
 
   const p = request.nextUrl.pathname;
-  if (!user && (p.startsWith("/portal") || p.startsWith("/admin") || p.startsWith("/manager") || p.startsWith("/counsellor") || p.startsWith("/trainer") || p.startsWith("/checkout") || p.startsWith("/receipt"))) {
+  // Form submissions (server actions) are left to the action's own sign-in check: redirecting them here returns
+  // the login page as HTML, which the app can't read ("An unexpected response was received from the server").
+  const isAction = request.method === "POST" && request.headers.has("next-action");
+  if (!user && !isAction && (p.startsWith("/portal") || p.startsWith("/admin") || p.startsWith("/manager") || p.startsWith("/counsellor") || p.startsWith("/trainer") || p.startsWith("/checkout") || p.startsWith("/receipt"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(p + request.nextUrl.search)}`;

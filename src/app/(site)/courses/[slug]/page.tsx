@@ -62,7 +62,7 @@ export default async function CoursePage({ params, searchParams }: P) {
           {course.skills.length ? <><h3>Skills you learn</h3><ul>{course.skills.map((s) => <li key={s}>{s}</li>)}</ul></> : null}
           <h3>What is included</h3><ul>{course.included.map((s) => <li key={s}>{s}</li>)}</ul>
           {modules(course).length ? <><h3>Syllabus</h3><ol>{modules(course).map((m) => <li key={m.title}><b>{m.title}:</b> {m.description}</li>)}</ol></> : null}
-          <p style={{ marginTop: 20 }}><BrochureButton courseId={course.id} courseTitle={course.title} hasSample={!!course.sample_url} /></p>
+          <div style={{ marginTop: 20 }}><BrochureButton courseId={course.id} courseTitle={course.title} hasSample={!!course.sample_url} /></div>
           {compare.length && (course.mode === "Self-Paced" || mentor) ? <><h3>How this mode works</h3><table><tbody>{compare.map((r) => <tr key={r.label}><th>{r.label}</th><td>{mentor ? r.mentor : r.self}</td></tr>)}</tbody></table></> : null}
         </div>
         <aside className="course-card price-card">

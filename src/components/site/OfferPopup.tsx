@@ -95,7 +95,7 @@ export default function OfferPopup({ offer, courses, whatsapp }: { offer: Offer;
               <input type="hidden" name="source" value="offer" />
               <input type="hidden" name="message" value={`Claimed popup offer: ${offer.title}${code ? ` (${code})` : ""}`} />
               <input ref={first} name="name" required maxLength={120} placeholder="Your full name *" aria-label="Your full name" autoComplete="name" />
-              <input name="phone" type="tel" required pattern="[0-9+ -]{10,15}" maxLength={15} placeholder="10-digit mobile number *" aria-label="Mobile number" autoComplete="tel" />
+              <input name="phone" type="tel" required pattern="[0-9+ \-]{10,15}" maxLength={15} placeholder="10-digit mobile number *" aria-label="Mobile number" autoComplete="tel" />
               <input name="email" type="email" required maxLength={200} placeholder="Email address *" aria-label="Email address" autoComplete="email" />
               <select name="course_id" required defaultValue="" aria-label="Interested program">
                 <option value="" disabled>Select interested program *</option>

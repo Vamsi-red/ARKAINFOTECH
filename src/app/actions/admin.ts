@@ -3,12 +3,13 @@
 // signed-in admin's client, so Postgres RLS (is_admin()) is the second guard.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import { z } from "@/lib/zod-friendly";
 import { requireAdminWrite, requireEditorWrite, safeNext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CONTENT_SCHEMA } from "@/lib/content-schema";
 import { mediaUsage } from "@/lib/media";
 import { markLeadsWon, notifyWaitlist } from "@/lib/hot-lead";
+import { uniqueSlug } from "@/lib/slug";
 import type { TablesInsert } from "@/lib/database.types";
 
 // Redirect back with a flash message; the query goes before any #anchor.
@@ -117,6 +118,8 @@ export async function saveCourse(form: FormData) {
   if (!parsed.success) back(here, parsed.error!.issues[0].message, "error");
   const v = parsed.data!;
   const sb = await createClient();
+  const wantedSlug = v.slug;
+  v.slug = await uniqueSlug(sb, "courses", v.slug, id || undefined);
   const row: TablesInsert<"courses"> = {
     ...v, skills: list(str(form, "skills")), included: list(str(form, "included")),
     syllabus: parseSyllabus(str(form, "syllabus")), published: form.get("published") === "on",
@@ -144,7 +147,7 @@ export async function saveCourse(form: FormData) {
   if (trainerIds.length) await sb.from("course_trainers").insert(trainerIds.map((t) => ({ course_id: data!.id, trainer_id: t })));
   revalidatePath("/", "layout");
   if (blocked.length) back(`${area(form)}/courses/${data!.id}`, `Saved as a draft. To publish, add ${listOut(blocked)}.`, "error");
-  back(`${area(form)}/courses/${data!.id}`, id ? "Course saved." : "Course created.");
+  back(`${area(form)}/courses/${data!.id}`, (id ? "Course saved." : "Course created.") + (v.slug !== wantedSlug ? ` The address /courses/${wantedSlug} was taken, so it's /courses/${v.slug}.` : ""));
 }
 
 export async function setPublished(form: FormData) {

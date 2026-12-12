@@ -1,6 +1,6 @@
 "use server";
 import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
-import { z } from "zod";
+import { z } from "@/lib/zod-friendly";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { getAttribution } from "@/lib/attribution";

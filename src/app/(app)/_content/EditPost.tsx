@@ -47,7 +47,7 @@ export async function EditPost({ params, searchParams, base }: { params: Promise
           <div className="card space-y-3">
             <label className={F}><span className="label">Tags (comma separated)</span><input className="input" name="tags" defaultValue={post?.tags.join(", ")} placeholder="DevOps, Careers" /></label>
             <label className={F}><span className="label">Author</span><input className="input" name="author_name" defaultValue={post?.author_name || profile.full_name} /></label>
-            <label className={F}><span className="label">URL slug (auto from title)</span><input className="input" name="slug" defaultValue={post?.slug} pattern="[a-z0-9-]+" /></label>
+            <label className={F}><span className="label">URL slug (auto from title)</span><input className="input" name="slug" defaultValue={post?.slug} pattern="[a-z0-9\-]+" /></label>
           </div>
           <div className="card space-y-3">
             <p className="label">Google (optional)</p>

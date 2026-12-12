@@ -1,7 +1,8 @@
 "use server";
+import { uniqueSlug } from "@/lib/slug";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
+import { z } from "@/lib/zod-friendly";
 import { requireEditorWrite } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,6 +38,8 @@ export async function savePost(form: FormData) {
   const publish = form.get("published") === "on";
   const tags = str(form, "tags").split(",").map((t) => t.trim()).filter(Boolean).slice(0, 10);
   const sb = await createClient();
+  const wanted = v.slug;
+  v.slug = await uniqueSlug(sb, "posts", v.slug, id || undefined);
   let publishedAt: string | null = null;
   if (publish) {
     const { data: prev } = id ? await sb.from("posts").select("published_at").eq("id", id).maybeSingle() : { data: null };
@@ -48,7 +51,8 @@ export async function savePost(form: FormData) {
     : await sb.from("posts").insert({ ...row, created_by: profile.id }).select("id").single();
   if (error || !data) back(here, error?.code === "23505" ? "Another post already uses this slug." : error?.message ?? "Could not save", "error");
   revalidatePath("/", "layout");
-  back(`${base}/blog/${data!.id}`, publish ? "Saved and published." : "Saved as draft.");
+  const moved = v.slug !== wanted ? ` The address /blog/${wanted} was taken, so it's /blog/${v.slug}.` : "";
+  back(`${base}/blog/${data!.id}`, (publish ? "Saved and published." : "Saved as draft.") + moved);
 }
 
 export async function deletePost(form: FormData) {

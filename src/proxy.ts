@@ -18,7 +18,7 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await sb.auth.getUser();
 
   const p = request.nextUrl.pathname;
-  if (!user && (p.startsWith("/portal") || p.startsWith("/admin") || p.startsWith("/manager") || p.startsWith("/counsellor") || p.startsWith("/checkout") || p.startsWith("/receipt"))) {
+  if (!user && (p.startsWith("/portal") || p.startsWith("/admin") || p.startsWith("/manager") || p.startsWith("/counsellor") || p.startsWith("/trainer") || p.startsWith("/checkout") || p.startsWith("/receipt"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(p + request.nextUrl.search)}`;

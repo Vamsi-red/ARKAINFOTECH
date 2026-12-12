@@ -5,6 +5,8 @@ import { Empty, Flash, PageTitle, Stat, Status, inr, paise, when } from "@/compo
 
 export const metadata: Metadata = { title: "Dashboard" };
 
+const startOfToday = () => new Date(Date.now() - 3 * 3600e3).toISOString(); // include a class that started up to 3h ago
+
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ ok?: string; welcome?: string }> }) {
   const sp = await searchParams;
   const { profile } = await requireStudent();
@@ -17,10 +19,21 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const mine = new Set((enrolments ?? []).map((e) => e.course_id));
   const suggestions = (courses ?? []).filter((c) => !mine.has(c.id)).slice(0, 3);
   const spent = (payments ?? []).filter((p) => p.status === "paid").reduce((a, p) => a + p.amount, 0);
+  const batchIds = (enrolments ?? []).map((e) => e.batch_id).filter((b): b is string => !!b);
+  const { data: next } = batchIds.length ? await sb.from("class_sessions").select("starts_at, minutes, title, meet_url, batch_id").in("batch_id", batchIds).gte("starts_at", startOfToday()).order("starts_at").limit(1).maybeSingle() : { data: null };
+  const nextCourse = next ? (enrolments ?? []).find((e) => e.batch_id === next.batch_id)?.courses : null;
   return (
     <>
       <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"} 👋`} sub="Your learning at a glance." />
       <Flash ok={sp.welcome ? "Your account is ready. Pick a course to get started." : sp.ok} />
+      {next ? (
+        <a href={nextCourse ? `/portal/courses/${nextCourse.slug}` : "/portal/courses"} className="card mb-6 flex flex-wrap items-center justify-between gap-3 bg-navy text-white">
+          <div><p className="text-xs font-semibold uppercase tracking-wide text-white/70">Next class</p>
+            <p className="text-lg font-bold">{new Date(next.starts_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</p>
+            <p className="text-sm text-white/80">{nextCourse?.title}{next.title ? ` · ${next.title}` : ""} · {next.minutes} min</p></div>
+          <span className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-navy">{next.meet_url ? "Open class page" : "Details"}</span>
+        </a>
+      ) : null}
       <div className="mb-8 grid gap-4 sm:grid-cols-3">
         <Stat label="Enrolled courses" value={enrolments?.length ?? 0} />
         <Stat label="Payments" value={(payments ?? []).filter((p) => p.status === "paid").length} hint={spent ? `${paise(spent)} total` : undefined} />

@@ -319,7 +319,10 @@ export async function saveBatch(form: FormData) {
     seats: z.union([z.literal("").transform(() => null), z.coerce.number().int().min(1, "Seats must be at least 1").max(10000)]),
   }).safeParse({ name: str(form, "name"), starts_on: str(form, "starts_on"), schedule: str(form, "schedule"), seats: str(form, "seats") });
   if (!parsed.success) back(here, parsed.error!.issues[0].message, "error");
-  const row = { ...parsed.data!, course_id: courseId, published: form.get("published") === "on" };
+  const ends = str(form, "ends_on"), trainer = str(form, "trainer_id");
+  if (ends && (!/^\d{4}-\d{2}-\d{2}$/.test(ends) || ends < parsed.data!.starts_on)) back(here, "The end date must be after the start date", "error");
+  const row = { ...parsed.data!, course_id: courseId, published: form.get("published") === "on",
+    ...(form.has("ends_on") ? { ends_on: ends || null } : {}), ...(form.has("trainer_id") ? { trainer_id: /^[0-9a-f-]{36}$/.test(trainer) ? trainer : null } : {}) };
   const sb = await createClient();
   const { error } = id ? await sb.from("batches").update(row).eq("id", id) : await sb.from("batches").insert(row);
   if (error) back(here, error.message, "error");
@@ -369,10 +372,10 @@ export async function deleteCoupon(form: FormData) {
 }
 
 /* ---------------- team (managers, counsellors) ---------------- */
-const TEAM_ROLES = { manager: "a content manager. They'll land in /manager", counsellor: "a counsellor. They'll land in /counsellor" } as const;
+const TEAM_ROLES = { manager: "a content manager. They'll land in /manager", counsellor: "a counsellor. They'll land in /counsellor", trainer: "a trainer. Pick them on their batches; they'll land in /trainer" } as const;
 export async function addManager(form: FormData) {
   const { user } = await requireAdminWrite();
-  const email = str(form, "email").toLowerCase(), role = str(form, "role") === "counsellor" ? "counsellor" : "manager";
+  const email = str(form, "email").toLowerCase(), r = str(form, "role"), role = r === "counsellor" || r === "trainer" ? r : "manager";
   if (!z.email().safeParse(email).success) back("/admin/team", "Enter the email they registered with", "error");
   const sb = await createClient();
   const { data: p } = await sb.from("profiles").select("id, role").ilike("email", email).maybeSingle();
@@ -385,7 +388,7 @@ export async function addManager(form: FormData) {
 export async function removeManager(form: FormData) {
   await requireAdminWrite();
   const sb = await createClient();
-  const { data } = await sb.from("profiles").update({ role: "student" }).eq("id", str(form, "id")).in("role", ["manager", "counsellor"]).select("email").maybeSingle();
+  const { data } = await sb.from("profiles").update({ role: "student" }).eq("id", str(form, "id")).in("role", ["manager", "counsellor", "trainer"]).select("email").maybeSingle();
   back("/admin/team", data ? `${data.email} is no longer on the team (their leads stay assigned; reassign them from Leads).` : "Nothing changed.");
 }
 

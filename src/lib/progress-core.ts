@@ -1,0 +1,23 @@
+// Pure progress maths for one student in one batch. Used by the batch hub, student page, portal and auto-certificates.
+export type ProgressInput = {
+  held: string[];                      // session ids already held, oldest first
+  present: Set<string>;                // session ids this student attended
+  marked: Set<string>;                 // session ids where attendance was taken for this student
+  assignments: string[];               // assignment ids in the batch
+  subs: Map<string, "submitted" | "approved" | "changes">; // this student's submissions
+  minAttendance: number;               // % needed for a certificate
+};
+export function progressOf(p: ProgressInput) {
+  const taken = p.held.filter((s) => p.marked.has(s));
+  const attended = taken.filter((s) => p.present.has(s)).length;
+  const attendance = taken.length ? Math.round((attended / taken.length) * 100) : null;
+  const lastTwo = taken.slice(-2);
+  const missedTwo = lastTwo.length === 2 && lastTwo.every((s) => !p.present.has(s));
+  const submitted = p.assignments.filter((a) => p.subs.has(a)).length;
+  const approved = p.assignments.filter((a) => p.subs.get(a) === "approved").length;
+  const parts = [attendance ?? 0, ...(p.assignments.length ? [Math.round((approved / p.assignments.length) * 100)] : [])];
+  const completion = taken.length || p.assignments.length ? Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) : 0;
+  const eligible = taken.length > 0 && (attendance ?? 0) >= p.minAttendance && approved === p.assignments.length;
+  return { attended, taken: taken.length, attendance, missedTwo, submitted, approved, total: p.assignments.length, completion, eligible };
+}
+export type Progress = ReturnType<typeof progressOf>;

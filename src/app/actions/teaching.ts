@@ -1,0 +1,137 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireBatchWrite, requireStudent } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendEmail, siteUrl } from "@/lib/email";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
+const https = (v: string) => (v && /^https:\/\/\S+$/.test(v) ? v.slice(0, 500) : null);
+const go = (base: string, batch: string, tab: string, msg: string, kind = "ok"): never => redirect(`${base}/batches/${batch}?tab=${tab}&${kind}=${encodeURIComponent(msg)}`);
+
+/* ---------- classes ---------- */
+// One class, or the same weekday/time repeated weekly.
+export async function addSessions(form: FormData) {
+  const batch = str(form, "batch_id");
+  const { base } = await requireBatchWrite(batch);
+  const date = str(form, "date"), time = str(form, "time"), repeat = Math.min(Math.max(Number(str(form, "repeat")) || 1, 1), 26);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) go(base, batch, "classes", "Pick the date and start time.", "error");
+  const first = Date.parse(`${date}T${time}:00+05:30`);
+  const minutes = Math.min(Math.max(Number(str(form, "minutes")) || 90, 15), 480), title = str(form, "title").slice(0, 160), meet = https(str(form, "meet_url"));
+  if (str(form, "meet_url") && !meet) go(base, batch, "classes", "The class link must start with https://", "error");
+  const rows = Array.from({ length: repeat }, (_, i) => ({ batch_id: batch, starts_at: new Date(first + i * 7 * 864e5).toISOString(), minutes, title: repeat > 1 && title ? `${title} ${i + 1}` : title, meet_url: meet }));
+  const { error } = await (await createClient()).from("class_sessions").insert(rows);
+  if (error) go(base, batch, "classes", error.message, "error");
+  revalidatePath(`${base}/batches/${batch}`);
+  go(base, batch, "classes", `${rows.length} class${rows.length === 1 ? "" : "es"} added.`);
+}
+export async function updateSession(form: FormData) {
+  const batch = str(form, "batch_id"), id = str(form, "id");
+  const { base } = await requireBatchWrite(batch);
+  if (!isId(id)) go(base, batch, "classes", "Unknown class", "error");
+  const meet = str(form, "meet_url"), rec = str(form, "recording_url");
+  if ((meet && !https(meet)) || (rec && !https(rec))) go(base, batch, "classes", "Links must start with https://", "error");
+  const { error } = await (await createClient()).from("class_sessions").update({ title: str(form, "title").slice(0, 160), meet_url: https(meet), recording_url: https(rec), notes: str(form, "notes").slice(0, 2000) || null }).eq("id", id).eq("batch_id", batch);
+  if (error) go(base, batch, "classes", error.message, "error");
+  go(base, batch, "classes", "Class saved.");
+}
+export async function deleteSession(form: FormData) {
+  const batch = str(form, "batch_id"), id = str(form, "id");
+  const { base } = await requireBatchWrite(batch);
+  if (isId(id)) await (await createClient()).from("class_sessions").delete().eq("id", id).eq("batch_id", batch);
+  go(base, batch, "classes", "Class removed.");
+}
+// Ticked boxes = present; every student on the roster gets a row so "absent" is recorded too.
+export async function saveAttendance(form: FormData) {
+  const batch = str(form, "batch_id"), session = str(form, "session_id");
+  const { base, profile } = await requireBatchWrite(batch);
+  const sb = await createClient();
+  const { data: s } = await sb.from("class_sessions").select("id").eq("id", session).eq("batch_id", batch).maybeSingle();
+  if (!s) go(base, batch, "classes", "Unknown class", "error");
+  const roster = form.getAll("roster").map(String).filter(isId), present = new Set(form.getAll("present").map(String));
+  const { error } = await sb.from("attendance").upsert(roster.map((sid) => ({ session_id: session, student_id: sid, present: present.has(sid), marked_by: profile.id, marked_at: new Date().toISOString() })));
+  if (error) go(base, batch, "classes", error.message, "error");
+  revalidatePath(`${base}/batches/${batch}`);
+  go(base, batch, "classes", `Attendance saved: ${present.size} of ${roster.length} present.`);
+}
+
+/* ---------- materials (this batch only) ---------- */
+export async function addMaterial(form: FormData) {
+  const batch = str(form, "batch_id");
+  const { base } = await requireBatchWrite(batch);
+  const sb = await createClient();
+  const { data: b } = await sb.from("batches").select("course_id").eq("id", batch).single();
+  const title = str(form, "title").slice(0, 160), url = https(str(form, "url")), body = str(form, "body").slice(0, 4000);
+  if (!title || (!url && !body)) go(base, batch, "materials", "Give it a title and a link (https://…) or a note.", "error");
+  const { error } = await sb.from("course_resources").insert({ course_id: b!.course_id, batch_id: batch, title, kind: url ? (/youtu|vimeo|drive\.google.*video|\.mp4/i.test(url) ? "video" : "link") : "note", url, body: body || null, sort_order: 0 });
+  if (error) go(base, batch, "materials", error.message, "error");
+  go(base, batch, "materials", "Material added. Students in this batch can see it now.");
+}
+export async function deleteMaterial(form: FormData) {
+  const batch = str(form, "batch_id"), id = str(form, "id");
+  const { base } = await requireBatchWrite(batch);
+  if (isId(id)) await (await createClient()).from("course_resources").delete().eq("id", id).eq("batch_id", batch);
+  go(base, batch, "materials", "Material removed.");
+}
+
+/* ---------- assignments ---------- */
+export async function addAssignment(form: FormData) {
+  const batch = str(form, "batch_id");
+  const { base } = await requireBatchWrite(batch);
+  const title = str(form, "title").slice(0, 160), due = str(form, "due_on");
+  if (!title) go(base, batch, "assignments", "Give the assignment a title.", "error");
+  const { error } = await (await createClient()).from("assignments").insert({ batch_id: batch, title, instructions: str(form, "instructions").slice(0, 4000), due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null });
+  if (error) go(base, batch, "assignments", error.message, "error");
+  go(base, batch, "assignments", "Assignment added. Students see it in their course page.");
+}
+export async function deleteAssignment(form: FormData) {
+  const batch = str(form, "batch_id"), id = str(form, "id");
+  const { base } = await requireBatchWrite(batch);
+  if (isId(id)) await (await createClient()).from("assignments").delete().eq("id", id).eq("batch_id", batch);
+  go(base, batch, "assignments", "Assignment deleted.");
+}
+export async function reviewSubmission(form: FormData) {
+  const batch = str(form, "batch_id"), id = str(form, "id");
+  const { base, profile } = await requireBatchWrite(batch);
+  const status = str(form, "status") === "approved" ? "approved" : "changes";
+  const db = createAdminClient();
+  const { data: sub } = await db.from("submissions").select("id, student_id, assignments!inner(batch_id, title), profiles!submissions_student_id_fkey(full_name, email)").eq("id", id).eq("assignments.batch_id", batch).maybeSingle();
+  if (!sub) go(base, batch, "assignments", "Submission not found.", "error");
+  const feedback = str(form, "feedback").slice(0, 2000) || null;
+  await db.from("submissions").update({ status, feedback, grade: str(form, "grade").slice(0, 20) || null, reviewed_by: profile.id, reviewed_at: new Date().toISOString() }).eq("id", id);
+  await sendEmail(sub!.profiles?.email ?? "", `${status === "approved" ? "Approved" : "Changes requested"}: ${sub!.assignments.title}`, [
+    `Hi ${sub!.profiles?.full_name || "there"},`, status === "approved" ? `Your work on “${sub!.assignments.title}” was approved. Well done!` : `Your trainer asked for some changes on “${sub!.assignments.title}”.`,
+    ...(feedback ? [`Feedback: ${feedback}`] : []),
+  ], { label: "Open my course", url: `${siteUrl()}/portal` });
+  go(base, batch, "assignments", status === "approved" ? "Approved." : "Sent back for changes.");
+}
+
+/* ---------- students ---------- */
+// Student submits (or resubmits) a link to their work, e.g. a GitHub repo.
+export async function submitWork(form: FormData) {
+  const { profile } = await requireStudent("/portal");
+  const id = str(form, "assignment_id"), back = str(form, "back").startsWith("/portal/courses/") ? str(form, "back") : "/portal";
+  const url = https(str(form, "url"));
+  if (!isId(id) || !url) redirect(`${back}?error=${encodeURIComponent("Paste the full link to your work, starting with https:// (e.g. your GitHub repo).")}#assignments`);
+  const sb = await createClient();
+  const { data: a } = await sb.from("assignments").select("id, batch_id, title").eq("id", id).maybeSingle(); // RLS: only their batch
+  if (!a) redirect(`${back}?error=${encodeURIComponent("That assignment isn't in your batch.")}#assignments`);
+  const db = createAdminClient();
+  const { data: cur } = await db.from("submissions").select("status").eq("assignment_id", id).eq("student_id", profile.id).maybeSingle();
+  if (cur?.status === "approved") redirect(`${back}?error=${encodeURIComponent("This one is already approved.")}#assignments`);
+  await db.from("submissions").upsert({ assignment_id: id, student_id: profile.id, url, note: str(form, "note").slice(0, 1000) || null, status: "submitted", submitted_at: new Date().toISOString() }, { onConflict: "assignment_id,student_id" });
+  revalidatePath(back);
+  redirect(`${back}?ok=${encodeURIComponent("Submitted. Your trainer will review it.")}#assignments`);
+}
+
+/* ---------- batch group link ---------- */
+export async function saveGroupLink(form: FormData) {
+  const batch = str(form, "batch_id");
+  const { base } = await requireBatchWrite(batch);
+  const raw = str(form, "group_url"), url = https(raw);
+  if (raw && !url) go(base, batch, "students", "The group link must start with https://", "error");
+  await createAdminClient().from("batches").update({ group_url: url }).eq("id", batch); // trainers can't edit batches otherwise
+  go(base, batch, "students", url ? "Group link saved. Students see it on their course page." : "Group link removed.");
+}

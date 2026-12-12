@@ -7,25 +7,25 @@ import { Flash, PageTitle, Status, day } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 
 export const metadata: Metadata = { title: "Team" };
-const ROLE_TONE: Record<string, string> = { admin: "active", manager: "interested", counsellor: "contacted" };
+const ROLE_TONE: Record<string, string> = { admin: "active", manager: "interested", counsellor: "contacted", trainer: "published" };
 
 export default async function Team({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
   const sb = await createClient();
   const [{ data: staff }, { data: courses }, assign] = await Promise.all([
-    sb.from("profiles").select("id, full_name, email, role, created_at").in("role", ["admin", "manager", "counsellor"]).order("role").order("created_at"),
+    sb.from("profiles").select("id, full_name, email, role, created_at").in("role", ["admin", "manager", "counsellor", "trainer"]).order("role").order("created_at"),
     sb.from("courses").select("id, title").eq("published", true).order("sort_order"),
     getAssignment(),
   ]);
   const receivers = (staff ?? []).filter((s) => s.role === "admin" || s.role === "counsellor");
   return (
     <>
-      <PageTitle title="Team" sub="Admins see everything. Counsellors see only their own leads (and unassigned ones to pick up), not payments, prices or website content. Content managers edit courses, blog and website text, not leads or payments." />
+      <PageTitle title="Team" sub="Admins see everything. Counsellors see only their own leads (and unassigned ones to pick up), not payments, prices or website content. Trainers see only the batches they teach: classes, attendance, materials and assignments. Content managers edit courses, blog and website text, not leads or payments." />
       <Flash ok={sp.ok} error={sp.error} />
       <form action={addManager} className="card mb-6 flex flex-wrap items-end gap-3">
         <label className="block min-w-64 flex-1"><span className="label">Add a team member (email they registered with)</span><input className="input" name="email" type="email" required placeholder="name@example.com" /></label>
-        <label className="block"><span className="label">As</span><select className="input" name="role" defaultValue="counsellor"><option value="counsellor">Counsellor (leads)</option><option value="manager">Content manager</option></select></label>
+        <label className="block"><span className="label">As</span><select className="input" name="role" defaultValue="counsellor"><option value="counsellor">Counsellor (leads)</option><option value="trainer">Trainer (their batches)</option><option value="manager">Content manager</option></select></label>
         <button className="btn">Add</button>
         <p className="muted w-full">They need an account first: send them <b>/register</b> (or they can sign in with Google once), then add their email here.</p>
       </form>

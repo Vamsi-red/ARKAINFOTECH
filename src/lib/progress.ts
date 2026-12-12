@@ -1,0 +1,40 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "./database.types";
+import { createAdminClient } from "./supabase/admin";
+import { progressOf, type Progress } from "./progress-core";
+
+type DB = SupabaseClient<Database>;
+export type { Progress };
+
+export async function completionRule() {
+  const { data } = await createAdminClient().from("admin_settings").select("value").eq("key", "completion").maybeSingle();
+  const v = (data?.value ?? {}) as { min_attendance?: number; auto?: boolean };
+  return { minAttendance: typeof v.min_attendance === "number" ? v.min_attendance : 75, auto: v.auto !== false };
+}
+
+// Progress for every student in a batch, through whatever client the caller has (RLS decides what it may read).
+export async function batchProgress(db: DB, batchId: string, studentIds: string[], minAttendance?: number) {
+  const now = new Date().toISOString();
+  const [{ data: sessions }, { data: tasks }, rule] = await Promise.all([
+    db.from("class_sessions").select("id, starts_at").eq("batch_id", batchId).order("starts_at"),
+    db.from("assignments").select("id").eq("batch_id", batchId),
+    minAttendance === undefined ? completionRule() : Promise.resolve({ minAttendance }),
+  ]);
+  const held = (sessions ?? []).filter((s) => s.starts_at <= now).map((s) => s.id);
+  const [{ data: att }, { data: subs }] = await Promise.all([
+    held.length && studentIds.length ? db.from("attendance").select("session_id, student_id, present").in("session_id", held).in("student_id", studentIds) : Promise.resolve({ data: [] }),
+    tasks?.length && studentIds.length ? db.from("submissions").select("assignment_id, student_id, status").in("assignment_id", tasks.map((t) => t.id)).in("student_id", studentIds) : Promise.resolve({ data: [] }),
+  ]);
+  const out = new Map<string, Progress>();
+  for (const sid of studentIds) {
+    const mine = (att ?? []).filter((a) => a.student_id === sid);
+    out.set(sid, progressOf({
+      held, marked: new Set(mine.map((a) => a.session_id)), present: new Set(mine.filter((a) => a.present).map((a) => a.session_id)),
+      assignments: (tasks ?? []).map((t) => t.id),
+      subs: new Map((subs ?? []).filter((s) => s.student_id === sid).map((s) => [s.assignment_id, s.status as "submitted" | "approved" | "changes"])),
+      minAttendance: rule.minAttendance,
+    }));
+  }
+  return { progress: out, minAttendance: rule.minAttendance, held: held.length };
+}

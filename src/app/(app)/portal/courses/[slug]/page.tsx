@@ -2,18 +2,23 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { PageTitle } from "@/components/app/ui";
+import { Flash, PageTitle } from "@/components/app/ui";
+import { progressOf } from "@/lib/progress-core";
+import { completionRule } from "@/lib/progress";
+import { submitWork } from "@/app/actions/teaching";
 import type { Module } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "Course" };
+const when = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const nowIso = () => new Date().toISOString();
 
-export default async function CourseRoom({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function CourseRoom({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const { profile } = await requireStudent(`/portal/courses/${slug}`);
   const sb = await createClient();
   const { data: course } = await sb.from("courses").select("*").eq("slug", slug).maybeSingle();
   if (!course) notFound();
-  const { data: enrolment } = await sb.from("enrolments").select("id, certificate_code").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
+  const { data: enrolment } = await sb.from("enrolments").select("id, certificate_code, batch_id").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
   const preview = !enrolment && (profile.role === "admin" || profile.role === "manager"); // staff "view as student"
   if (!enrolment && !preview) {
     return (
@@ -21,7 +26,25 @@ export default async function CourseRoom({ params }: { params: Promise<{ slug: s
         <div className="mt-5 flex gap-3"><a className="btn" href={`/checkout/${course.slug}`}>Buy this course</a><a className="btn-ghost" href={`/courses/${course.slug}`}>Course details</a></div></div>
     );
   }
-  const { data: resources } = await sb.from("course_resources").select("*").eq("course_id", course.id).order("sort_order");
+  const bid = enrolment?.batch_id ?? null;
+  const { data: resources } = await sb.from("course_resources").select("*").eq("course_id", course.id).or(bid ? `batch_id.is.null,batch_id.eq.${bid}` : "batch_id.is.null").order("sort_order");
+  // their batch: classes, attendance, assignments, progress
+  const now = nowIso();
+  const [{ data: batch }, { data: sessions }, { data: tasks }] = bid ? await Promise.all([
+    sb.from("batches").select("name, starts_on, ends_on, schedule, group_url").eq("id", bid).maybeSingle(),
+    sb.from("class_sessions").select("id, starts_at, minutes, title, meet_url, recording_url, notes").eq("batch_id", bid).order("starts_at"),
+    sb.from("assignments").select("id, title, instructions, due_on").eq("batch_id", bid).order("created_at"),
+  ]) : [{ data: null }, { data: [] }, { data: [] }];
+  const heldIds = (sessions ?? []).filter((x) => x.starts_at <= now).map((x) => x.id);
+  const [{ data: att }, { data: subs }, rule] = await Promise.all([
+    heldIds.length ? sb.from("attendance").select("session_id, present").eq("student_id", profile.id).in("session_id", heldIds) : Promise.resolve({ data: [] }),
+    tasks?.length ? sb.from("submissions").select("*").eq("student_id", profile.id).in("assignment_id", tasks.map((t) => t.id)) : Promise.resolve({ data: [] }),
+    completionRule(),
+  ]);
+  const prog = progressOf({ held: heldIds, marked: new Set((att ?? []).map((a) => a.session_id)), present: new Set((att ?? []).filter((a) => a.present).map((a) => a.session_id)),
+    assignments: (tasks ?? []).map((t) => t.id), subs: new Map((subs ?? []).map((x) => [x.assignment_id, x.status as "submitted" | "approved" | "changes"])), minAttendance: rule.minAttendance });
+  const upcoming = (sessions ?? []).filter((x) => x.starts_at > now).slice(0, 5), past = (sessions ?? []).filter((x) => x.starts_at <= now).reverse();
+  const here = `/portal/courses/${course.slug}`;
   // private files: short-lived signed links (RLS on storage checks the enrolment again)
   const files = (resources ?? []).filter((r) => r.file_path).map((r) => r.file_path!);
   const signed = files.length ? (await sb.storage.from("course-files").createSignedUrls(files, 3600)).data ?? [] : [];
@@ -35,6 +58,56 @@ export default async function CourseRoom({ params }: { params: Promise<{ slug: s
       </PageTitle>
       {preview ? <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Student view preview. This is what enrolled students see{course.published ? "" : " (course is still a draft)"}. <a className="underline" href={`/${profile.role}/courses/${course.id}`}>Back to editing</a></p> : null}
       {enrolment?.certificate_code ? <p className="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">🎓 You have completed this course. <a className="font-semibold underline" href={`/certificate/${enrolment.certificate_code}`} target="_blank" rel="noopener">View &amp; share your certificate</a></p> : null}
+      <Flash ok={sp.ok} error={sp.error} />
+      {batch ? (
+        <div className="mb-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+          <section className="card">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-navy">Your batch: {batch.name}</h2>
+              {batch.group_url ? <a className="btn !py-1.5" href={batch.group_url} target="_blank" rel="noopener">Join the batch group</a> : null}</div>
+            <p className="label">Next classes</p>
+            {upcoming.length ? <ul className="mb-4 divide-y divide-line">{upcoming.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"><div><b className="text-navy">{when(c.starts_at)}</b> · {c.minutes} min<p className="text-slate-500">{c.title || "Class"}{c.notes ? ` · ${c.notes}` : ""}</p></div>
+                {c.meet_url ? <a className="btn !py-1.5" href={c.meet_url} target="_blank" rel="noopener">Join class</a> : <span className="muted text-xs">Link coming soon</span>}</li>))}</ul>
+              : <p className="muted mb-4 text-sm">No upcoming classes scheduled yet.</p>}
+            {past.length ? <details><summary className="label cursor-pointer">Past classes and recordings ({past.length})</summary>
+              <ul className="divide-y divide-line">{past.map((c) => {
+                const a = (att ?? []).find((x) => x.session_id === c.id);
+                return <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{when(c.starts_at)} · {c.title || "Class"}</span>
+                  <span className="flex items-center gap-3">{a ? <span className={a.present ? "text-emerald-700" : "text-red-600"}>{a.present ? "Present" : "Absent"}</span> : null}{c.recording_url ? <a className="underline" href={c.recording_url} target="_blank" rel="noopener">▶ Recording</a> : null}</span></li>;
+              })}</ul></details> : null}
+          </section>
+          <section className="card">
+            <h2 className="mb-3 text-lg font-bold text-navy">Your progress</h2>
+            <div className="mb-2 h-3 rounded-full bg-mist"><div className="h-3 rounded-full bg-navy" style={{ width: `${prog.completion}%` }} /></div>
+            <p className="mb-4 text-sm text-slate-600">{prog.completion}% complete</p>
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-lg bg-mist p-3"><dt className="text-slate-500">Attendance</dt><dd className="text-xl font-bold text-navy">{prog.attendance === null ? "-" : `${prog.attendance}%`}</dd><dd className="text-xs text-slate-500">{prog.attended}/{prog.taken} classes</dd></div>
+              <div className="rounded-lg bg-mist p-3"><dt className="text-slate-500">Assignments</dt><dd className="text-xl font-bold text-navy">{prog.approved}/{prog.total}</dd><dd className="text-xs text-slate-500">approved</dd></div>
+            </dl>
+            <p className="muted mt-3 text-xs">Certificate: at least {rule.minAttendance}% attendance and every assignment approved{batch.ends_on ? `, issued after the batch ends (${batch.ends_on})` : ""}.</p>
+          </section>
+        </div>
+      ) : null}
+      {tasks?.length ? (
+        <section id="assignments" className="card mb-6 scroll-mt-6"><h2 className="mb-3 text-lg font-bold text-navy">Assignments &amp; projects</h2>
+          <ul className="space-y-4">{tasks.map((t) => {
+            const mine = (subs ?? []).find((x) => x.assignment_id === t.id);
+            return (
+              <li key={t.id} className="rounded-xl p-4 ring-1 ring-line">
+                <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-navy">{t.title}</b>
+                  <span className="flex gap-2 text-xs">{t.due_on ? <span className="pill bg-mist text-slate-600">due {t.due_on}</span> : null}
+                    {mine ? <span className={`pill ${mine.status === "approved" ? "bg-emerald-50 text-emerald-700" : mine.status === "changes" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>{mine.status === "approved" ? `Approved${mine.grade ? ` · ${mine.grade}` : ""}` : mine.status === "changes" ? "Changes requested" : "Submitted, waiting for review"}</span> : <span className="pill bg-mist text-slate-500">Not submitted</span>}</span></div>
+                {t.instructions ? <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{t.instructions}</p> : null}
+                {mine?.feedback ? <p className="mt-2 rounded-lg bg-mist p-3 text-sm"><b>Trainer feedback:</b> {mine.feedback}</p> : null}
+                {mine?.status !== "approved" && !preview ? (
+                  <form action={submitWork} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"><input type="hidden" name="assignment_id" value={t.id} /><input type="hidden" name="back" value={here} />
+                    <input className="input" name="url" type="url" required defaultValue={mine?.url ?? ""} placeholder="https://github.com/you/project" aria-label="Link to your work" />
+                    <input className="input" name="note" maxLength={1000} placeholder="Note for your trainer (optional)" aria-label="Note" />
+                    <button className="btn">{mine ? "Resubmit" : "Submit"}</button></form>
+                ) : null}
+              </li>);
+          })}</ul></section>
+      ) : null}
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <section className="card">
           <h2 className="mb-4 text-lg font-bold text-navy">Learning resources</h2>

@@ -37,16 +37,68 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                },"batches": {
+                },"assignments": {
                   Row: {
-                    "course_id": string,"created_at": string,"id": string,"name": string,"published": boolean,"schedule": string,"seats": number | null,"starts_on": string
+                    "batch_id": string,"created_at": string,"due_on": string | null,"id": string,"instructions": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "course_id": string,"created_at"?: string,"id"?: string,"name": string,"published"?: boolean,"schedule"?: string,"seats"?: number | null,"starts_on": string
+                    "batch_id": string,"created_at"?: string,"due_on"?: string | null,"id"?: string,"instructions"?: string,"title": string
                   }
                   Update: {
-                    "course_id"?: string,"created_at"?: string,"id"?: string,"name"?: string,"published"?: boolean,"schedule"?: string,"seats"?: number | null,"starts_on"?: string
+                    "batch_id"?: string,"created_at"?: string,"due_on"?: string | null,"id"?: string,"instructions"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assignments_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"attendance": {
+                  Row: {
+                    "marked_at": string,"marked_by": string | null,"present": boolean,"session_id": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "marked_at"?: string,"marked_by"?: string | null,"present": boolean,"session_id": string,"student_id": string
+                  }
+                  Update: {
+                    "marked_at"?: string,"marked_by"?: string | null,"present"?: boolean,"session_id"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "attendance_marked_by_fkey"
+      columns: ["marked_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attendance_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "class_sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attendance_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"batches": {
+                  Row: {
+                    "course_id": string,"created_at": string,"ends_on": string | null,"group_url": string | null,"id": string,"name": string,"published": boolean,"schedule": string,"seats": number | null,"starts_on": string,"trainer_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id": string,"created_at"?: string,"ends_on"?: string | null,"group_url"?: string | null,"id"?: string,"name": string,"published"?: boolean,"schedule"?: string,"seats"?: number | null,"starts_on": string,"trainer_id"?: string | null
+                  }
+                  Update: {
+                    "course_id"?: string,"created_at"?: string,"ends_on"?: string | null,"group_url"?: string | null,"id"?: string,"name"?: string,"published"?: boolean,"schedule"?: string,"seats"?: number | null,"starts_on"?: string,"trainer_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -54,6 +106,12 @@ export type Database = {
       columns: ["course_id"]
 isOneToOne: false
       referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "batches_trainer_id_fkey"
+      columns: ["trainer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -74,6 +132,26 @@ isOneToOne: false
       columns: ["actor_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"class_sessions": {
+                  Row: {
+                    "batch_id": string,"created_at": string,"id": string,"meet_url": string | null,"minutes": number,"notes": string | null,"recording_url": string | null,"starts_at": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id": string,"created_at"?: string,"id"?: string,"meet_url"?: string | null,"minutes"?: number,"notes"?: string | null,"recording_url"?: string | null,"starts_at": string,"title"?: string
+                  }
+                  Update: {
+                    "batch_id"?: string,"created_at"?: string,"id"?: string,"meet_url"?: string | null,"minutes"?: number,"notes"?: string | null,"recording_url"?: string | null,"starts_at"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "class_sessions_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "batches"
       referencedColumns: ["id"]
     }
                   ]
@@ -99,17 +177,23 @@ isOneToOne: false
                   ]
                 },"course_resources": {
                   Row: {
-                    "body": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"sort_order": number,"title": string,"url": string | null
+                    "batch_id": string | null,"body": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"sort_order": number,"title": string,"url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"sort_order"?: number,"title": string,"url"?: string | null
+                    "batch_id"?: string | null,"body"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"sort_order"?: number,"title": string,"url"?: string | null
                   }
                   Update: {
-                    "body"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"sort_order"?: number,"title"?: string,"url"?: string | null
+                    "batch_id"?: string | null,"body"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"sort_order"?: number,"title"?: string,"url"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "course_resources_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "course_resources_course_id_fkey"
       columns: ["course_id"]
 isOneToOne: false
@@ -377,6 +461,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"submissions": {
+                  Row: {
+                    "assignment_id": string,"feedback": string | null,"grade": string | null,"id": string,"note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": string,"student_id": string,"submitted_at": string,"url": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "assignment_id": string,"feedback"?: string | null,"grade"?: string | null,"id"?: string,"note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"student_id": string,"submitted_at"?: string,"url": string
+                  }
+                  Update: {
+                    "assignment_id"?: string,"feedback"?: string | null,"grade"?: string | null,"id"?: string,"note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"student_id"?: string,"submitted_at"?: string,"url"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "submissions_assignment_id_fkey"
+      columns: ["assignment_id"]
+isOneToOne: false
+      referencedRelation: "assignments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "submissions_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "submissions_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"testimonials": {
                   Row: {
                     "course_id": string | null,"created_at": string,"id": string,"name": string,"published": boolean,"quote": string,"role": string,"sort_order": number
@@ -431,7 +547,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "is_admin":
+            "in_batch":
+{ Args: { "b": string }; Returns: boolean
+                           },
+"is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "is_content_reader":
@@ -454,10 +573,13 @@ isOneToOne: false
                            },
 "seats_taken":
 { Args: { "b": string }; Returns: number
+                           },
+"trains_batch":
+{ Args: { "b": string }; Returns: boolean
                            }
           }
           Enums: {
-            "app_role": "student"|"admin"|"manager"|"counsellor","enquiry_status": "new"|"contacted"|"interested"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
+            "app_role": "student"|"admin"|"manager"|"counsellor"|"trainer","enquiry_status": "new"|"contacted"|"interested"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -577,7 +699,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["student", "admin", "manager", "counsellor"],"enquiry_status": ["new", "contacted", "interested", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
+            "app_role": ["student", "admin", "manager", "counsellor", "trainer"],"enquiry_status": ["new", "contacted", "interested", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
           }
         }
 } as const

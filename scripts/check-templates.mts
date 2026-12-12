@@ -28,3 +28,15 @@ eq(rows[3][0], "multi\nline", "newline in quotes");
 const h = mapHeaders(rows[0]);
 eq([h.name, h.phone, h.email, h.college, h.course, h.message].join(), "0,1,2,3,4,-1", "headers");
 console.log("csv check ok");
+
+import { progressOf } from "../src/lib/progress-core.ts";
+const base = { held: ["s1", "s2", "s3", "s4"], marked: new Set(["s1", "s2", "s3", "s4"]), assignments: ["a1", "a2"], minAttendance: 75 };
+let g = progressOf({ ...base, present: new Set(["s1", "s2", "s3"]), subs: new Map([["a1", "approved"], ["a2", "approved"]]) });
+eq([g.attendance, g.missedTwo, g.approved, g.completion, g.eligible].join(), "75,false,2,88,true", "eligible");
+g = progressOf({ ...base, present: new Set(["s1", "s2"]), subs: new Map([["a1", "approved"], ["a2", "submitted"]]) });
+eq([g.attendance, g.missedTwo, g.submitted, g.approved, g.eligible].join(), "50,true,2,1,false", "missed two, not eligible");
+g = progressOf({ ...base, marked: new Set(["s1"]), present: new Set(["s1"]), assignments: [], subs: new Map() });
+eq([g.attendance, g.taken, g.completion, g.eligible].join(), "100,1,100,true", "only marked sessions count");
+g = progressOf({ held: [], marked: new Set(), present: new Set(), assignments: [], subs: new Map(), minAttendance: 75 });
+eq([g.attendance, g.completion, g.eligible].join(), ",0,false", "nothing held yet");
+console.log("progress check ok");

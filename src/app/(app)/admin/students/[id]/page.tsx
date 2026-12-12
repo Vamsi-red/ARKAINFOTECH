@@ -10,6 +10,7 @@ import WhatsAppPicker from "@/components/app/WhatsAppPicker";
 import { addPlan, deleteInstalment } from "@/app/actions/instalments";
 import { messageContext } from "@/lib/messaging";
 import { todayIST } from "@/lib/enquiry-query";
+import { batchProgress } from "@/lib/progress";
 
 export const metadata: Metadata = { title: "Student" };
 
@@ -28,6 +29,7 @@ export default async function Student({ params, searchParams }: { params: Promis
   ]);
   if (!s) notFound();
   const today = todayIST();
+  const progressFor = new Map(await Promise.all((enrolments ?? []).filter((e) => e.batch_id).map(async (e) => [e.id, (await batchProgress(sb, e.batch_id!, [id])).progress.get(id)] as const)));
   const has = new Set((enrolments ?? []).filter((e) => e.status === "active").map((e) => e.course_id));
   return (
     <>
@@ -46,7 +48,8 @@ export default async function Student({ params, searchParams }: { params: Promis
           <h2 className="mb-3 font-bold text-navy">Enrolments</h2>
           {enrolments?.length ? <ul className="mb-5 divide-y divide-line">{enrolments.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-              <div><p className="font-medium">{e.courses?.title}{e.batches ? <span className="muted"> · {e.batches.name}</span> : null}</p><p className="muted">{e.source === "manual" ? "Added manually" : "Paid online"} · {when(e.created_at)}</p></div>
+              <div><p className="font-medium">{e.courses?.title}{e.batches ? <span className="muted"> · {e.batches.name}</span> : null}</p><p className="muted">{e.source === "manual" ? "Added manually" : "Paid online"} · {when(e.created_at)}</p>
+                {progressFor.get(e.id) ? (() => { const p = progressFor.get(e.id)!; return <p className="mt-1 text-xs text-slate-600"><a className="underline" href={`/admin/batches/${e.batch_id}`}>Progress {p.completion}%</a> · attendance {p.attendance === null ? "-" : `${p.attendance}%`} · assignments {p.approved}/{p.total}{p.missedTwo ? <b className="ml-1 text-red-600">· missed last 2 classes</b> : null}</p>; })() : null}</div>
               <div className="flex items-center gap-3"><Status s={e.status} />
                 <form action={setEnrolmentStatus}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="student_id" value={s.id} />
                   <input type="hidden" name="status" value={e.status === "active" ? "revoked" : "active"} />

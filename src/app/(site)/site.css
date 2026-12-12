@@ -759,3 +759,18 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .brochure-box form>:not(label),#syllabus form>:not(label){grid-column:1/-1}
 .brochure-x{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;background:#eef2fb;font-size:15px}
 @media(max-width:560px){.brochure-box form,#syllabus form{grid-template-columns:1fr}}
+
+/* skills: endless logo rows (row 1 and 3 move right-to-left, row 2 left-to-right) */
+.mq-rows{display:grid;gap:20px}
+.mq{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.mq-track{display:flex;gap:20px;width:max-content;padding:8px 0 14px;animation:mq-left var(--mq-time,40s) linear infinite}
+.mq.rev .mq-track{animation-name:mq-right}
+.mq:hover .mq-track{animation-play-state:paused}
+.mq .logo-tile{width:200px;aspect-ratio:auto;height:150px;flex:none}
+.mq .logo-tile.has-logo{gap:12px;font-size:17px}
+.mq .logo-tile.has-logo img{width:56px;height:56px}
+@keyframes mq-left{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 10px))}}
+@keyframes mq-right{from{transform:translateX(calc(-50% - 10px))}to{transform:translateX(0)}}
+@media (max-width:600px){.mq-rows{gap:12px}.mq-track{gap:12px}.mq .logo-tile{width:132px;height:108px}.mq .logo-tile.has-logo{font-size:14px;gap:8px}.mq .logo-tile.has-logo img{width:40px;height:40px}
+  @keyframes mq-left{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 6px))}}@keyframes mq-right{from{transform:translateX(calc(-50% - 6px))}to{transform:translateX(0)}}}
+@media (prefers-reduced-motion:reduce){.mq{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.mq-track{animation:none!important}.mq-track>[aria-hidden]{display:none}}

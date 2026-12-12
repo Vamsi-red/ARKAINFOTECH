@@ -103,23 +103,41 @@ export const Faqs = ({ items, eyebrow = "FAQ", title = "Quick answers" }: { item
 // Tool logos (Devicon, MIT) in /public/assets/skills; SQL, Analytics and ML use simple brand-blue icons.
 const SKILL_LOGOS: Record<string, string> = {
   python: "python", sql: "sql", docker: "docker", kubernetes: "kubernetes", k8s: "kubernetes", aws: "amazonwebservices",
-  "amazon web services": "amazonwebservices", jenkins: "jenkins", git: "git", github: "git", linux: "linux",
+  "amazon web services": "amazonwebservices", jenkins: "jenkins", git: "git", github: "github", linux: "linux",
   analytics: "analytics", "data analytics": "analytics", "machine learning": "machine-learning", ml: "machine-learning",
+  pandas: "pandas", numpy: "numpy", "scikit-learn": "scikitlearn", sklearn: "scikitlearn", tensorflow: "tensorflow",
+  pytorch: "pytorch", jupyter: "jupyter", matplotlib: "matplotlib", mysql: "mysql", postgresql: "postgresql",
+  postgres: "postgresql", mongodb: "mongodb", terraform: "terraform", ansible: "ansible", prometheus: "prometheus",
+  grafana: "grafana", "github actions": "githubactions", azure: "azure", "google cloud": "googlecloud", gcp: "googlecloud",
+  nginx: "nginx", bash: "bash", "shell scripting": "bash", gitlab: "gitlab", jira: "jira", helm: "helm",
 };
 export const skillLogo = (name: string) => {
   const f = SKILL_LOGOS[name.trim().toLowerCase()];
   return f ? `/assets/skills/${f}.svg` : null;
 };
 
-export const Tiles = ({ title, names, eyebrow }: { title: string; names: string[]; eyebrow: string }) => (
-  <section className="pad-s wrap">
-    <div className="sec-head"><p className="eyebrow">{eyebrow}</p><h2 className="h-sec reveal">{title}</h2></div>
-    <div className="team">{names.map((n) => {
-      const logo = skillLogo(n);
-      return <div className={`logo-tile rise${logo ? " has-logo" : ""}`} key={n}>{logo ? <img src={logo} alt="" width={72} height={72} loading="lazy" /> : null}<span>{n}</span></div>;
-    })}</div>
-  </section>
-);
+const Tile = ({ n, hidden }: { n: string; hidden?: boolean }) => {
+  const logo = skillLogo(n);
+  return <div className={`logo-tile${hidden ? "" : " rise"}${logo ? " has-logo" : ""}`} aria-hidden={hidden || undefined}>{logo ? <img src={logo} alt="" width={72} height={72} loading="lazy" /> : null}<span>{n}</span></div>;
+};
+
+// Few skills: a grid. Many: three endless rows, alternating direction (pause on hover; still for reduced motion).
+export const Tiles = ({ title, names, eyebrow }: { title: string; names: string[]; eyebrow: string }) => {
+  const head = <div className="sec-head"><p className="eyebrow">{eyebrow}</p><h2 className="h-sec reveal">{title}</h2></div>;
+  if (names.length < 12) return <section className="pad-s wrap">{head}<div className="team">{names.map((n) => <Tile n={n} key={n} />)}</div></section>;
+  const per = Math.ceil(names.length / 3);
+  const rows = [0, 1, 2].map((i) => names.slice(i * per, (i + 1) * per)).filter((r) => r.length);
+  return (
+    <section className="pad-s">
+      <div className="wrap">{head}</div>
+      <div className="mq-rows">{rows.map((r, i) => (
+        <div className={`mq${i % 2 ? " rev" : ""}`} key={i} style={{ ["--mq-time" as string]: `${r.length * 4}s` }}>
+          <div className="mq-track">{r.map((n) => <Tile n={n} key={n} />)}{r.map((n) => <Tile n={n} key={`${n}-copy`} hidden />)}</div>
+        </div>
+      ))}</div>
+    </section>
+  );
+};
 
 export const Cards = ({ eyebrow, title, items, lede }: { eyebrow: string; title: string; lede?: string; items: { h: string; p: string; img?: string | null; href?: string; link?: string }[] }) => (
   <section className="pad wrap">

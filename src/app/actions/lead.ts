@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { getAttribution } from "@/lib/attribution";
+import { brochureLink } from "@/lib/brochure-link";
 
 const schema = z.object({
   name: z.string().trim().min(2, "Please enter your name").max(120),
@@ -26,14 +27,16 @@ export async function requestSyllabus(_p: LeadState, form: FormData): Promise<Le
   const db = createAdminClient();
   const { data: course } = await db.from("courses").select("id, title, slug, syllabus_pdf_url, sample_url, published").eq("id", v.course_id).maybeSingle();
   if (!course?.published) return { ok: false, error: "This course is not available.", values };
-  const syllabus = course.syllabus_pdf_url ?? `/courses/${course.slug}/syllabus`;
+  // our own signed link, never the storage address: 2 hours on the page, 7 days in the email
+  const syllabus = course.syllabus_pdf_url ? brochureLink(course.id, 2) : `/courses/${course.slug}/syllabus`;
+  const emailed = course.syllabus_pdf_url ? brochureLink(course.id, 24 * 7) : syllabus;
 
   const since = new Date(Date.now() - 2 * 60_000).toISOString();
   const { count } = await db.from("enquiries").select("id", { count: "exact", head: true }).eq("phone", v.phone).eq("course_id", course.id).gte("created_at", since);
   if (!count) {
     await db.from("enquiries").insert({ name: v.name, phone: v.phone, email: v.email, college: v.college, course_id: course.id, course_label: course.title,
       message: course.sample_url ? "Downloaded the brochure and sample lesson" : "Downloaded the brochure", source: "syllabus", ...(await getAttribution()) });
-    const link = syllabus.startsWith("http") ? syllabus : `${siteUrl()}${syllabus}`;
+    const link = `${siteUrl()}${emailed}`;
     await sendEmail(v.email, `Your ${course.title} brochure`, [`Hi ${v.name},`, `Here is the brochure for ${course.title}.`,
       ...(course.sample_url ? [`Your free sample lesson: ${course.sample_url}`] : []), "Reply to this email or message us on WhatsApp if you have any questions."],
       { label: "Download the brochure", url: link });

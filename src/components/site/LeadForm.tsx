@@ -12,7 +12,9 @@ export default function LeadForm({ courseId, hasSample }: { courseId: string; ha
     return (
       <div className="form-msg ok-msg" role="status">
         <b>Thank you! Your brochure is ready.</b>
-        <p style={{ margin: "12px 0" }}><a className="btn" href={state.syllabus} target="_blank" rel="noopener">⬇ Download the brochure</a></p>
+        <p style={{ margin: "12px 0" }}>{state.syllabus.startsWith("/brochure/")
+          ? <a className="btn" href={state.syllabus} download>⬇ Download the brochure</a>
+          : <a className="btn" href={state.syllabus} target="_blank" rel="noopener">Open the syllabus</a>}</p>
         {state.sample ? <p><a href={state.sample} target="_blank" rel="noopener">Watch the free sample lesson</a></p> : null}
         We&apos;ve also emailed you a copy. Our team will call you to answer any questions.
       </div>

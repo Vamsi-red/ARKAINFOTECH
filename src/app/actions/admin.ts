@@ -8,7 +8,7 @@ import { requireAdminWrite, requireEditorWrite, safeNext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CONTENT_SCHEMA } from "@/lib/content-schema";
 import { mediaUsage } from "@/lib/media";
-import { markLeadsWon } from "@/lib/hot-lead";
+import { markLeadsWon, notifyWaitlist } from "@/lib/hot-lead";
 import type { TablesInsert } from "@/lib/database.types";
 
 // Redirect back with a flash message; the query goes before any #anchor.
@@ -68,6 +68,20 @@ export async function deleteMedia(form: FormData) {
 }
 
 /* ---------------- courses ---------------- */
+// A course can only go live with these. Existing published courses aren't touched; this guards the switch to published.
+async function publishBlockers(sb: Awaited<ReturnType<typeof createClient>>, id: string | null, f?: { duration: string; modules: number; brochure: boolean; trainers: number }) {
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const [{ data: c }, { data: batches }, { count: linked }] = id ? await Promise.all([
+    sb.from("courses").select("duration, syllabus, syllabus_pdf_url").eq("id", id).maybeSingle(),
+    sb.from("batches").select("trainer_id").eq("course_id", id).eq("published", true).gte("starts_on", today),
+    sb.from("course_trainers").select("trainer_id", { count: "exact", head: true }).eq("course_id", id),
+  ]) : [{ data: null }, { data: [] }, { count: 0 }];
+  const duration = f ? f.duration : c?.duration ?? "", modules = f ? f.modules : Array.isArray(c?.syllabus) ? c.syllabus.length : 0;
+  const brochure = f ? f.brochure : !!c?.syllabus_pdf_url, trainers = (f ? f.trainers : linked ?? 0) + (batches ?? []).filter((b) => b.trainer_id).length;
+  return [!duration && "the duration", !modules && "the syllabus modules", !brochure && "a brochure PDF", !trainers && "a trainer", !batches?.length && "an upcoming batch"].filter(Boolean) as string[];
+}
+const listOut = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0];
+
 const courseSchema = z.object({
   title: z.string().min(2, "Title is required").max(160),
   slug: z.string().regex(/^[a-z0-9-]+$/, "Slug can only use a-z, 0-9 and -").max(80),
@@ -110,6 +124,15 @@ export async function saveCourse(form: FormData) {
   const pdf = str(form, "syllabus_pdf_url");
   if (!isOurPublicFile(pdf)) back(here, "Upload the syllabus PDF with the upload button", "error");
   row.syllabus_pdf_url = form.get("remove_pdf") === "on" ? null : pdf || null;
+  // publish gate: only when switching a draft (or a new course) to published; edits are saved as a draft instead of lost
+  let blocked: string[] = [];
+  if (row.published) {
+    const was = id ? (await sb.from("courses").select("published").eq("id", id).maybeSingle()).data?.published : false;
+    if (!was) {
+      blocked = await publishBlockers(sb, id || null, { duration: v.duration, modules: (row.syllabus as unknown[]).length, brochure: !!row.syllabus_pdf_url, trainers: form.getAll("trainers").length });
+      if (blocked.length) row.published = false;
+    }
+  }
 
   const { data, error } = id
     ? await sb.from("courses").update(row).eq("id", id).select("id").single()
@@ -120,6 +143,7 @@ export async function saveCourse(form: FormData) {
   await sb.from("course_trainers").delete().eq("course_id", data!.id);
   if (trainerIds.length) await sb.from("course_trainers").insert(trainerIds.map((t) => ({ course_id: data!.id, trainer_id: t })));
   revalidatePath("/", "layout");
+  if (blocked.length) back(`${area(form)}/courses/${data!.id}`, `Saved as a draft. To publish, add ${listOut(blocked)}.`, "error");
   back(`${area(form)}/courses/${data!.id}`, id ? "Course saved." : "Course created.");
 }
 
@@ -127,6 +151,10 @@ export async function setPublished(form: FormData) {
   await requireEditorWrite();
   const sb = await createClient();
   const published = form.get("published") === "true";
+  if (published) {
+    const blocked = await publishBlockers(sb, str(form, "id"));
+    if (blocked.length) back(safeNext(str(form, "back"), `${area(form)}/courses`), `Can't publish yet. Add ${listOut(blocked)} first.`, "error");
+  }
   await sb.from("courses").update({ published }).eq("id", str(form, "id"));
   revalidatePath("/", "layout");
   back(safeNext(str(form, "back"), `${area(form)}/courses`), published ? "Course published." : "Course unpublished.");
@@ -259,6 +287,10 @@ export async function saveTestimonial(form: FormData) {
   if (!str(form, "name") || !str(form, "quote")) back(`${area(form)}/testimonials`, "Name and quote are required", "error");
   const row = { name: str(form, "name"), role: str(form, "role"), quote: str(form, "quote").slice(0, 1000), published: form.get("published") === "on", sort_order: Number(str(form, "sort_order")) || 0 };
   const sb = await createClient();
+  if (id && row.published) {
+    const { data: cur } = await sb.from("testimonials").select("source, consent").eq("id", id).maybeSingle();
+    if (cur?.source === "request" && !cur.consent) back(`${area(form)}/testimonials`, "This student didn't agree to public display, so it can't be published. Ask them to resend the review with consent.", "error");
+  }
   const { error } = id ? await sb.from("testimonials").update(row).eq("id", id) : await sb.from("testimonials").insert(row);
   if (error) back(`${area(form)}/testimonials`, error.message, "error");
   revalidatePath("/", "layout");
@@ -327,7 +359,8 @@ export async function saveBatch(form: FormData) {
   const { error } = id ? await sb.from("batches").update(row).eq("id", id) : await sb.from("batches").insert(row);
   if (error) back(here, error.message, "error");
   revalidatePath("/", "layout");
-  back(here, id ? "Batch saved." : "Batch added.");
+  const told = !id && row.published ? await notifyWaitlist(courseId, row.name, row.starts_on) : 0;
+  back(here, id ? "Batch saved." : `Batch added.${told ? ` ${told} waitlisted lead${told === 1 ? "" : "s"} told about it.` : ""}`);
 }
 export async function deleteBatch(form: FormData) {
   await requireEditorWrite();

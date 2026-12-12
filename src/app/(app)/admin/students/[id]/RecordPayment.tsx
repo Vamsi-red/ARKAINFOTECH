@@ -33,7 +33,8 @@ export default function RecordPayment({ studentId, courses, dues = [] }: { stude
       <label className="block"><span className="label">Paid on</span><input className="input" name="paid_on" type="date" required defaultValue={today()} /></label>
       <label className="block lg:col-span-2"><span className="label">Batch (optional)</span><select className="input" name="batch_id" defaultValue="">
         <option value="">No batch</option>{(course?.batches ?? []).map((b) => <option key={b.id} value={b.id}>{b.name} ({b.starts_on})</option>)}</select></label>
-      <label className="block sm:col-span-2 lg:col-span-3"><span className="label">Note (optional)</span><input className="input" name="notes" maxLength={500} placeholder="e.g. Paid via WhatsApp, 50% now, rest before batch" /></label>
+      <label className="block"><span className="label">Referral / coupon code (optional)</span><input className="input" name="code" maxLength={30} placeholder="e.g. RAVI4821" /></label>
+      <label className="block sm:col-span-2 lg:col-span-2"><span className="label">Note (optional)</span><input className="input" name="notes" maxLength={500} placeholder="e.g. Paid via WhatsApp, 50% now, rest before batch" /></label>
       <label className="flex items-center gap-2 self-end pb-2.5 text-sm"><input type="checkbox" name="enrol" defaultChecked /> Enrol in this course</label>
       <div className="sm:col-span-2 lg:col-span-4"><button className="btn">Record payment &amp; create receipt</button></div>
     </form>

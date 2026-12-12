@@ -15,7 +15,8 @@ export async function previewCode(slug: string, code: string): Promise<PriceResu
   const sb = await createClient();
   const { data: course } = await sb.from("courses").select("id, fee, published").eq("slug", slug).maybeSingle();
   if (!course?.published) return { ok: false, error: "This course is not available." };
-  const q = await quote(course, code);
+  const { data: { user } } = await sb.auth.getUser();
+  const q = await quote(course, code, user?.id);
   if (!q.ok) return q;
   const c = q.coupon;
   return { ok: true, final: q.finalPaise / 100, list: q.listPaise / 100, discount: q.discountPaise / 100,
@@ -47,7 +48,7 @@ export async function startCheckout(slug: string, batchId: string | null, code: 
     if (b.seats_left === 0) return { ok: false, error: "That batch is full. Please choose another batch." };
     batch = b.id;
   }
-  const q = await quote(course, code);
+  const q = await quote(course, code, user.id);
   if (!q.ok) return { ok: false, error: q.error };
 
   const db = createAdminClient();

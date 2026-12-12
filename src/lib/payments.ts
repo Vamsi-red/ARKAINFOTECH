@@ -1,4 +1,5 @@
 import { markLeadsWon } from "./hot-lead";
+import { creditReferral } from "./referrals";
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "./email";
@@ -25,6 +26,7 @@ export async function markOrderPaid(orderId: string, paymentId: string, method?:
     { onConflict: "student_id,course_id" },
   );
   await markLeadsWon(pay.student_id, pay.course_id);
+  await creditReferral(pay.id);
   if (firstTime) await purchaseEmails(pay.id);
   return pay.id;
 }

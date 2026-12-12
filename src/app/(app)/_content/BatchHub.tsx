@@ -7,7 +7,10 @@ import { completeEnrolments, undoCompletion } from "@/app/actions/completion";
 import { addAssignment, addMaterial, addSessions, deleteAssignment, deleteMaterial, deleteSession, reviewSubmission, saveAttendance, saveGroupLink, updateSession } from "@/app/actions/teaching";
 import { Flash, PageTitle, paise } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
-import { waNumber } from "@/lib/templates";
+import { firstName, waLink, waNumber } from "@/lib/templates";
+import { requestReviews } from "@/app/actions/reviews";
+import { signId } from "@/lib/signed";
+import { siteUrl } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Batch" };
 const TABS = [["students", "Students & progress"], ["classes", "Classes & attendance"], ["materials", "Materials"], ["assignments", "Assignments"]] as const;
@@ -39,6 +42,8 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
     const due = (sid: string) => (b.courses?.fee ?? 0) * 100 - mine(sid).reduce((a, p) => a + p.amount + Math.max(0, (p.list_amount ?? p.amount) - p.amount), 0);
     const eligible = active.filter((r) => !r.completed_at && progress.get(r.student_id)?.eligible).length;
     const phones = active.map((r) => r.profiles?.phone).filter(Boolean).join(", ");
+    const { data: reviewed } = isAdmin && ids.length ? await sb.from("testimonials").select("student_id, rating").eq("course_id", b.course_id).in("student_id", ids) : { data: [] };
+    const reviewLink = (enrolmentId: string) => `${siteUrl()}/review/${signId("review", enrolmentId)}`;
     body = (
       <>
         <section className="card mb-6 overflow-x-auto p-0">
@@ -53,7 +58,11 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
                   <td>{p?.total ? `${p.approved}/${p.total} approved` : "-"}{p && p.submitted > p.approved ? <p className="muted text-xs">{p.submitted - p.approved} waiting</p> : null}</td>
                   <td className="min-w-28"><div className="h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-navy" style={{ width: `${p?.completion ?? 0}%` }} /></div><span className="text-xs text-slate-500">{p?.completion ?? 0}%</span></td>
                   {isAdmin ? <td className="whitespace-nowrap">{due(r.student_id) > 0 ? <span className="text-xs font-semibold text-amber-700">{paise(due(r.student_id))} due</span> : <span className="text-xs text-emerald-700">Paid</span>}</td> : null}
-                  <td>{r.status !== "active" ? "Access removed" : r.completed_at ? <a className="pill bg-emerald-50 text-emerald-700" href={`/certificate/${r.certificate_code}`} target="_blank" rel="noopener">Certificate ✓</a>
+                  <td>{r.status === "active" ? (() => {
+                    const rv = (reviewed ?? []).find((x) => x.student_id === r.student_id);
+                    return rv ? <p className="mb-1 text-xs text-amber-600">Reviewed {"★".repeat(rv.rating ?? 0)}</p>
+                      : r.profiles?.phone ? <a className="mb-1 block text-xs text-brand-600 underline" target="_blank" rel="noopener" href={waLink(r.profiles.phone, `Hi ${firstName(r.profiles.full_name)}, could you take 2 minutes to review your ${b.courses?.title} course? It really helps the next student: ${reviewLink(r.id)}`)}>Ask for a review</a> : null;
+                  })() : null}{r.status !== "active" ? "Access removed" : r.completed_at ? <a className="pill bg-emerald-50 text-emerald-700" href={`/certificate/${r.certificate_code}`} target="_blank" rel="noopener">Certificate ✓</a>
                     : p?.eligible ? <span className="pill bg-amber-50 text-amber-800">Eligible</span> : <span className="pill bg-mist text-navy">Learning</span>}</td>
                   {isAdmin ? <td className="whitespace-nowrap">{r.status === "active" ? r.completed_at ? (
                     <form action={undoCompletion}><input type="hidden" name="id" value={r.id} />{bid}<Confirm message="Undo completion? Their certificate link will stop verifying." className="text-sm underline">Undo</Confirm></form>
@@ -72,6 +81,9 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
               <form action={completeEnrolments}>{bid}<input type="hidden" name="mode" value="all" /><Confirm message="Issue certificates to everyone still learning, even if they don't meet the rule?" className="btn-ghost">Issue to everyone</Confirm></form>
             </div> : <p className="muted">The admin issues certificates.</p>}
           </section>
+          <section className="card text-sm lg:col-span-2"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-navy">Reviews</h2>
+            <p className="muted">Each student gets a personal link; their review arrives unpublished with a “Verified student” badge for you to approve{isAdmin ? <> in <a className="underline" href="/admin/testimonials">Testimonials</a></> : null}. Certificate emails include the link automatically.</p></div>
+            <form action={requestReviews}>{bid}<button className="btn-ghost">Email review requests</button></form></div></section>
           <form action={saveGroupLink} className="card space-y-2 text-sm">{bid}
             <h2 className="font-bold text-navy">Batch WhatsApp group</h2>
             <input className="input" name="group_url" type="url" defaultValue={b.group_url ?? ""} placeholder="https://chat.whatsapp.com/…" aria-label="Group link" />

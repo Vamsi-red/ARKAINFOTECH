@@ -13,7 +13,7 @@ export async function findEnquiries(f: EnquiryFilters, limit = 500, me?: string)
   if (f.owner === "me" && me) q = q.eq("owner_id", me);
   else if (f.owner === "none") q = q.is("owner_id", null);
   if (f.channel && /^[a-z0-9_-]{2,30}$/.test(f.channel)) q = q.eq("channel", f.channel);
-  if (f.source && ["website", "syllabus", "offer", "checkout", "import"].includes(f.source)) q = q.eq("source", f.source);
+  if (f.source && ["website", "syllabus", "offer", "checkout", "import", "waitlist"].includes(f.source)) q = q.eq("source", f.source);
   // due: follow-up date today or earlier, or brand-new leads nobody touched for 24h (closed/enrolled excluded)
   if (f.due === "1") q = q.not("status", "in", "(enrolled,closed)")
     .or(`next_follow_up.lte.${todayIST()},and(status.eq.new,created_at.lt.${new Date(Date.now() - 864e5).toISOString()})`);

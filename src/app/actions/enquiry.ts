@@ -13,7 +13,7 @@ const schema = z.object({
   course_id: z.union([z.literal(""), z.uuid()]),
   message: z.string().trim().max(2000),
   website: z.string().max(0), // honeypot: real people leave it empty
-  source: z.enum(["website", "offer"]).catch("website"),
+  source: z.enum(["website", "offer", "waitlist"]).catch("website"),
 });
 
 export type EnquiryState = { ok: boolean; error?: string; courseLabel?: string; name?: string; values?: Record<string, string> } | null;

@@ -3,6 +3,7 @@ import { getCourses, getTestimonials, getTracks, inr, type Trainer } from "@/lib
 import { U, WaBtn, initials } from "./ui";
 import EnquiryForm from "./EnquiryForm";
 import { allUpcomingBatches } from "@/lib/sales";
+import { createClient } from "@/lib/supabase/server";
 
 export async function Testimonials({ title = "What our students say" }: { title?: string }) {
   const quotes = await getTestimonials();
@@ -14,8 +15,25 @@ export async function Testimonials({ title = "What our students say" }: { title?
         <button className="arrow next" aria-label="Next"><svg><use href="#arr" /></svg></button></div></div>
       <div className="rail">{quotes.map((q) => (
         <article className="quote" key={q.id}><svg><use href="#q" /></svg><blockquote>“{q.quote}”</blockquote>
-          <footer><div><b>{q.name}</b>{q.role}</div><span className="av" aria-hidden="true">{initials(q.name)}</span></footer></article>
+          {q.rating ? <p className="stars" aria-label={`${q.rating} out of 5`}>{"★".repeat(q.rating)}{"☆".repeat(5 - q.rating)}</p> : null}
+          <footer><div><b>{q.name}</b>{q.role}{q.verified ? <span className="verified">✓ Verified student{q.batch_label ? ` · ${q.batch_label}` : ""}</span> : null}</div><span className="av" aria-hidden="true">{initials(q.name)}</span></footer></article>
       ))}</div></div></section>
+  );
+}
+
+// Real placements the students agreed to share (Admin → Placements).
+export async function Placed() {
+  const sb = await createClient();
+  const { data } = await sb.from("public_placements").select("name, company, role, kind").order("offer_date", { ascending: false, nullsFirst: false }).limit(60);
+  if (!data?.length) return null;
+  const companies = [...new Map(data.map((p) => [p.company.trim().toLowerCase(), p.company.trim()])).values()];
+  return (
+    <section className="pad-s wrap placed">
+      <div className="sec-head"><p className="eyebrow">Outcomes</p><h2 className="h-sec reveal">Where our students work</h2>
+        <p className="lede">{data.length} student{data.length === 1 ? "" : "s"} placed in jobs and internships at {companies.length} compan{companies.length === 1 ? "y" : "ies"}.</p></div>
+      <ul className="placed-companies">{companies.map((c) => <li key={c}>{c}</li>)}</ul>
+      <ul className="placed-people">{data.slice(0, 8).map((p, i) => <li key={i}><b>{p.name}</b><span>{p.role ? `${p.role}, ` : ""}{p.company}{p.kind === "internship" ? " (internship)" : ""}</span></li>)}</ul>
+    </section>
   );
 }
 

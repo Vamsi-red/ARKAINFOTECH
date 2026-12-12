@@ -6,6 +6,7 @@ import { requireAdminWrite } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { markLeadsWon } from "@/lib/hot-lead";
+import { creditReferral } from "@/lib/referrals";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -50,13 +51,14 @@ const paymentSchema = z.object({
   batch_id: z.union([z.literal(""), z.uuid()]),
   notes: z.string().max(500),
   instalment_id: z.union([z.literal(""), z.uuid()]),
+  code: z.string().max(30),
 });
 
 // Manual payment (UPI/cash/bank taken outside Razorpay) → paid payment + receipt number + enrolment.
 export async function recordPayment(form: FormData) {
   const { profile } = await requireAdminWrite();
   const sid = str(form, "student_id"), here = `/admin/students/${sid}`;
-  const parsed = paymentSchema.safeParse(Object.fromEntries(["student_id", "course_id", "amount", "method", "reference", "paid_on", "batch_id", "notes", "instalment_id"].map((k) => [k, str(form, k)])));
+  const parsed = paymentSchema.safeParse(Object.fromEntries(["student_id", "course_id", "amount", "method", "reference", "paid_on", "batch_id", "notes", "instalment_id", "code"].map((k) => [k, str(form, k)])));
   if (!parsed.success) fail(here, parsed.error.issues[0].message);
   const v = parsed.data!;
   const db = createAdminClient();
@@ -67,13 +69,18 @@ export async function recordPayment(form: FormData) {
     if (b?.course_id !== v.course_id) fail(here, "That batch belongs to a different course");
   }
   const amount = Math.round(v.amount * 100);
+  const code = v.code.toUpperCase().replace(/\s+/g, "");
+  const { data: coupon } = code ? await db.from("coupons").select("id, referrer_id").eq("code", code).maybeSingle() : { data: null };
+  if (code && !coupon) fail(here, `No code “${code}” found.`);
+  if (coupon?.referrer_id === v.student_id) fail(here, "That's the student's own referral code.");
   const { data: pay, error } = await db.from("payments").insert({
     student_id: v.student_id, course_id: v.course_id, amount, list_amount: amount, currency: "INR",
-    status: "paid", provider: "manual", method: v.method, reference: v.reference || null, notes: v.notes || null,
+    status: "paid", provider: "manual", method: v.method, coupon_id: coupon?.id ?? null, reference: v.reference || null, notes: v.notes || null,
     recorded_by: profile.id, paid_at: `${v.paid_on}T12:00:00+05:30`, batch_id: v.batch_id || null,
   }).select("id, receipt_no").single();
   if (error || !pay) fail(here, error?.message ?? "Could not record the payment");
   // paying an instalment: mark it paid (only an unpaid one of this student and course)
+  await creditReferral(pay!.id);
   if (v.instalment_id) await db.from("instalments").update({ payment_id: pay!.id }).eq("id", v.instalment_id).eq("student_id", v.student_id).eq("course_id", v.course_id).is("payment_id", null);
   if (form.get("enrol") === "on") {
     await db.from("enrolments").upsert({ student_id: v.student_id, course_id: v.course_id, payment_id: pay!.id, batch_id: v.batch_id || null, source: "payment", status: "active" }, { onConflict: "student_id,course_id" });

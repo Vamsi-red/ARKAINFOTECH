@@ -1,3 +1,4 @@
+import UnsavedGuard from "@/components/app/UnsavedGuard";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireEditor } from "@/lib/auth";
@@ -26,7 +27,7 @@ export async function EditPost({ params, searchParams, base }: { params: Promise
         {post ? <a className="btn-ghost" href={`/blog/${post.slug}`} target="_blank" rel="noopener">{post.published ? "View on website" : "Preview draft"}</a> : null}
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
-      <form action={savePost} className="grid gap-6 xl:grid-cols-[1fr_320px]">
+      <form action={savePost} className="grid gap-6 xl:grid-cols-[1fr_320px]"><UnsavedGuard />
         <input type="hidden" name="base" value={base} />{post ? <input type="hidden" name="id" value={post.id} /> : null}
         <div className="card space-y-4">
           <label className={F}><span className="label">Title *</span><input className="input text-lg font-semibold" name="title" required maxLength={200} defaultValue={post?.title} placeholder="e.g. DevOps roadmap for freshers in 2027" /></label>

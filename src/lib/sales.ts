@@ -26,13 +26,14 @@ export const normaliseCode = (c: string) => c.trim().toUpperCase().replace(/\s+/
 export type Quote = { ok: true; listPaise: number; finalPaise: number; discountPaise: number; coupon: Coupon | null } | { ok: false; error: string };
 
 // Price for a course with an optional coupon. Always computed on the server from the database.
-export async function quote(course: { id: string; fee: number }, rawCode?: string | null): Promise<Quote> {
+export async function quote(course: { id: string; fee: number }, rawCode?: string | null, buyerId?: string | null): Promise<Quote> {
   const listPaise = course.fee * 100;
   const code = rawCode ? normaliseCode(rawCode) : "";
   if (!code) return { ok: true, listPaise, finalPaise: listPaise, discountPaise: 0, coupon: null };
   const db = createAdminClient();
   const { data: c } = await db.from("coupons").select("*").eq("code", code).maybeSingle();
   if (!c || !c.active) return { ok: false, error: "That code isn't valid." };
+  if (c.referrer_id && c.referrer_id === buyerId) return { ok: false, error: "That's your own referral code: share it with friends instead." };
   if (c.expires_at && new Date(c.expires_at) < new Date()) return { ok: false, error: "That code has expired." };
   if (c.course_id && c.course_id !== course.id) return { ok: false, error: "That code isn't valid for this course." };
   if (c.max_uses) {

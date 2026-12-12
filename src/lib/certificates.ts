@@ -5,6 +5,7 @@ import type { Database } from "./database.types";
 import { createAdminClient } from "./supabase/admin";
 import { sendEmail, siteUrl } from "./email";
 import { batchProgress } from "./progress";
+import { signId } from "./signed";
 
 const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I: easy to read off paper
 const code = () => Array.from({ length: 10 }, () => ABC[randomInt(ABC.length)]).join("");
@@ -24,6 +25,7 @@ export async function issueCertificates(enrolmentIds: string[], writer?: Supabas
     await sendEmail(r.profiles?.email ?? "", `Your certificate: ${r.courses?.title}`, [
       `Congratulations ${r.profiles?.full_name || ""}!`.trim(), `You've completed ${r.courses?.title} at Arka Infotech.`,
       "Your certificate has a QR code anyone can scan to verify it. Add the link to your LinkedIn and résumé.",
+      `One favour: tell the next student how it went (2 minutes): ${siteUrl()}/review/${signId("review", r.id)}`,
     ], { label: "View certificate", url: `${siteUrl()}/certificate/${c}` });
   }
   return rows?.length ?? 0;

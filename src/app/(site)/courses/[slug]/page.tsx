@@ -8,6 +8,7 @@ import { Cards, Crumbs, Faqs, PageHead, Timeline, WaBtn } from "@/components/sit
 import { Enquiry, Testimonials, Trainers } from "@/components/site/sections";
 import LeadForm from "@/components/site/LeadForm";
 import BrochureButton from "@/components/site/BrochureButton";
+import WaitlistButton from "@/components/site/WaitlistButton";
 import { batchLabel, upcomingBatches } from "@/lib/sales";
 
 type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ code?: string }> };
@@ -86,7 +87,8 @@ export default async function CoursePage({ params, searchParams }: P) {
           <div className="cc">{batches.map((b) => (
             <div className="c rise" key={b.id}><h3>{b.name}</h3><p>{batchLabel(b).split(" · ")[1]}</p>{b.schedule ? <p>{b.schedule}</p> : null}
               <p><b style={{ color: b.seats_left !== null && b.seats_left <= 5 ? "#c0262d" : undefined }}>{b.seats_left === null ? "Seats open" : b.seats_left === 0 ? "Batch full" : `${b.seats_left} seats left`}</b></p>
-              {b.seats_left !== 0 && !enrolled ? <a className="link" href={checkout(b.id)}>Book this batch</a> : null}</div>
+              {b.seats_left !== 0 && !enrolled ? <a className="link" href={checkout(b.id)}>Book this batch</a> : null}
+              {b.seats_left === 0 && !enrolled ? <WaitlistButton courseId={course.id} batchName={b.name} /> : null}</div>
           ))}</div>
         </section>
       ) : null}

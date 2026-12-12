@@ -1,7 +1,7 @@
 import { getContent, waHello } from "@/lib/content";
 import { getCourses, getTracks, getTrainers, inr } from "@/lib/catalog";
 import { Features, Tiles, U, WaBtn, acc } from "@/components/site/ui";
-import { CourseCards, Cta, Enquiry, Recognitions, Stats, Testimonials, Trainers, UpcomingBatches } from "@/components/site/sections";
+import { Placed, CourseCards, Cta, Enquiry, Recognitions, Stats, Testimonials, Trainers, UpcomingBatches } from "@/components/site/sections";
 import { getPosts } from "@/lib/blog";
 import PostCard from "@/components/site/PostCard";
 
@@ -77,6 +77,7 @@ export default async function Home() {
 
       {skills.length ? <Tiles title="Skills you learn" names={skills.map((s) => s.name)} eyebrow="Tools" /> : null}
       <Stats />
+      <Placed />
       <Testimonials />
       {posts.length ? (
         <section className="pad wrap"><div className="sec-head"><p className="eyebrow">From the blog</p><h2 className="h-sec reveal">Guides for your tech career</h2></div>

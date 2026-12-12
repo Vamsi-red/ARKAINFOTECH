@@ -774,3 +774,14 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 @media (max-width:600px){.mq-rows{gap:12px}.mq-track{gap:12px}.mq .logo-tile{width:132px;height:108px}.mq .logo-tile.has-logo{font-size:14px;gap:8px}.mq .logo-tile.has-logo img{width:40px;height:40px}
   @keyframes mq-left{from{transform:translateX(0)}to{transform:translateX(calc(-50% - 6px))}}@keyframes mq-right{from{transform:translateX(calc(-50% - 6px))}to{transform:translateX(0)}}}
 @media (prefers-reduced-motion:reduce){.mq{overflow-x:auto;-webkit-mask-image:none;mask-image:none}.mq-track{animation:none!important}.mq-track>[aria-hidden]{display:none}}
+
+/* verified reviews */
+.quote .stars{color:#f5a524;letter-spacing:2px;margin:0 0 10px;font-size:15px}
+.quote .verified{display:block;margin-top:4px;font-size:12px;font-weight:600;color:#0f7b4f}
+
+/* placements */
+.placed-companies{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 28px}
+.placed-companies li{background:#fff;border-radius:999px;padding:10px 18px;font-weight:700;box-shadow:0 1px 0 rgba(11,31,115,.06)}
+.placed-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.placed-people li{background:#fff;border-radius:14px;padding:16px}
+.placed-people b{display:block}.placed-people span{font-size:14px;color:var(--grey,#5f6b85)}

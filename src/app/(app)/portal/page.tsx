@@ -1,3 +1,5 @@
+import { referralCode, referralRule } from "@/lib/referrals";
+import { siteUrl } from "@/lib/email";
 import type { Metadata } from "next";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -21,6 +23,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const spent = (payments ?? []).filter((p) => p.status === "paid").reduce((a, p) => a + p.amount, 0);
   const batchIds = (enrolments ?? []).map((e) => e.batch_id).filter((b): b is string => !!b);
   const { data: next } = batchIds.length ? await sb.from("class_sessions").select("starts_at, minutes, title, meet_url, batch_id").in("batch_id", batchIds).gte("starts_at", startOfToday()).order("starts_at").limit(1).maybeSingle() : { data: null };
+  const rule = await referralRule();
+  const myCode = rule.enabled ? await referralCode({ id: profile.id, full_name: profile.full_name }, rule) : null;
+  const { data: refs } = myCode ? await sb.from("referrals").select("reward, status").eq("referrer_id", profile.id) : { data: [] };
+  const shareText = myCode ? `I'm learning at Arka Infotech. Use my code ${myCode} for ₹${rule.discount.toLocaleString("en-IN")} off any course: ${siteUrl()}/courses?code=${myCode}` : "";
   const nextCourse = next ? (enrolments ?? []).find((e) => e.batch_id === next.batch_id)?.courses : null;
   return (
     <>
@@ -33,6 +39,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <p className="text-sm text-white/80">{nextCourse?.title}{next.title ? ` · ${next.title}` : ""} · {next.minutes} min</p></div>
           <span className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-navy">{next.meet_url ? "Open class page" : "Details"}</span>
         </a>
+      ) : null}
+      {myCode ? (
+        <section className="card mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div><p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Refer a friend</p>
+            <p className="mt-1 text-sm text-slate-600">Friends get <b>₹{rule.discount.toLocaleString("en-IN")} off</b> with your code; you earn <b>₹{rule.reward.toLocaleString("en-IN")}</b> for each friend who joins.</p>
+            <p className="mt-2 font-mono text-2xl font-bold tracking-wider text-navy">{myCode}</p>
+            {refs?.length ? <p className="muted text-xs">{refs.length} friend{refs.length === 1 ? "" : "s"} joined · {paise(refs.reduce((a, r) => a + r.reward, 0))} earned ({paise(refs.filter((r) => r.status === "paid").reduce((a, r) => a + r.reward, 0))} paid)</p> : null}</div>
+          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener">Share on WhatsApp</a>
+        </section>
       ) : null}
       <div className="mb-8 grid gap-4 sm:grid-cols-3">
         <Stat label="Enrolled courses" value={enrolments?.length ?? 0} />

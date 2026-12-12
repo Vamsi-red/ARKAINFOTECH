@@ -7,7 +7,8 @@ export const CONTENT_SCHEMA: Section[] = [
     { name: "phone", label: "Phone" }, { name: "whatsapp", label: "WhatsApp number with country code (e.g. 918688872742)" },
     { name: "email", label: "Email" }, { name: "location", label: "Location" },
     { name: "instagram", label: "Instagram URL", type: "url" }, { name: "instagram_handle", label: "Instagram handle" },
-    { name: "linkedin", label: "LinkedIn URL", type: "url" }, { name: "linkedin_name", label: "LinkedIn name" }] },
+    { name: "linkedin", label: "LinkedIn URL", type: "url" }, { name: "linkedin_name", label: "LinkedIn name" },
+    { name: "google_review_url", label: "Google review link (from your Google Business profile → “Ask for reviews”)", type: "url" }] },
   { key: "brand", label: "Brand", fields: [
     { name: "name", label: "Short name" }, { name: "legal_name", label: "Legal name" }, { name: "tagline", label: "Tagline" },
     { name: "footer_blurb", label: "Footer text", type: "textarea" }] },

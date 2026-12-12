@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { pickOwner } from "./assign";
 import { getAttribution } from "./attribution";
+import { sendEmail, siteUrl } from "./email";
 
 const stamp = (t: string) => `[${new Date().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} · Website] ${t}`;
 
@@ -30,4 +31,17 @@ export async function noteCheckout(p: { id: string; full_name: string; email: st
 // Paid: their leads for this course (or general enquiries without a course) are won.
 export async function markLeadsWon(studentId: string, courseId: string) {
   await createAdminClient().from("enquiries").update({ status: "enrolled", hot: false, lost_reason: null }).eq("student_id", studentId).or(`course_id.eq.${courseId},course_id.is.null`).neq("status", "enrolled");
+}
+
+// A new batch opened: email everyone on this course's waitlist and flag them Hot for the counsellors.
+export async function notifyWaitlist(courseId: string, batchName: string, startsOn: string) {
+  const db = createAdminClient();
+  const { data: wl } = await db.from("enquiries").select("id, name, email, notes, courses(title, slug)").eq("course_id", courseId).eq("source", "waitlist").in("status", ["new", "contacted", "interested"]);
+  const day = new Date(startsOn + "T00:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
+  for (const w of wl ?? []) {
+    await db.from("enquiries").update({ hot: true, notes: [stamp(`New batch opened: ${batchName} (${day})`), w.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", w.id);
+    if (w.email) await sendEmail(w.email, `A new ${w.courses?.title} batch is open`, [`Hi ${w.name},`, `You asked to be told when there's a seat. A new batch, “${batchName}”, starts on ${day}. Seats are limited.`],
+      { label: "Book your seat", url: `${siteUrl()}/courses/${w.courses?.slug}#batches` });
+  }
+  return wl?.length ?? 0;
 }

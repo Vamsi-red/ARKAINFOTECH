@@ -5,7 +5,7 @@ import { requireEditor } from "@/lib/auth";
 // No enquiries, students, payments or coupons here; those stay in /admin.
 export default async function ManagerLayout({ children }: { children: React.ReactNode }) {
   const { profile } = await requireEditor("/manager");
-  const nav: [string, string][] = [["/manager", "Dashboard"], ["/manager/courses", "Courses"], ["/manager/batches", "Batches"], ["/manager/blog", "Blog"], ["/manager/media", "Media"], ["/manager/brochures", "Brochures"], ["/manager/trainers", "Trainers"],
+  const nav: [string, string][] = [["/manager", "Dashboard"], ["/manager/courses", "Courses"], ["/manager/batches", "Batches"], ["/manager/calendar", "Calendar"], ["/manager/blog", "Blog"], ["/manager/media", "Media"], ["/manager/brochures", "Brochures"], ["/manager/trainers", "Trainers"],
     ["/manager/testimonials", "Testimonials"], ["/manager/content", "Website content"]];
   if (profile.role === "admin") nav.push(["/admin", "← Admin dashboard"]);
   return (

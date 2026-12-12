@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageTitle, Stat, Status, paise, when } from "@/components/app/ui";
+import WhatsAppPicker from "@/components/app/WhatsAppPicker";
+import { messageContext } from "@/lib/messaging";
+
+const minsAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 
 export const metadata: Metadata = { title: "Payments" };
 const STATUSES = ["created", "paid", "failed", "refunded"] as const;
@@ -21,9 +25,28 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
   const rows = data ?? [];
   const paid = rows.filter((p) => p.status === "paid");
   const qs = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
+  // warmest leads: tried to pay (failed, or opened checkout 30+ min ago) and haven't paid for that course since
+  const cutoff = minsAgo(30);
+  const { data: tried } = await sb.from("payments").select("id, student_id, course_id, amount, status, created_at, error_description, courses(title, slug), profiles!payments_student_id_fkey(full_name, phone, email)")
+    .in("status", ["failed", "created"]).lt("created_at", cutoff).gte("created_at", minsAgo(30 * 24 * 60)).order("created_at", { ascending: false }).limit(200);
+  const { data: paidPairs } = tried?.length ? await sb.from("payments").select("student_id, course_id").eq("status", "paid").in("student_id", tried.map((t) => t.student_id)) : { data: [] };
+  const followUp = [...new Map((tried ?? []).filter((t) => !(paidPairs ?? []).some((p) => p.student_id === t.student_id && p.course_id === t.course_id)).map((t) => [`${t.student_id}:${t.course_id}`, t])).values()];
+  const msg = await messageContext();
   return (
     <>
       <PageTitle title="Payments" sub="Every Razorpay order and its result."><a className="btn-ghost" href={`/admin/payments/export${qs ? `?${qs}` : ""}`}>Export CSV</a></PageTitle>
+      {followUp.length ? (
+        <section className="card mb-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Follow up today: tried to pay but didn&apos;t <span className="pill ml-1 bg-orange-50 text-orange-700">{followUp.length}</span></h2>
+          <p className="muted px-5 text-sm">Failed payments and checkouts left open in the last 30 days, with no payment for that course since. These are your warmest leads.</p>
+          <table className="table mt-2"><thead><tr><th>Student</th><th>Course</th><th>Amount</th><th>What happened</th><th></th></tr></thead>
+            <tbody>{followUp.map((t) => (
+              <tr key={t.id}><td><a className="font-semibold text-navy hover:underline" href={`/admin/students/${t.student_id}`}>{t.profiles?.full_name || t.profiles?.email}</a><p className="muted text-xs">{t.profiles?.phone ?? "no phone"}</p></td>
+                <td>{t.courses?.title}</td><td>{paise(t.amount)}</td>
+                <td><Status s={t.status === "failed" ? "failed" : "new"} label={t.status === "failed" ? "Payment failed" : "Left checkout"} /><p className="muted text-xs">{when(t.created_at)}{t.error_description ? ` · ${t.error_description}` : ""}</p></td>
+                <td>{t.profiles?.phone ? <WhatsAppPicker compact phone={t.profiles.phone} templates={msg.templates} preferred="Fee details" vars={msg.vars({ name: t.profiles.full_name, courseId: t.course_id })} /> : null}</td></tr>
+            ))}</tbody></table>
+        </section>
+      ) : null}
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Collected (filtered)" value={paise(paid.reduce((a, p) => a + p.amount, 0))} hint={`${paid.length} successful payments`} />
         <Stat label="Failed" value={rows.filter((p) => p.status === "failed").length} />

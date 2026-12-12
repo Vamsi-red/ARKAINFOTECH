@@ -15,7 +15,7 @@ const msAgo = (ms: number) => Date.now() - ms;
 const initials = (n?: string | null) => (n ?? "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 const age = (d: string) => { const h = Math.floor((Date.now() - Date.parse(d)) / 36e5); return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`; };
 
-const SOURCE_LABEL: Record<string, string> = { syllabus: "Brochure download", offer: "Popup offer", checkout: "Opened checkout", import: "Imported" };
+const SOURCE_LABEL: Record<string, string> = { syllabus: "Brochure download", offer: "Popup offer", checkout: "Opened checkout", import: "Imported", waitlist: "Waitlist" };
 type SP = Omit<EnquiryFilters, "ids"> & { ok?: string; error?: string; view?: string };
 
 export default async function Leads({ searchParams, base }: { searchParams: Promise<SP>; base: LeadsBase }) {
@@ -58,7 +58,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
         <input className="input" name="q" defaultValue={sp.q} placeholder="Search name, phone, email, college" aria-label="Search" />
         <select className="input" name="owner" defaultValue={sp.owner ?? ""} aria-label="Owner"><option value="">Any owner</option><option value="me">My leads</option><option value="none">Unassigned</option></select>
         <select className="input" name="channel" defaultValue={sp.channel ?? ""} aria-label="Source"><option value="">Any source</option>{CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-        <select className="input" name="source" defaultValue={sp.source ?? ""} aria-label="Form"><option value="">Any form</option><option value="website">Enquiry form</option><option value="syllabus">Brochure download</option><option value="offer">Popup offer</option><option value="checkout">Opened checkout</option><option value="import">Imported</option></select>
+        <select className="input" name="source" defaultValue={sp.source ?? ""} aria-label="Form"><option value="">Any form</option><option value="website">Enquiry form</option><option value="syllabus">Brochure download</option><option value="offer">Popup offer</option><option value="checkout">Opened checkout</option><option value="import">Imported</option><option value="waitlist">Waitlist</option></select>
         {board ? <select className="input" name="due" defaultValue={sp.due ?? ""} aria-label="Follow-up"><option value="">All leads</option><option value="1">Follow-up due</option></select>
           : <select className="input" name="status" defaultValue={sp.status ?? ""} aria-label="Status"><option value="">All stages</option>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select>}
         <select className="input" name="course" defaultValue={sp.course ?? ""} aria-label="Course"><option value="">All courses</option>{(courses ?? []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>

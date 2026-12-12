@@ -9,7 +9,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
 const go = (sid: string, msg: string, kind = "ok"): never => redirect(`/admin/students/${sid}?${kind}=${encodeURIComponent(msg)}#instalments`);
 
-// Student page: split an amount into 1–12 monthly instalments.
+// Student page: split an amount into 1 to 12 monthly instalments.
 export async function addPlan(form: FormData) {
   const { profile } = await requireAdminWrite();
   const sid = str(form, "student_id"), course = str(form, "course_id");

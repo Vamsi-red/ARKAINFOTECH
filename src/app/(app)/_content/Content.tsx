@@ -1,3 +1,4 @@
+import UnsavedGuard from "@/components/app/UnsavedGuard";
 import Sortable from "@/components/app/Sortable";
 import type { Metadata } from "next";
 import { requireEditor } from "@/lib/auth";
@@ -38,7 +39,7 @@ export async function Content({ searchParams, base }: { searchParams: Promise<{ 
           const v = value(d.key);
           const rows = d.list ? [...((v as Record<string, string>[] | undefined) ?? []), {}, {}] : [];
           return (
-            <form key={d.key} id={d.key} action={saveContent} className="card scroll-mt-6"><input type="hidden" name="base" value={base} />
+            <form key={d.key} id={d.key} action={saveContent} className="card scroll-mt-6"><input type="hidden" name="base" value={base} /><UnsavedGuard />
               <input type="hidden" name="key" value={d.key} />
               <h2 className="font-bold text-navy">{d.label}</h2>{d.help ? <p className="muted mb-3">{d.help}</p> : <div className="mb-3" />}
               {d.list ? (

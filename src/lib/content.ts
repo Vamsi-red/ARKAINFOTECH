@@ -6,7 +6,7 @@ import { createClient } from "./supabase/server";
 export type Brand = { name: string; legal_name: string; tagline: string; footer_blurb: string };
 export type Contact = {
   email: string; phone: string; whatsapp: string; instagram: string; instagram_handle: string;
-  linkedin: string; linkedin_name: string; location: string;
+  linkedin: string; linkedin_name: string; location: string; google_review_url: string;
 };
 export type Home = {
   hero_title: string; hero_text: string; hero_image: string; mentor_title: string; mentor_text: string;
@@ -40,7 +40,7 @@ export const getContent = cache(async (): Promise<ContentMap> => {
   const map: Record<string, any> = Object.fromEntries((data ?? []).map((r) => [r.key, r.value]));
   return {
     brand: { name: "Arka Infotech", legal_name: "Arka Infotech Pvt. Ltd", tagline: "Learn. Grow. Shine.", footer_blurb: "", ...map.brand },
-    contact: { email: "", phone: "", whatsapp: "", instagram: "", instagram_handle: "", linkedin: "", linkedin_name: "", location: "", ...map.contact },
+    contact: { email: "", phone: "", whatsapp: "", instagram: "", instagram_handle: "", linkedin: "", linkedin_name: "", location: "", google_review_url: "", ...map.contact },
     home: map.home ?? {},
     offer_popup: map.offer_popup ?? null,
     recognitions: (map.recognitions ?? []).filter((r: { logo?: string }) => r.logo),

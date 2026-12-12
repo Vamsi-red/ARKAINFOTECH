@@ -1,3 +1,4 @@
+import UnsavedGuard from "@/components/app/UnsavedGuard";
 import type { Tables } from "@/lib/database.types";
 import { saveCourse } from "@/app/actions/admin";
 import Uploader from "@/components/app/Uploader";
@@ -13,7 +14,7 @@ function F({ label, children, wide }: { label: string; children: React.ReactNode
 export default function CourseForm({ course, tracks, trainers, assigned, base }: { course?: Course; tracks: Tables<"tracks">[]; trainers: Tables<"trainers">[]; assigned: string[]; base: Area }) {
   const syllabus = ((course?.syllabus ?? []) as Module[]).map((m) => (m.description ? `${m.title}: ${m.description}` : m.title)).join("\n");
   return (
-    <form action={saveCourse} className="card grid gap-5 sm:grid-cols-2"><input type="hidden" name="base" value={base} />
+    <form action={saveCourse} className="card grid gap-5 sm:grid-cols-2"><input type="hidden" name="base" value={base} /><UnsavedGuard />
       {course ? <input type="hidden" name="id" value={course.id} /> : null}
       <F label="Course title *" wide><input className="input" name="title" required defaultValue={course?.title} maxLength={160} /></F>
       <F label="URL slug (auto from title if empty)"><input className="input" name="slug" defaultValue={course?.slug} pattern="[a-z0-9-]+" placeholder="data-science-self-paced" /></F>

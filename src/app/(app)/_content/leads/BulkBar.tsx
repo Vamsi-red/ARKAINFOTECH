@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
+import { LOST_REASONS } from "@/lib/lost";
 
 // Sticky bar for the leads list: shows when leads are ticked, runs one action on all of them.
-export default function BulkBar({ formId, admins, templates }: { formId: string; admins: { id: string; name: string }[]; templates: { id: string; name: string }[] }) {
+export default function BulkBar({ formId, admins, templates, isAdmin }: { formId: string; admins: { id: string; name: string }[]; templates: { id: string; name: string }[]; isAdmin: boolean }) {
   const [n, setN] = useState(0);
   const [op, setOp] = useState("stage");
+  const [stage, setStage] = useState("new");
   useEffect(() => {
     const f = document.getElementById(formId) as HTMLFormElement | null;
     if (!f) return;
@@ -29,9 +31,10 @@ export default function BulkBar({ formId, admins, templates }: { formId: string;
           <b className="px-1">{n} selected</b>
           <select form={formId} name="op" value={op} onChange={(e) => setOp(e.target.value)} className="input !h-10 max-w-48 text-navy" aria-label="Action">
             <option value="stage">Change stage</option><option value="owner">Assign owner</option><option value="followup">Set follow-up date</option>
-            <option value="whatsapp">WhatsApp one by one</option><option value="export">Export to CSV</option><option value="delete">Delete</option>
+            <option value="whatsapp">WhatsApp one by one</option>{isAdmin ? <><option value="export">Export to CSV</option><option value="delete">Delete</option></> : null}
           </select>
-          {op === "stage" ? <select form={formId} name="stage" className="input !h-10 max-w-40 text-navy" aria-label="Stage">{["new", "contacted", "interested", "enrolled", "closed"].map((s) => <option key={s}>{s}</option>)}</select> : null}
+          {op === "stage" ? <select form={formId} name="stage" value={stage} onChange={(e) => setStage(e.target.value)} className="input !h-10 max-w-40 text-navy" aria-label="Stage">{["new", "contacted", "interested", "enrolled", "closed"].map((s) => <option key={s}>{s}</option>)}</select> : null}
+          {op === "stage" && stage === "closed" ? <select form={formId} name="lost_reason" required defaultValue="" className="input !h-10 max-w-56 text-navy" aria-label="Why lost"><option value="" disabled>Why lost?</option>{(Object.entries(LOST_REASONS) as [string, string][]).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select> : null}
           {op === "owner" ? <select form={formId} name="owner" className="input !h-10 max-w-48 text-navy" aria-label="Owner"><option value="">Nobody</option>{admins.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select> : null}
           {op === "followup" ? <input form={formId} name="follow_up" type="date" className="input !h-10 max-w-44 text-navy" aria-label="Follow-up date" /> : null}
           {op === "whatsapp" ? <select form={formId} name="template" className="input !h-10 max-w-48 text-navy" aria-label="Message">{templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select> : null}

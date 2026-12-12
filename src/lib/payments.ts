@@ -1,3 +1,4 @@
+import { markLeadsWon } from "./hot-lead";
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "./email";
@@ -23,6 +24,7 @@ export async function markOrderPaid(orderId: string, paymentId: string, method?:
     { student_id: pay.student_id, course_id: pay.course_id, payment_id: pay.id, batch_id: pay.batch_id, source: "payment", status: "active" },
     { onConflict: "student_id,course_id" },
   );
+  await markLeadsWon(pay.student_id, pay.course_id);
   if (firstTime) await purchaseEmails(pay.id);
   return pay.id;
 }

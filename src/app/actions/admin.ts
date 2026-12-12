@@ -8,6 +8,7 @@ import { requireAdminWrite, requireEditorWrite, safeNext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CONTENT_SCHEMA } from "@/lib/content-schema";
 import { mediaUsage } from "@/lib/media";
+import { markLeadsWon } from "@/lib/hot-lead";
 import type { TablesInsert } from "@/lib/database.types";
 
 // Redirect back with a flash message; the query goes before any #anchor.
@@ -80,6 +81,8 @@ const courseSchema = z.object({
   image_url: httpUrl,
   sample_url: httpUrl.transform((u) => u || null),
   sort_order: z.coerce.number().int().default(0),
+  seo_title: z.string().max(70, "Google title: keep it under 70 characters").transform((t) => t || null),
+  seo_description: z.string().max(170, "Google description: keep it under 170 characters").transform((t) => t || null),
 });
 
 // "Title: description" per line → [{title, description}]
@@ -92,7 +95,7 @@ const list = (text: string) => text.split(/[\n,]/).map((s) => s.trim()).filter(B
 export async function saveCourse(form: FormData) {
   await requireEditorWrite();
   const id = str(form, "id");
-  const raw = Object.fromEntries(["title", "slug", "track", "mode", "summary", "description", "fee", "original_fee", "duration", "image_url", "sample_url", "sort_order"].map((k) => [k, str(form, k)]));
+  const raw = Object.fromEntries(["title", "slug", "track", "mode", "summary", "description", "fee", "original_fee", "duration", "image_url", "sample_url", "sort_order", "seo_title", "seo_description"].map((k) => [k, str(form, k)]));
   if (!raw.slug) raw.slug = slugify(raw.title);
   raw.image_url = str(form, "image_upload") || raw.image_url;
   const here = id ? `${area(form)}/courses/${id}` : `${area(form)}/courses/new`;
@@ -210,6 +213,7 @@ export async function enrolStudent(form: FormData) {
     if (b?.course_id !== course) back(here, "That batch belongs to a different course", "error");
   }
   const { error } = await sb.from("enrolments").upsert({ student_id: student, course_id: course, batch_id: batch, source: "manual", status: "active" }, { onConflict: "student_id,course_id" });
+  if (!error) await markLeadsWon(student, course);
   if (error) back(here, error.message, "error");
   back(here, "Student enrolled.");
 }
@@ -364,22 +368,36 @@ export async function deleteCoupon(form: FormData) {
   back("/admin/coupons", "Code deleted.");
 }
 
-/* ---------------- team (managers) ---------------- */
+/* ---------------- team (managers, counsellors) ---------------- */
+const TEAM_ROLES = { manager: "a content manager. They'll land in /manager", counsellor: "a counsellor. They'll land in /counsellor" } as const;
 export async function addManager(form: FormData) {
   const { user } = await requireAdminWrite();
-  const email = str(form, "email").toLowerCase();
+  const email = str(form, "email").toLowerCase(), role = str(form, "role") === "counsellor" ? "counsellor" : "manager";
   if (!z.email().safeParse(email).success) back("/admin/team", "Enter the email they registered with", "error");
   const sb = await createClient();
   const { data: p } = await sb.from("profiles").select("id, role").ilike("email", email).maybeSingle();
-  if (!p) back("/admin/team", `No account found for ${email}. Ask them to register at /register first, then add them here.`, "error");
+  if (!p) back("/admin/team", `No account found for ${email}. Ask them to register at /register (or sign in with Google) first, then add them here.`, "error");
   if (p!.id === user.id || p!.role === "admin") back("/admin/team", "That account is an admin already.", "error");
-  const { error } = await sb.from("profiles").update({ role: "manager" }).eq("id", p!.id);
+  const { error } = await sb.from("profiles").update({ role }).eq("id", p!.id);
   if (error) back("/admin/team", error.message, "error");
-  back("/admin/team", `${email} is now a content manager. They'll land in /manager when they log in.`);
+  back("/admin/team", `${email} is now ${TEAM_ROLES[role]} when they sign in.`);
 }
 export async function removeManager(form: FormData) {
   await requireAdminWrite();
   const sb = await createClient();
-  const { data } = await sb.from("profiles").update({ role: "student" }).eq("id", str(form, "id")).eq("role", "manager").select("email").maybeSingle();
-  back("/admin/team", data ? `${data.email} is no longer a manager.` : "Nothing changed.");
+  const { data } = await sb.from("profiles").update({ role: "student" }).eq("id", str(form, "id")).in("role", ["manager", "counsellor"]).select("email").maybeSingle();
+  back("/admin/team", data ? `${data.email} is no longer on the team (their leads stay assigned; reassign them from Leads).` : "Nothing changed.");
+}
+
+// Auto-assign settings for new leads (stored in site_content so no extra table is needed).
+export async function saveAssignment(form: FormData) {
+  await requireAdminWrite();
+  const mode = ["off", "balanced", "by_course"].includes(str(form, "mode")) ? str(form, "mode") : "off";
+  const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
+  const members = form.getAll("members").map(String).filter(isId).slice(0, 50);
+  const courses = Object.fromEntries([...form.entries()].filter(([k, v]) => k.startsWith("course:") && isId(String(v)) && members.includes(String(v))).map(([k, v]) => [k.slice(7), String(v)]).filter(([k]) => isId(k)));
+  if (mode !== "off" && !members.length) back("/admin/team#assign", "Tick at least one person to receive leads.", "error");
+  const { error } = await (await createClient()).from("admin_settings").upsert({ key: "lead_assignment", value: { mode, members, courses } });
+  if (error) back("/admin/team#assign", error.message, "error");
+  back("/admin/team#assign", mode === "off" ? "Auto-assign is off." : "Auto-assign saved. New leads will be assigned automatically.");
 }

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
+import { after } from "next/server";
+import { noteCheckout } from "@/lib/hot-lead";
 import { createClient } from "@/lib/supabase/server";
 import { razorpayConfigured } from "@/lib/razorpay";
 import { inr } from "@/components/app/ui";
@@ -17,6 +19,7 @@ export default async function Checkout({ params, searchParams }: { params: Promi
   const { data: course } = await sb.from("courses").select("*").eq("slug", slug).eq("published", true).maybeSingle();
   if (!course) notFound();
   const { data: enrolled } = await sb.from("enrolments").select("id").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
+  if (!enrolled && profile.role === "student") after(() => noteCheckout(profile, course)); // a counsellor follows up if they don't pay
   if (enrolled) redirect(`/portal/courses/${slug}`);
   const { data: c } = await sb.from("site_content").select("value").eq("key", "contact").maybeSingle();
   const whatsapp = (c?.value as { whatsapp?: string } | null)?.whatsapp ?? "";

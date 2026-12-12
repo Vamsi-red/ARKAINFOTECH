@@ -14,7 +14,10 @@ type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ code?: st
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const c = await getCourse((await params).slug);
-  return c ? { title: c.title, description: c.summary, robots: c.published ? undefined : { index: false }, openGraph: { images: c.image_url ? [c.image_url] : undefined } } : {};
+  if (!c) return {};
+  const title = c.seo_title || c.title, description = c.seo_description || c.summary;
+  return { title: c.seo_title ? { absolute: c.seo_title } : c.title, description, robots: c.published ? undefined : { index: false },
+    alternates: { canonical: `/courses/${c.slug}` }, openGraph: { title, description, images: c.image_url ? [c.image_url] : undefined } };
 }
 
 const IMGS = ["photo-1517694712202-14dd9538aa97", "photo-1551288049-bebda4e38f71", "photo-1555066931-4365d14bab8c", "photo-1504639725590-34d0984388bd", "photo-1522071820081-009f0129c71c"];

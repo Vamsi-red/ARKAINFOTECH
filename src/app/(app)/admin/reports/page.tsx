@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageTitle, Stat, paise } from "@/components/app/ui";
+import { scorecard } from "@/lib/scorecard";
+import { LOST_REASONS, type LostReason } from "@/lib/lost";
 
 export const metadata: Metadata = { title: "Reports" };
 const RANGES = [["30", "30 days"], ["90", "90 days"], ["365", "12 months"], ["all", "All time"]] as const;
@@ -28,7 +30,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const sb = await createClient();
   const [{ data: pays }, { data: leads }, { data: courses }] = await Promise.all([
     sb.from("payments").select("amount, paid_at, provider, course_id, coupon_id, list_amount, profiles!payments_student_id_fkey(signup_channel)").eq("status", "paid").gte("paid_at", d === "365" || d === "all" ? from : year),
-    sb.from("enquiries").select("status, channel, created_at").gte("created_at", from),
+    sb.from("enquiries").select("status, channel, created_at, lost_reason").gte("created_at", from),
     sb.from("courses").select("id, title").order("sort_order"),
   ]);
   const all = pays ?? [], inRange = all.filter((p) => p.paid_at! >= from), L = leads ?? [];
@@ -50,6 +52,11 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     return { ch, leads: xs.length, won: xs.filter((l) => l.status === "enrolled").length, money };
   }).sort((a, b) => b.leads - a.leads);
 
+  const team = await scorecard(from);
+  const closed = L.filter((l) => l.status === "closed");
+  const lost = (Object.keys(LOST_REASONS) as LostReason[]).map((k) => ({ label: LOST_REASONS[k] as string, value: closed.filter((l) => l.lost_reason === k).length }))
+    .concat([{ label: "No reason given", value: closed.filter((l) => !l.lost_reason).length }]).filter((r) => r.value).sort((a, b) => b.value - a.value)
+    .map((r) => ({ ...r, text: String(r.value), sub: pct(r.value, closed.length) }));
   return (
     <>
       <PageTitle title="Reports" sub="Revenue, lead conversion and what's working.">
@@ -90,6 +97,16 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
           : <p className="muted">No leads in this period.</p>}
         <p className="muted mt-3 text-xs">Sources are tracked from 12 Dec 2026; older leads show as “unknown”.</p>
       </section>
+      <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+        <section className="card overflow-x-auto"><h2 className="mb-3 font-bold text-navy">Counsellor scorecard</h2>
+          {team.some((t) => t.leads) ? <table className="table"><thead><tr><th>Person</th><th>Leads</th><th>Contacted</th><th>Students</th><th>Conversion</th><th>Lost</th><th>Revenue</th></tr></thead>
+            <tbody>{team.filter((t) => t.leads || t.role === "counsellor").map((t) => <tr key={t.id}><td>{t.name}<p className="muted text-xs">{t.role}</p></td><td>{t.leads}</td><td>{pct(t.contacted, t.leads)}</td><td>{t.enrolled}</td><td>{pct(t.enrolled, t.leads)}</td><td>{t.lost}</td><td>{paise(t.revenue)}</td></tr>)}</tbody></table>
+            : <p className="muted">Assign leads to people (or turn on auto-assign in Team) to see results per counsellor.</p>}
+          <p className="muted mt-3 text-xs">Leads received in this period, by owner. Revenue is what students from leads they won paid for that course in the period.</p>
+        </section>
+        <section className="card"><h2 className="mb-4 font-bold text-navy">Why leads were lost</h2>
+          {lost.length ? <Bars rows={lost} /> : <p className="muted">No closed leads in this period.</p>}</section>
+      </div>
     </>
   );
 }

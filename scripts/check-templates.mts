@@ -18,3 +18,13 @@ eq(p.map((x) => x.due_on).join(), "2027-01-31,2027-02-28,2027-03-31", "month-end
 eq(splitPlan(100000, 1, "2027-05-10")[0].due_on, "2027-05-10", "single");
 eq(splitPlan(120000, 2, "2027-11-15").map((x) => x.due_on).join(), "2027-11-15,2027-12-15", "dates");
 console.log("instalments check ok");
+
+import { mapHeaders, parseCsv } from "../src/lib/csv.ts";
+const rows = parseCsv('﻿Full Name,Mobile Number,Email Address,College Name,Interested in\r\n"Ravi, K",98765 43210,r@x.in,"JNTU ""H""",DevOps\n\nAsha,9000000001,,,\n"multi\nline",123456,,,');
+eq(rows.length, 4, "csv rows");
+eq(rows[1][0], "Ravi, K", "quoted comma");
+eq(rows[1][3], 'JNTU "H"', "escaped quote");
+eq(rows[3][0], "multi\nline", "newline in quotes");
+const h = mapHeaders(rows[0]);
+eq([h.name, h.phone, h.email, h.college, h.course, h.message].join(), "0,1,2,3,4,-1", "headers");
+console.log("csv check ok");

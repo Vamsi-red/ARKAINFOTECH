@@ -25,6 +25,8 @@ export default function CourseForm({ course, tracks, trainers, assigned, base }:
       <F label="Short summary" wide><input className="input" name="summary" defaultValue={course?.summary} maxLength={400} /></F>
       <F label="Description (blank line = new paragraph)" wide><textarea className="input min-h-36" name="description" defaultValue={course?.description} maxLength={8000} /></F>
       <F label="Syllabus: one module per line, as “Module: what it covers”" wide><textarea className="input min-h-40 font-mono text-xs" name="syllabus" defaultValue={syllabus} /></F>
+      <F label="Google title (optional, up to 70 characters; defaults to the course title)" wide><input className="input" name="seo_title" maxLength={70} defaultValue={course?.seo_title ?? ""} placeholder="e.g. DevOps Course with Live Projects & Internship | Arka Infotech" /></F>
+      <F label="Google description (optional, up to 170 characters; defaults to the summary)" wide><textarea className="input min-h-16" name="seo_description" maxLength={170} defaultValue={course?.seo_description ?? ""} placeholder="What a student gets, in one or two sentences. Shown under the link on Google and when shared on WhatsApp." /></F>
       <F label="Free sample lesson link (YouTube/Drive, optional, given with the brochure)" wide><input className="input" name="sample_url" type="url" defaultValue={course?.sample_url ?? ""} placeholder="https://…" /></F>
       <F label="Skills (comma separated)"><input className="input" name="skills" defaultValue={course?.skills.join(", ")} /></F>
       <F label="Included (comma separated)"><input className="input" name="included" defaultValue={(course?.included ?? ["Practical learning", "Live projects", "Certification"]).join(", ")} /></F>

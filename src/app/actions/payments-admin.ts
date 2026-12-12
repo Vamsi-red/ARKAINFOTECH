@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireAdminWrite } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, siteUrl } from "@/lib/email";
+import { markLeadsWon } from "@/lib/hot-lead";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -76,7 +77,7 @@ export async function recordPayment(form: FormData) {
   if (v.instalment_id) await db.from("instalments").update({ payment_id: pay!.id }).eq("id", v.instalment_id).eq("student_id", v.student_id).eq("course_id", v.course_id).is("payment_id", null);
   if (form.get("enrol") === "on") {
     await db.from("enrolments").upsert({ student_id: v.student_id, course_id: v.course_id, payment_id: pay!.id, batch_id: v.batch_id || null, source: "payment", status: "active" }, { onConflict: "student_id,course_id" });
-    await db.from("enquiries").update({ status: "enrolled" }).eq("student_id", v.student_id).neq("status", "enrolled");
+    await markLeadsWon(v.student_id, v.course_id);
   }
   const { data: s } = await db.from("profiles").select("full_name, email").eq("id", v.student_id).single();
   await sendEmail(s?.email ?? "", `Payment received, receipt ARKA-${pay!.receipt_no}`, [

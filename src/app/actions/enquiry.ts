@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { getAttribution } from "@/lib/attribution";
+import { pickOwner } from "@/lib/assign";
 import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
 
 const schema = z.object({
@@ -39,7 +40,7 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
   if (!count) {
     const { error } = await db.from("enquiries").insert({
       name: v.name, phone: v.phone, email: v.email || null, course_id: v.course_id || null,
-      course_label: courseLabel || null, message: v.message || null, source: v.source, ...(await getAttribution()),
+      course_label: courseLabel || null, message: v.message || null, source: v.source, ...(await getAttribution()), owner_id: await pickOwner(v.course_id || null),
     });
     if (error) return { ok: false, error: "Something went wrong. Please try again or message us on WhatsApp.", values };
     await Promise.all([

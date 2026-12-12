@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdminWrite } from "@/lib/auth";
+import { requireLeadsWrite } from "@/lib/auth";
+import { isLostReason } from "@/lib/lost";
 import { createClient } from "@/lib/supabase/server";
 
 const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"] as const;
@@ -11,71 +12,76 @@ const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
 const stamp = (who: string, text: string) =>
   `[${new Date().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} · ${who}] ${text}`;
 
-// Board drag-and-drop: move a lead to another stage.
-export async function moveLead(id: string, status: string) {
-  const { profile } = await requireAdminWrite();
-  if (!isId(id) || !STATUSES.includes(status as S)) return { ok: false };
+// Board drag-and-drop: move a lead to another stage (closing needs a reason).
+export async function moveLead(id: string, status: string, reason?: string) {
+  const { profile } = await requireLeadsWrite();
+  if (!isId(id) || !STATUSES.includes(status as S) || (status === "closed" && !isLostReason(reason))) return { ok: false };
   const sb = await createClient();
   const { data: cur } = await sb.from("enquiries").select("status, notes").eq("id", id).single();
   if (!cur || cur.status === status) return { ok: true };
-  const log = stamp(profile.full_name || "Admin", `Moved ${cur.status} → ${status}`);
-  await sb.from("enquiries").update({ status: status as S, notes: [log, cur.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", id);
-  revalidatePath("/admin/enquiries");
+  const log = stamp(profile.full_name || "Admin", `Moved ${cur.status} → ${status}${status === "closed" ? ` (${reason})` : ""}`);
+  await sb.from("enquiries").update({ status: status as S, lost_reason: status === "closed" && isLostReason(reason) ? reason : null, notes: [log, cur.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", id);
+  revalidatePath("/admin/enquiries"); revalidatePath("/counsellor/enquiries");
   return { ok: true };
 }
 
 // Lead page: status, owner, follow-up date (+ optional note) in one save.
 export async function saveLead(form: FormData) {
-  const { profile } = await requireAdminWrite();
-  const id = str(form, "id"), here = `/admin/enquiries/${id}`;
-  if (!isId(id)) redirect("/admin/enquiries");
+  const { profile, base } = await requireLeadsWrite();
+  const id = str(form, "id"), here = `${base}/enquiries/${id}`;
+  if (!isId(id)) redirect(`${base}/enquiries`);
   const status = str(form, "status") as S;
   const owner = str(form, "owner_id");
   const follow = str(form, "next_follow_up");
   if (!STATUSES.includes(status) || (owner && !isId(owner)) || (follow && !/^\d{4}-\d{2}-\d{2}$/.test(follow)))
     redirect(`${here}?error=${encodeURIComponent("Please check the fields")}`);
+  const reason = str(form, "lost_reason");
+  if (status === "closed" && !isLostReason(reason)) redirect(`${here}?error=${encodeURIComponent("Pick why this lead was lost before closing it.")}`);
   const sb = await createClient();
-  const { data: cur } = await sb.from("enquiries").select("status, owner_id, next_follow_up, notes").eq("id", id).single();
-  if (!cur) redirect("/admin/enquiries");
+  const { data: cur } = await sb.from("enquiries").select("status, owner_id, next_follow_up, notes, lost_reason").eq("id", id).single();
+  if (!cur) redirect(`${base}/enquiries`);
   const who = profile.full_name || "Admin";
   const changes: string[] = [];
   if (cur.status !== status) changes.push(`Moved ${cur.status} → ${status}`);
   if ((cur.owner_id ?? "") !== owner) changes.push(owner ? "Changed owner" : "Removed owner");
   if ((cur.next_follow_up ?? "") !== follow) changes.push(follow ? `Follow-up set for ${follow}` : "Follow-up cleared");
+  if (status === "closed" && cur.lost_reason !== reason) changes.push(`Lost reason: ${reason}`);
   const note = str(form, "note").slice(0, 2000);
   if (note) changes.push(note);
   const log = changes.length ? stamp(who, changes.join(" · ")) : "";
   await sb.from("enquiries").update({
-    status, owner_id: owner || null, next_follow_up: follow || null,
+    status, owner_id: owner || null, next_follow_up: follow || null, lost_reason: status === "closed" && isLostReason(reason) ? reason : null,
     notes: [log, cur.notes].filter(Boolean).join("\n").slice(0, 20000) || null,
   }).eq("id", id);
-  revalidatePath("/admin/enquiries");
+  revalidatePath(`${base}/enquiries`);
   redirect(`${here}?ok=${encodeURIComponent("Lead saved.")}`);
 }
 
 // Leads list: act on many selected leads at once.
 export async function bulkLeads(form: FormData) {
-  const { profile } = await requireAdminWrite();
+  const { profile, base, isAdmin } = await requireLeadsWrite();
   const ids = form.getAll("ids").map(String).filter(isId).slice(0, 200);
-  const op = str(form, "op"), back = str(form, "back").startsWith("/admin/enquiries") ? str(form, "back") : "/admin/enquiries?view=list";
+  const op = str(form, "op"), back = str(form, "back").startsWith(`${base}/enquiries`) ? str(form, "back") : `${base}/enquiries?view=list`;
   const done = (msg: string, kind = "ok"): never => redirect(`${back}${back.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}`);
   if (!ids.length) done("Tick at least one lead first.", "error");
-  if (op === "whatsapp") redirect(`/admin/enquiries/whatsapp?ids=${ids.join(",")}&t=${encodeURIComponent(str(form, "template"))}`);
+  if (op === "whatsapp") redirect(`${base}/enquiries/whatsapp?ids=${ids.join(",")}&t=${encodeURIComponent(str(form, "template"))}`);
+  if ((op === "export" || op === "delete") && !isAdmin) done("Only admins can export or delete leads.", "error");
   if (op === "export") redirect(`/admin/enquiries/export?ids=${ids.join(",")}`);
   const sb = await createClient();
   const who = profile.full_name || "Admin";
   if (op === "delete") {
     const { error } = await sb.from("enquiries").delete().in("id", ids);
     if (error) done(error.message, "error");
-    revalidatePath("/admin/enquiries");
+    revalidatePath(`${base}/enquiries`);
     done(`${ids.length} lead${ids.length === 1 ? "" : "s"} deleted.`);
   }
   const { data: cur } = await sb.from("enquiries").select("id, status, notes, owner_id, next_follow_up").in("id", ids);
-  let patch: { status?: S; owner_id?: string | null; next_follow_up?: string | null } = {}, text = "";
+  let patch: { status?: S; owner_id?: string | null; next_follow_up?: string | null; lost_reason?: string | null } = {}, text = "";
   if (op === "stage") {
-    const s = str(form, "stage");
+    const s = str(form, "stage"), why = str(form, "lost_reason");
     if (!STATUSES.includes(s as S)) done("Pick a stage.", "error");
-    patch = { status: s as S }; text = `Moved to ${s} (bulk)`;
+    if (s === "closed" && !isLostReason(why)) done("Pick why these leads were lost.", "error");
+    patch = { status: s as S, lost_reason: s === "closed" ? why : null }; text = `Moved to ${s}${s === "closed" ? ` (${why})` : ""} (bulk)`;
   } else if (op === "owner") {
     const o = str(form, "owner");
     if (o && !isId(o)) done("Pick an owner.", "error");
@@ -89,6 +95,6 @@ export async function bulkLeads(form: FormData) {
   const res = await Promise.all((cur ?? []).map((r) => sb.from("enquiries").update({ ...patch, notes: [log, r.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", r.id)));
   const failed = res.find((r) => r.error);
   if (failed) done(failed.error!.message, "error");
-  revalidatePath("/admin/enquiries");
+  revalidatePath(`${base}/enquiries`);
   done(`${cur?.length ?? 0} lead${cur?.length === 1 ? "" : "s"} updated.`);
 }

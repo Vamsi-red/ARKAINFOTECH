@@ -1,0 +1,75 @@
+"use client";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { moveLead } from "@/app/actions/leads";
+import { LOST_REASONS, type LostReason } from "@/lib/lost";
+
+export type BoardLead = { id: string; name: string; phone: string; course: string | null; status: string; owner: string | null; follow: string | null; overdue: boolean; channel: string | null; age: string; hot: boolean; lost: string | null };
+const COLS: [string, string][] = [["new", "New"], ["contacted", "Contacted"], ["interested", "Interested"], ["enrolled", "Enrolled"], ["closed", "Closed"]];
+const TONE: Record<string, string> = { new: "border-t-blue-500", contacted: "border-t-indigo-500", interested: "border-t-violet-500", enrolled: "border-t-emerald-500", closed: "border-t-slate-400" };
+
+// Drag cards between stages (or use the stage menu on touch screens). Closing a lead asks why.
+export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: string }) {
+  const router = useRouter();
+  const [items, setItems] = useState(leads);
+  const [over, setOver] = useState<string | null>(null);
+  const [closing, setClosing] = useState<BoardLead | null>(null);
+  const [, start] = useTransition();
+  function move(id: string, status: string, reason?: LostReason) {
+    if (status === "closed" && !reason) { const l = items.find((x) => x.id === id); if (l && l.status !== "closed") setClosing(l); return; }
+    setItems((xs) => xs.map((x) => (x.id === id ? { ...x, status, lost: status === "closed" ? reason ?? x.lost : null } : x)));
+    start(async () => { await moveLead(id, status, reason); router.refresh(); });
+  }
+  return (
+    <>
+      <div className="grid gap-4 overflow-x-auto pb-4 lg:grid-cols-5" style={{ minWidth: 0 }}>
+        {COLS.map(([key, label]) => {
+          const col = items.filter((x) => x.status === key);
+          return (
+            <section key={key} aria-label={label}
+              onDragOver={(e) => { e.preventDefault(); setOver(key); }} onDragLeave={() => setOver(null)}
+              onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData("text/plain"); if (id) move(id, key); }}
+              className={`min-h-40 rounded-2xl border-t-4 bg-white/60 p-3 ring-1 ring-line transition ${TONE[key]} ${over === key ? "bg-brand/5 ring-brand" : ""}`}>
+              <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-bold text-navy">{label}<span className="pill bg-mist text-slate-600">{col.length}</span></h2>
+              <div className="space-y-2">
+                {col.map((l) => (
+                  <article key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", l.id)}
+                    className="cursor-grab rounded-xl bg-white p-3 text-sm shadow-sm ring-1 ring-line active:cursor-grabbing">
+                    <a href={`${base}/enquiries/${l.id}`} className="font-semibold text-navy hover:underline">{l.name}</a>
+                    <p className="text-xs text-slate-500">{l.course ?? "General enquiry"}</p>
+                    <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
+                      {l.hot && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-orange-50 font-semibold text-orange-700">🔥 Hot</span> : null}
+                      {l.channel ? <span className="pill bg-mist text-slate-600">{l.channel}</span> : null}
+                      {l.follow && l.status !== "closed" ? <span className={`pill ${l.overdue ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>📅 {l.follow}</span> : null}
+                      {!l.follow && l.overdue ? <span className="pill bg-red-50 text-red-700">Waiting 24h+</span> : null}
+                      {l.status === "closed" && l.lost ? <span className="pill bg-slate-100 text-slate-600">{LOST_REASONS[l.lost as LostReason] ?? l.lost}</span> : null}
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                      <span>{l.owner ?? "Unassigned"} · {l.age}</span>
+                      <select aria-label="Move to stage" value={l.status} onChange={(e) => move(l.id, e.target.value)} className="rounded border border-line bg-white px-1 py-0.5 text-[11px] lg:hidden">
+                        {COLS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+                      </select>
+                    </div>
+                  </article>
+                ))}
+                {!col.length ? <p className="px-1 py-6 text-center text-xs text-slate-400">Drop leads here</p> : null}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+      {closing ? (
+        <div className="fixed inset-0 z-40 grid place-items-center bg-navy/40 p-4" role="dialog" aria-modal="true" aria-label="Why was this lead lost?" onClick={(e) => { if (e.target === e.currentTarget) setClosing(null); }}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+            <p className="font-bold text-navy">Why didn&apos;t {closing.name} join?</p>
+            <p className="muted mb-3 text-sm">This feeds the “why leads were lost” report.</p>
+            <div className="grid gap-2">{(Object.entries(LOST_REASONS) as [LostReason, string][]).map(([k, t]) => (
+              <button key={k} type="button" className="rounded-lg px-3 py-2 text-left text-sm ring-1 ring-line hover:bg-mist" onClick={() => { const id = closing.id; setClosing(null); move(id, "closed", k); }}>{t}</button>
+            ))}</div>
+            <button type="button" className="mt-3 text-sm text-slate-500 underline" onClick={() => setClosing(null)}>Cancel</button>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

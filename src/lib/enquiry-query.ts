@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "./supabase/server";
 
-export type EnquiryFilters = { q?: string; status?: string; course?: string; from?: string; to?: string; owner?: string; due?: string; channel?: string; source?: string };
+export type EnquiryFilters = { q?: string; status?: string; course?: string; from?: string; to?: string; owner?: string; due?: string; channel?: string; source?: string; ids?: string[] };
 export const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"] as const;
 
@@ -9,6 +9,7 @@ const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"] as con
 export async function findEnquiries(f: EnquiryFilters, limit = 500, me?: string) {
   const sb = await createClient();
   let q = sb.from("enquiries").select("*, courses(title), owner:profiles!enquiries_owner_id_fkey(full_name, email)").order("created_at", { ascending: false }).limit(limit);
+  if (f.ids?.length) q = q.in("id", f.ids.filter((i) => /^[0-9a-f-]{36}$/.test(i)).slice(0, 200));
   if (f.owner === "me" && me) q = q.eq("owner_id", me);
   else if (f.owner === "none") q = q.is("owner_id", null);
   if (f.channel && /^[a-z0-9_-]{2,30}$/.test(f.channel)) q = q.eq("channel", f.channel);

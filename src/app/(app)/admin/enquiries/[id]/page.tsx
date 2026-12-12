@@ -8,10 +8,11 @@ import { deleteEnquiry } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import FollowUp from "./FollowUp";
+import WhatsAppPicker from "@/components/app/WhatsAppPicker";
+import { messageContext } from "@/lib/messaging";
 
 export const metadata: Metadata = { title: "Lead" };
 const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"];
-const wa = (phone: string) => phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1");
 
 export default async function Lead({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireAdmin();
@@ -23,14 +24,12 @@ export default async function Lead({ params, searchParams }: { params: Promise<{
     sb.from("profiles").select("id, full_name, email").eq("role", "admin").order("full_name"),
   ]);
   if (!e) notFound();
+  const { templates, vars } = await messageContext();
   const course = e.courses?.title ?? e.course_label;
-  const first = e.name.split(" ")[0];
-  const msg = `Hi ${first}, this is Arka Infotech. Thanks for your interest${course ? ` in ${course}` : ""}! When is a good time to talk about the course, batch timings and fees?`;
   const log = (e.notes ?? "").split("\n").filter(Boolean);
   return (
     <>
       <PageTitle title={e.name} sub={<><a className="underline" href="/admin/enquiries">← All leads</a> · received {when(e.created_at)} · <Status s={e.status} /></>}>
-        <a className="btn" href={`https://wa.me/${wa(e.phone)}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener">WhatsApp</a>
         <a className="btn-ghost" href={`tel:${e.phone}`}>Call {e.phone}</a>
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
@@ -63,6 +62,9 @@ export default async function Lead({ params, searchParams }: { params: Promise<{
           </section>
         </div>
         <div className="space-y-6">
+          <section className="card"><h2 className="mb-3 font-bold text-navy">Message on WhatsApp</h2>
+            <WhatsAppPicker phone={e.phone} templates={templates} preferred={e.status === "new" ? "First reply" : "Fee details"}
+              vars={vars({ name: e.name, courseId: e.course_id, courseLabel: e.course_label })} /></section>
           <form action={saveLead} className="card space-y-4">
             <input type="hidden" name="id" value={e.id} />
             <h2 className="font-bold text-navy">Pipeline</h2>

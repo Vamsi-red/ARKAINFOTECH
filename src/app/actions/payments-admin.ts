@@ -48,13 +48,14 @@ const paymentSchema = z.object({
   paid_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the payment date"),
   batch_id: z.union([z.literal(""), z.uuid()]),
   notes: z.string().max(500),
+  instalment_id: z.union([z.literal(""), z.uuid()]),
 });
 
 // Manual payment (UPI/cash/bank taken outside Razorpay) → paid payment + receipt number + enrolment.
 export async function recordPayment(form: FormData) {
   const { profile } = await requireAdminWrite();
   const sid = str(form, "student_id"), here = `/admin/students/${sid}`;
-  const parsed = paymentSchema.safeParse(Object.fromEntries(["student_id", "course_id", "amount", "method", "reference", "paid_on", "batch_id", "notes"].map((k) => [k, str(form, k)])));
+  const parsed = paymentSchema.safeParse(Object.fromEntries(["student_id", "course_id", "amount", "method", "reference", "paid_on", "batch_id", "notes", "instalment_id"].map((k) => [k, str(form, k)])));
   if (!parsed.success) fail(here, parsed.error.issues[0].message);
   const v = parsed.data!;
   const db = createAdminClient();
@@ -71,6 +72,8 @@ export async function recordPayment(form: FormData) {
     recorded_by: profile.id, paid_at: `${v.paid_on}T12:00:00+05:30`, batch_id: v.batch_id || null,
   }).select("id, receipt_no").single();
   if (error || !pay) fail(here, error?.message ?? "Could not record the payment");
+  // paying an instalment: mark it paid (only an unpaid one of this student and course)
+  if (v.instalment_id) await db.from("instalments").update({ payment_id: pay!.id }).eq("id", v.instalment_id).eq("student_id", v.student_id).eq("course_id", v.course_id).is("payment_id", null);
   if (form.get("enrol") === "on") {
     await db.from("enrolments").upsert({ student_id: v.student_id, course_id: v.course_id, payment_id: pay!.id, batch_id: v.batch_id || null, source: "payment", status: "active" }, { onConflict: "student_id,course_id" });
     await db.from("enquiries").update({ status: "enrolled" }).eq("student_id", v.student_id).neq("status", "enrolled");

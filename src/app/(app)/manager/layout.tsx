@@ -9,7 +9,7 @@ export default async function ManagerLayout({ children }: { children: React.Reac
     ["/manager/testimonials", "Testimonials"], ["/manager/content", "Website content"]];
   if (profile.role === "admin") nav.push(["/admin", "← Admin dashboard"]);
   return (
-    <Shell area="Content manager" nav={nav} name={profile.full_name || profile.email || "Manager"}>
+    <Shell search="/manager/search" area="Content manager" nav={nav} name={profile.full_name || profile.email || "Manager"}>
       {children}
     </Shell>
   );

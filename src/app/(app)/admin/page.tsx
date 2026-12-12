@@ -3,9 +3,12 @@ import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageTitle, Stat, Status, paise, when } from "@/components/app/ui";
 import { findEnquiries } from "@/lib/enquiry-query";
+import { contentHealth } from "@/lib/content-health";
+import HealthList from "@/components/app/HealthList";
 
 export const metadata: Metadata = { title: "Admin dashboard" };
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
+const istDay = (plusDays = 0) => new Date(Date.now() + 5.5 * 3600e3 + plusDays * 864e5).toISOString().slice(0, 10);
 
 export default async function AdminHome() {
   const { profile } = await requireAdmin();
@@ -26,11 +29,16 @@ export default async function AdminHome() {
     sb.from("courses").select("id, title, published").order("sort_order").then((r) => r.data ?? []),
     count(sb.from("enquiries").select("id", { count: "exact", head: true }).eq("status", "new").lt("created_at", daysAgo(1))),
   ]);
-  const [dueLeads, sourceRows, paidSplit] = await Promise.all([
+  const week = istDay(7);
+  const [dueLeads, sourceRows, paidSplit, { data: fees }, { data: starting }] = await Promise.all([
     findEnquiries({ due: "1" }, 8, profile.id),
     sb.from("enquiries").select("channel, status").gte("created_at", daysAgo(90)).then((r) => r.data ?? []),
     sb.from("payments").select("amount, provider").eq("status", "paid").gte("paid_at", d30).then((r) => r.data ?? []),
+    sb.from("instalments").select("amount, due_on").is("payment_id", null).lte("due_on", week),
+    sb.from("batches").select("id, name, starts_on, courses(title)").gte("starts_on", istDay()).lte("starts_on", week).order("starts_on"),
   ]);
+  const feeDue = (fees ?? []).reduce((a, f) => a + f.amount, 0);
+  const issues = await contentHealth("/admin");
   const manual30 = paidSplit.filter((p) => p.provider === "manual").reduce((a, p) => a + p.amount, 0);
   const sources = Object.entries(sourceRows.reduce<Record<string, { n: number; won: number }>>((acc, r) => {
     const k = r.channel ?? "unknown"; acc[k] ??= { n: 0, won: 0 }; acc[k].n++; if (r.status === "enrolled") acc[k].won++; return acc;
@@ -49,6 +57,13 @@ export default async function AdminHome() {
         <Stat label="Active enrolments" value={enrolments} />
         <Stat label="Revenue" value={paise(revenue)} hint={`${paise(revenue30)} in the last 30 days${manual30 ? ` (${paise(manual30)} manual)` : ""} · ${paid.length} payments`} />
       </div>
+      <section className="card mb-8"><h2 className="mb-3 font-bold text-navy">This week</h2>
+        <div className="grid gap-3 sm:grid-cols-3 text-sm">
+          <a href="/admin/enquiries?due=1" className="rounded-xl bg-mist p-4 hover:ring-2 hover:ring-navy/20"><p className="text-2xl font-bold text-navy">{dueLeads.length}{dueLeads.length === 8 ? "+" : ""}</p><p className="text-slate-600">leads to follow up</p></a>
+          <a href="/admin/dues" className="rounded-xl bg-mist p-4 hover:ring-2 hover:ring-navy/20"><p className="text-2xl font-bold text-navy">{paise(feeDue)}</p><p className="text-slate-600">{fees?.length ?? 0} fee instalment{fees?.length === 1 ? "" : "s"} due or overdue</p></a>
+          <a href="/admin/batches" className="rounded-xl bg-mist p-4 hover:ring-2 hover:ring-navy/20"><p className="text-2xl font-bold text-navy">{starting?.length ?? 0}</p><p className="text-slate-600">{starting?.length ? `batch${starting.length === 1 ? "" : "es"} starting: ${starting.map((b) => `${b.courses?.title} (${b.starts_on.slice(5)})`).join(", ")}` : "batches starting"}</p></a>
+        </div>
+      </section>
       <div className="mb-8 grid gap-6 xl:grid-cols-2">
         <section className="card p-0"><div className="flex items-center justify-between px-5 pt-5"><h2 className="font-bold text-navy">Follow up today</h2>
           <a className="text-sm text-brand-600 underline" href="/admin/enquiries?due=1">All due</a></div>
@@ -81,6 +96,8 @@ export default async function AdminHome() {
           <table className="table mt-2"><tbody>{recentPay.map((p) => <tr key={p.id}><td><p className="font-medium">{p.profiles?.full_name || p.profiles?.email}</p><p className="muted">{p.courses?.title}</p></td><td>{paise(p.amount)}</td><td><Status s={p.status} /></td><td className="whitespace-nowrap text-slate-500">{when(p.created_at)}</td></tr>)}</tbody></table>
           {!recentPay.length ? <p className="muted p-5">No payments yet.</p> : null}</section>
       </div>
+      <section className="card mt-6"><h2 className="mb-3 font-bold text-navy">Website content health {issues.length ? <span className="pill ml-1 bg-amber-50 text-amber-800">{issues.length} to fix</span> : null}</h2>
+        <HealthList issues={issues} limit={8} /></section>
     </>
   );
 }

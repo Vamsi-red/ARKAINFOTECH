@@ -14,7 +14,8 @@
     "create-admin": "node --env-file=.env.local scripts/create-admin.mjs",
     "dev:localdb": "sh -c 'set -a; . ./.env.localdb.bak; set +a; exec next dev -p 3245'",
     "check:markdown": "node --experimental-strip-types --no-warnings scripts/check-markdown.mts",
-    "check:attribution": "node --experimental-strip-types --no-warnings scripts/check-attribution.mts"
+    "check:attribution": "node --experimental-strip-types --no-warnings scripts/check-attribution.mts",
+    "check:templates": "node --experimental-strip-types --no-warnings scripts/check-templates.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

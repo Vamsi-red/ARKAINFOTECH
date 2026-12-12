@@ -30,5 +30,20 @@ export async function GET(req: NextRequest) {
       "Your course materials are ready in the student portal. See you in class!",
     ], { label: "Open my course", url: `${siteUrl()}/portal/courses/${e.courses?.slug}` });
   }
-  return NextResponse.json({ ok: true, followUps: due.length, batchReminders: starting?.length ?? 0 });
+  // 3) Fee instalments: remind the student 2 days before; tell Arka what's overdue.
+  const { data: soon } = await db.from("instalments").select("amount, due_on, profiles!instalments_student_id_fkey(full_name, email), courses(title)")
+    .is("payment_id", null).eq("due_on", inTwo);
+  const money = (p: number) => "₹" + (p / 100).toLocaleString("en-IN");
+  for (const d of soon ?? []) {
+    await sendEmail(d.profiles?.email ?? "", `Fee reminder: ${money(d.amount)} due on ${inTwo}`, [
+      `Hi ${d.profiles?.full_name || "there"},`, `A friendly reminder that your ${d.courses?.title} instalment of ${money(d.amount)} is due on ${inTwo}.`,
+      "Pay by UPI or bank transfer as before and reply with the reference, or message us on WhatsApp. Thank you!",
+    ], { label: "My payments", url: `${siteUrl()}/portal/payments` });
+  }
+  const { data: late } = await db.from("instalments").select("amount").is("payment_id", null).lt("due_on", today);
+  if (late?.length) {
+    await sendEmail(adminInbox(), `${late.length} fee instalment${late.length === 1 ? "" : "s"} overdue (${money(late.reduce((a, d) => a + d.amount, 0))})`,
+      ["Send a reminder from the Dues page."], { label: "Open dues", url: `${siteUrl()}/admin/dues` });
+  }
+  return NextResponse.json({ ok: true, followUps: due.length, batchReminders: starting?.length ?? 0, feeReminders: soon?.length ?? 0, overdueFees: late?.length ?? 0 });
 }

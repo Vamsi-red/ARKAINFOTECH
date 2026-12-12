@@ -219,6 +219,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"instalments": {
+                  Row: {
+                    "amount": number,"course_id": string,"created_at": string,"created_by": string | null,"due_on": string,"id": string,"note": string | null,"payment_id": string | null,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"course_id": string,"created_at"?: string,"created_by"?: string | null,"due_on": string,"id"?: string,"note"?: string | null,"payment_id"?: string | null,"student_id": string
+                  }
+                  Update: {
+                    "amount"?: number,"course_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string,"id"?: string,"note"?: string | null,"payment_id"?: string | null,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "instalments_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "instalments_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "instalments_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "payments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "instalments_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"message_templates": {
+                  Row: {
+                    "body": string,"created_at": string,"id": string,"name": string,"sort_order": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"created_at"?: string,"id"?: string,"name": string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"id"?: string,"name"?: string,"sort_order"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"payments": {
                   Row: {
                     "amount": number,"batch_id": string | null,"coupon_id": string | null,"course_id": string,"created_at": string,"currency": string,"error_code": string | null,"error_description": string | null,"id": string,"list_amount": number | null,"method": string | null,"notes": string | null,"paid_at": string | null,"provider": string,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"receipt_no": number | null,"recorded_by": string | null,"reference": string | null,"status": Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at": string

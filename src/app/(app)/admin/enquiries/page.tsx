@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { findEnquiries, todayIST, type EnquiryFilters } from "@/lib/enquiry-query";
 import { Flash, PageTitle, Status, when } from "@/components/app/ui";
 import LeadBoard, { type BoardLead } from "./LeadBoard";
+import BulkBar from "./BulkBar";
+import { bulkLeads } from "@/app/actions/leads";
 
 export const metadata: Metadata = { title: "Leads" };
 const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"];
@@ -22,6 +24,10 @@ export default async function Leads({ searchParams }: { searchParams: Promise<SP
   const [rows, { data: courses }] = await Promise.all([
     findEnquiries({ ...sp, status: board ? undefined : sp.status }, board ? 300 : 500, profile.id),
     sb.from("courses").select("id, title").order("sort_order"),
+  ]);
+  const [{ data: admins }, { data: templates }] = board ? [{ data: [] }, { data: [] }] : await Promise.all([
+    sb.from("profiles").select("id, full_name, email").eq("role", "admin").order("full_name"),
+    sb.from("message_templates").select("id, name").order("sort_order"),
   ]);
   const today = todayIST(), dayAgo = msAgo(864e5);
   const overdue = (e: (typeof rows)[number]) =>
@@ -56,11 +62,14 @@ export default async function Leads({ searchParams }: { searchParams: Promise<SP
         <div className="flex gap-2"><button className="btn">Filter</button>{qs ? <a className="btn-ghost" href={link(board ? "board" : "list")}>Clear</a> : null}</div>
       </form>
 
-      {board ? <LeadBoard leads={cards} /> : (
-        <div className="card overflow-x-auto p-0"><table className="table">
-          <thead><tr><th>Received</th><th>Lead</th><th>Course</th><th>Source</th><th>Stage</th><th>Owner</th><th>Follow-up</th></tr></thead>
+      {board ? <LeadBoard leads={cards} /> : (<>
+        <BulkBar formId="bulk" admins={(admins ?? []).map((a) => ({ id: a.id, name: a.full_name || a.email || "Admin" }))} templates={templates ?? []} />
+        <form id="bulk" action={bulkLeads}><input type="hidden" name="back" value={`/admin/enquiries?view=list${qs ? `&${qs}` : ""}`} />
+        <div className="card overflow-x-auto p-0 pb-16"><table className="table">
+          <thead><tr><th className="w-8"><span className="sr-only">Select</span></th><th>Received</th><th>Lead</th><th>Course</th><th>Source</th><th>Stage</th><th>Owner</th><th>Follow-up</th></tr></thead>
           <tbody>{rows.map((e) => (
             <tr key={e.id}>
+              <td><input type="checkbox" name="ids" value={e.id} aria-label={`Select ${e.name}`} className="h-4 w-4" /></td>
               <td className="whitespace-nowrap text-slate-500">{when(e.created_at)}</td>
               <td><a className="font-semibold text-navy hover:underline" href={`/admin/enquiries/${e.id}`}>{e.name}</a><p className="text-sm text-slate-500">{e.phone}{e.college ? ` · ${e.college}` : ""}</p></td>
               <td className="text-slate-600">{e.courses?.title ?? e.course_label ?? "-"}</td>
@@ -71,6 +80,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<SP
             </tr>
           ))}</tbody></table>
           {!rows.length ? <p className="muted p-6 text-center">No leads match these filters.</p> : null}</div>
+        </form></>
       )}
     </>
   );

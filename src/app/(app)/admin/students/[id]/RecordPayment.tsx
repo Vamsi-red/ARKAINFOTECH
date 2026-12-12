@@ -6,15 +6,25 @@ type C = { id: string; title: string; fee: number; batches: { id: string; name: 
 const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 
 // Record a UPI / cash / bank payment taken outside Razorpay. Amount defaults to the course fee.
-export default function RecordPayment({ studentId, courses }: { studentId: string; courses: C[] }) {
+type Due = { id: string; course_id: string; amount: number; due_on: string };
+
+export default function RecordPayment({ studentId, courses, dues = [] }: { studentId: string; courses: C[]; dues?: Due[] }) {
   const [course, setCourse] = useState<C | null>(null);
   const [amount, setAmount] = useState("");
+  const [due, setDue] = useState("");
+  const pickCourse = (id: string) => { const c = courses.find((x) => x.id === id) ?? null; setCourse(c); setDue(""); if (c) setAmount(String(c.fee)); };
+  const pickDue = (id: string) => { setDue(id); const d = dues.find((x) => x.id === id); if (d) { setCourse(courses.find((x) => x.id === d.course_id) ?? null); setAmount(String(d.amount / 100)); } };
+  const title = (cid: string) => courses.find((c) => c.id === cid)?.title ?? "";
   return (
     <form action={recordPayment} className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <input type="hidden" name="student_id" value={studentId} />
       <p className="font-bold text-navy sm:col-span-2 lg:col-span-4">Record a payment (UPI, cash, bank transfer)</p>
+      {dues.length ? <label className="block sm:col-span-2 lg:col-span-4"><span className="label">Paying an instalment? (marks it paid)</span>
+        <select className="input" name="instalment_id" value={due} onChange={(e) => pickDue(e.target.value)}>
+          <option value="">No, a separate payment</option>
+          {dues.map((d) => <option key={d.id} value={d.id}>{title(d.course_id)} · ₹{(d.amount / 100).toLocaleString("en-IN")} due {d.due_on}</option>)}</select></label> : null}
       <label className="block lg:col-span-2"><span className="label">Course</span>
-        <select className="input" name="course_id" required defaultValue="" onChange={(e) => { const c = courses.find((x) => x.id === e.target.value) ?? null; setCourse(c); if (c) setAmount(String(c.fee)); }}>
+        <select className="input" name="course_id" required value={course?.id ?? ""} onChange={(e) => pickCourse(e.target.value)}>
           <option value="" disabled>Choose…</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
       <label className="block"><span className="label">Amount received (₹)</span><input className="input" name="amount" type="number" min={1} step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       <label className="block"><span className="label">Method</span><select className="input" name="method" defaultValue="upi">

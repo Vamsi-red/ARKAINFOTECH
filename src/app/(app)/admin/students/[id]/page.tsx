@@ -5,6 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { enrolStudent, setEnrolmentStatus, updateStudent } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
 import RecordPayment from "./RecordPayment";
+import Confirm from "@/components/app/Confirm";
+import WhatsAppPicker from "@/components/app/WhatsAppPicker";
+import { addPlan, deleteInstalment } from "@/app/actions/instalments";
+import { messageContext } from "@/lib/messaging";
+import { todayIST } from "@/lib/enquiry-query";
 
 export const metadata: Metadata = { title: "Student" };
 
@@ -13,13 +18,16 @@ export default async function Student({ params, searchParams }: { params: Promis
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const sb = await createClient();
-  const [{ data: s }, { data: enrolments }, { data: payments }, { data: courses }] = await Promise.all([
+  const [{ data: s }, { data: enrolments }, { data: payments }, { data: courses }, { data: plan }, msg] = await Promise.all([
     sb.from("profiles").select("*").eq("id", id).maybeSingle(),
     sb.from("enrolments").select("*, courses(title), batches(name)").eq("student_id", id).order("created_at", { ascending: false }),
     sb.from("payments").select("*, courses(title)").eq("student_id", id).order("created_at", { ascending: false }),
     sb.from("courses").select("id, title, fee, batches(id, name, starts_on)").order("sort_order"),
+    sb.from("instalments").select("*, courses(title), payments(receipt_no)").eq("student_id", id).order("due_on"),
+    messageContext(),
   ]);
   if (!s) notFound();
+  const today = todayIST();
   const has = new Set((enrolments ?? []).filter((e) => e.status === "active").map((e) => e.course_id));
   return (
     <>
@@ -54,7 +62,31 @@ export default async function Student({ params, searchParams }: { params: Promis
           </form>
         </section>
       </div>
-      <div className="mt-6"><RecordPayment studentId={s.id} courses={courses ?? []} /></div>
+      <section id="instalments" className="card mt-6 scroll-mt-6">
+        <h2 className="mb-3 font-bold text-navy">Fee instalments</h2>
+        {plan?.length ? <div className="mb-5 overflow-x-auto"><table className="table"><thead><tr><th>Due</th><th>Course</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+          <tbody>{plan.map((d) => {
+            const late = !d.payment_id && d.due_on < today;
+            return (
+              <tr key={d.id}><td className="whitespace-nowrap">{d.due_on}</td><td>{d.courses?.title}{d.note ? <p className="muted text-xs">{d.note}</p> : null}</td><td>{paise(d.amount)}</td>
+                <td>{d.payment_id ? <a className="pill bg-emerald-50 text-emerald-700" href={`/receipt/${d.payment_id}`} target="_blank" rel="noopener">Paid{d.payments?.receipt_no ? ` · ARKA-${d.payments.receipt_no}` : ""}</a>
+                  : <span className={`pill ${late ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>{late ? "Overdue" : "Due"}</span>}</td>
+                <td className="whitespace-nowrap">{!d.payment_id ? <div className="flex items-center gap-3">
+                  {s.phone ? <WhatsAppPicker compact phone={s.phone} templates={msg.templates} preferred="Payment reminder" vars={msg.vars({ name: s.full_name, courseId: d.course_id, dueAmount: d.amount, dueOn: d.due_on })} /> : null}
+                  <form action={deleteInstalment}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="student_id" value={s.id} /><Confirm message="Remove this instalment?" className="text-sm text-red-600 underline">Remove</Confirm></form>
+                </div> : null}</td></tr>);
+          })}</tbody></table></div> : <p className="muted mb-4">No instalments. Add a plan if this student pays in parts.</p>}
+        <form action={addPlan} className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-5">
+          <input type="hidden" name="student_id" value={s.id} />
+          <label className="block lg:col-span-2"><span className="label">Course</span><select className="input" name="course_id" required defaultValue=""><option value="" disabled>Choose…</option>{(courses ?? []).map((c) => <option key={c.id} value={c.id}>{c.title} (₹{c.fee.toLocaleString("en-IN")})</option>)}</select></label>
+          <label className="block"><span className="label">Amount still to pay (₹)</span><input className="input" name="total" type="number" min={1} step="1" required /></label>
+          <label className="block"><span className="label">Split into</span><select className="input" name="parts" defaultValue="2">{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? "1 payment" : `${n} monthly`}</option>)}</select></label>
+          <label className="block"><span className="label">First due on</span><input className="input" name="first_due" type="date" required /></label>
+          <label className="block sm:col-span-2 lg:col-span-4"><span className="label">Note (optional)</span><input className="input" name="note" maxLength={200} placeholder="e.g. Balance after ₹3,000 advance" /></label>
+          <div className="self-end"><button className="btn w-full">Add instalments</button></div>
+        </form>
+      </section>
+      <div className="mt-6"><RecordPayment studentId={s.id} courses={courses ?? []} dues={(plan ?? []).filter((d) => !d.payment_id).map((d) => ({ id: d.id, course_id: d.course_id, amount: d.amount, due_on: d.due_on }))} /></div>
       <section className="card mt-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Payments</h2>
         <table className="table mt-2"><thead><tr><th>Date</th><th>Course</th><th>Amount</th><th>Status</th><th>How</th><th>Receipt</th></tr></thead>
           <tbody>{(payments ?? []).map((p) => <tr key={p.id}><td>{when(p.paid_at ?? p.created_at)}</td><td>{p.courses?.title}</td><td>{paise(p.amount)}</td><td><Status s={p.status} /></td>

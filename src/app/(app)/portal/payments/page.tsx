@@ -8,13 +8,17 @@ export const metadata: Metadata = { title: "Payments" };
 export default async function Payments() {
   const { profile } = await requireStudent();
   const sb = await createClient();
-  const [{ data: payments }, { data: enrolments }] = await Promise.all([
+  const [{ data: payments }, { data: enrolments }, { data: dues }] = await Promise.all([
     sb.from("payments").select("*, courses(title, slug)").eq("student_id", profile.id).order("created_at", { ascending: false }),
     sb.from("enrolments").select("*, courses(title)").eq("student_id", profile.id).order("created_at", { ascending: false }),
+    sb.from("instalments").select("id, amount, due_on, courses(title)").eq("student_id", profile.id).is("payment_id", null).order("due_on"),
   ]);
   return (
     <>
       <PageTitle title="Payments & enrolments" sub="Your payment history and enrolment record." />
+      {dues?.length ? <section className="card mb-6"><h2 className="mb-3 font-bold text-navy">Upcoming fee instalments</h2>
+        <ul className="divide-y divide-line">{dues.map((d) => <li key={d.id} className="flex flex-wrap justify-between gap-2 py-2.5 text-sm"><span>{d.courses?.title}</span><span><b>{paise(d.amount)}</b> due {when(d.due_on + "T12:00:00+05:30").split(",")[0]}</span></li>)}</ul>
+        <p className="muted mt-3 text-xs">Pay by UPI or bank transfer as agreed and send the reference to Arka on WhatsApp. Your receipt appears here once it&apos;s recorded.</p></section> : null}
       <h2 className="mb-3 text-lg font-bold text-navy">Payment history</h2>
       {payments?.length ? (
         <div className="card mb-10 overflow-x-auto p-0"><table className="table">

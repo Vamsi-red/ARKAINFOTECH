@@ -28,8 +28,7 @@ export async function startCheckout(slug: string, batchId: string | null, code: 
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return { ok: false, error: "Please sign in again." };
-  const { data: me } = await sb.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  if (!paymentsOpenFor(me?.role)) return { ok: false, error: "Online payments are not switched on yet. Please enrol via WhatsApp for now." };
+  if (!paymentsOpenFor()) return { ok: false, error: "Online payments are not switched on yet. Please enrol via WhatsApp for now." };
 
   const [{ data: course }, { data: profile }] = await Promise.all([
     sb.from("courses").select("id, title, slug, fee, published").eq("slug", slug).maybeSingle(),

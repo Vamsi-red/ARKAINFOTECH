@@ -40,8 +40,8 @@ export default async function Checkout({ params, searchParams }: { params: Promi
       </div>
       <div className="card">
         <p className="label">Order summary</p>
-        {razorpayTestMode() && paymentsOpenFor(profile.role) ? <p className="mb-3 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900"><b>Test mode</b> (only staff see this): no real money. Card 4111 1111 1111 1111, any future date and CVV, or UPI success@razorpay.</p> : null}
-        <CheckoutButton slug={course.slug} fee={course.fee} originalFee={course.original_fee} enabled={paymentsOpenFor(profile.role)} title={course.title} email={profile.email ?? ""}
+        {razorpayTestMode() && paymentsOpenFor() ? <p className="mb-3 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900"><b>Test mode:</b> payments are being tested, no real money is taken. Card 4111 1111 1111 1111, any future date and CVV, or UPI success@razorpay.</p> : null}
+        <CheckoutButton slug={course.slug} fee={course.fee} originalFee={course.original_fee} enabled={paymentsOpenFor()} title={course.title} email={profile.email ?? ""}
           batches={batches} initialBatch={sp.batch} initialCode={sp.code} initialApplied={initialApplied} initialCodeError={pre && !pre.ok ? pre.error : null}
           whatsapp={whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hi Arka Infotech, I would like to enrol in ${course.title} (${inr(course.fee)}).`)}` : ""} />
         <p className="mt-4 text-center text-xs text-slate-400">Payments processed by Razorpay. We never see your card or UPI details.</p>

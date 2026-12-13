@@ -7,8 +7,9 @@ const keySecret = () => process.env.RAZORPAY_KEY_SECRET ?? "";
 
 export const razorpayConfigured = () => !!keyId() && !!keySecret();
 export const razorpayTestMode = () => keyId().startsWith("rzp_test_");
-// Test keys on the live site: only admins/managers can pay, so visitors can't enrol free with a test card.
-export const paymentsOpenFor = (role: string | null | undefined) => razorpayConfigured() && (!razorpayTestMode() || role === "admin" || role === "manager");
+// Open to everyone signed in, test keys included (owner asked to test as a student on the live site).
+// ponytail: while test keys are in, anyone can "pay" with a test card and get enrolled; switch to rzp_live_ keys soon and delete test enrolments.
+export const paymentsOpenFor = () => razorpayConfigured();
 export const publicKeyId = () => keyId();
 
 export type RazorpayOrder = { id: string; amount: number; currency: string; status: string };

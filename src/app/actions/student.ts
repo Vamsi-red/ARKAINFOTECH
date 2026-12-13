@@ -33,3 +33,16 @@ export async function changePassword(_p: FormState, form: FormData): Promise<For
   const { error } = await sb.auth.updateUser({ password });
   return error ? { error: error.message } : { ok: "Password updated." };
 }
+
+// Checkout asks for a phone right on the page (Google sign-ups have none), then reloads checkout.
+export async function addPhoneAndContinue(form: FormData) {
+  const { profile } = await requireStudent();
+  const back = String(form.get("back") ?? "");
+  const to = /^\/checkout\/[a-z0-9-]+(\?[\w=&%-]*)?$/.test(back) ? back : "/portal";
+  const phone = schema.shape.phone.safeParse(form.get("phone"));
+  if (!phone.success) redirect(`${to}${to.includes("?") ? "&" : "?"}phone_error=1`);
+  const sb = await createClient();
+  await sb.from("profiles").update({ phone: phone.data }).eq("id", profile.id);
+  revalidatePath("/portal", "layout");
+  redirect(to);
+}

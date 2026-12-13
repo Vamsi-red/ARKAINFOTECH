@@ -40,8 +40,8 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
         <Reorder table="courses" base={base} title="Course order on the website" items={(courses ?? []).map((c) => ({ id: c.id, label: c.title, sub: c.published ? undefined : "draft" }))} />
         <Reorder table="tracks" base={base} title="Track order (menu & home)" items={(tracks ?? []).map((t) => ({ id: t.slug, label: t.name }))} />
       </div>
-      <h2 className="mb-3 text-lg font-bold text-navy">Tracks</h2>
-      <p className="muted mb-4">Each track has its own page (e.g. /data-science) and menu entry.</p>
+      <h2 id="tracks" className="mb-3 scroll-mt-6 text-lg font-bold text-navy">Tracks</h2>
+      <p className="muted mb-4">Tracks group your courses (e.g. Data Science, DevOps). Each one gets its own page (e.g. /data-science) and website menu entry, and appears in the Track list on the course form. Fill the empty card to add a new track.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         {[...(tracks ?? []), null].map((t, i) => (
           <form key={t?.slug ?? "new"} action={saveTrack} className="card grid gap-3 sm:grid-cols-2"><input type="hidden" name="base" value={base} />

@@ -18,7 +18,8 @@ export default function CourseForm({ course, tracks, trainers, assigned, base }:
       {course ? <input type="hidden" name="id" value={course.id} /> : null}
       <F label="Course title *" wide><input className="input" name="title" required defaultValue={course?.title} maxLength={160} /></F>
       <F label="URL slug (auto from title if empty)"><input className="input" name="slug" defaultValue={course?.slug} pattern="[a-z0-9\-]+" placeholder="data-science-self-paced" /></F>
-      <F label="Track *"><select className="input" name="track" required defaultValue={course?.track}>{tracks.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}</select></F>
+      <F label="Track *"><select className="input" name="track" required defaultValue={course?.track}>{tracks.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}</select>
+        <a className="mt-1 inline-block text-xs text-brand-600 underline" href={`${base}/courses#tracks`} target="_blank" rel="noopener">Add or edit tracks</a></F>
       <F label="Mode *"><input className="input" name="mode" required defaultValue={course?.mode ?? "Self-Paced"} list="modes" /><datalist id="modes"><option value="Self-Paced" /><option value="Mentor-Led" /></datalist></F>
       <F label="Duration (e.g. 8 weeks)"><input className="input" name="duration" defaultValue={course?.duration} maxLength={80} /></F>
       <F label="Fee in ₹ (what students pay) *"><input className="input" name="fee" type="number" min={0} step={1} required defaultValue={course?.fee} /></F>

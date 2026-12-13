@@ -4,7 +4,7 @@ import { requireStudent } from "@/lib/auth";
 import { after } from "next/server";
 import { noteCheckout } from "@/lib/hot-lead";
 import { createClient } from "@/lib/supabase/server";
-import { razorpayConfigured } from "@/lib/razorpay";
+import { paymentsOpenFor, razorpayTestMode } from "@/lib/razorpay";
 import { inr } from "@/components/app/ui";
 import CheckoutButton from "./CheckoutButton";
 import { batchLabel, upcomingBatches } from "@/lib/sales";
@@ -40,7 +40,8 @@ export default async function Checkout({ params, searchParams }: { params: Promi
       </div>
       <div className="card">
         <p className="label">Order summary</p>
-        <CheckoutButton slug={course.slug} fee={course.fee} originalFee={course.original_fee} enabled={razorpayConfigured()} title={course.title} email={profile.email ?? ""}
+        {razorpayTestMode() && paymentsOpenFor(profile.role) ? <p className="mb-3 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900"><b>Test mode</b> (only staff see this): no real money. Card 4111 1111 1111 1111, any future date and CVV, or UPI success@razorpay.</p> : null}
+        <CheckoutButton slug={course.slug} fee={course.fee} originalFee={course.original_fee} enabled={paymentsOpenFor(profile.role)} title={course.title} email={profile.email ?? ""}
           batches={batches} initialBatch={sp.batch} initialCode={sp.code} initialApplied={initialApplied} initialCodeError={pre && !pre.ok ? pre.error : null}
           whatsapp={whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hi Arka Infotech, I would like to enrol in ${course.title} (${inr(course.fee)}).`)}` : ""} />
         <p className="mt-4 text-center text-xs text-slate-400">Payments processed by Razorpay. We never see your card or UPI details.</p>

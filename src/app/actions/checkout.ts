@@ -1,7 +1,7 @@
 "use server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createOrder, publicKeyId, razorpayConfigured } from "@/lib/razorpay";
+import { createOrder, paymentsOpenFor, publicKeyId } from "@/lib/razorpay";
 import { quote, upcomingBatches } from "@/lib/sales";
 
 export type CheckoutResult =
@@ -28,7 +28,8 @@ export async function startCheckout(slug: string, batchId: string | null, code: 
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return { ok: false, error: "Please sign in again." };
-  if (!razorpayConfigured()) return { ok: false, error: "Online payments are not switched on yet. Please enrol via WhatsApp for now." };
+  const { data: me } = await sb.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (!paymentsOpenFor(me?.role)) return { ok: false, error: "Online payments are not switched on yet. Please enrol via WhatsApp for now." };
 
   const [{ data: course }, { data: profile }] = await Promise.all([
     sb.from("courses").select("id, title, slug, fee, published").eq("slug", slug).maybeSingle(),

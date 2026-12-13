@@ -6,6 +6,7 @@ import SiteEffects from "@/components/site/SiteEffects";
 import Analytics from "@/components/Analytics";
 import Script from "next/script";
 import OfferPopupSlot from "@/components/site/OfferPopupSlot";
+import AskArkaSlot from "@/components/site/AskArkaSlot";
 import Attribution from "@/components/site/Attribution";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3243";
@@ -33,6 +34,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <Footer />
         <SiteEffects />
         <OfferPopupSlot />
+        <AskArkaSlot />
         <Attribution />
         <Analytics />
       </body>

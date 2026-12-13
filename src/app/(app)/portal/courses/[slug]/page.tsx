@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { Flash, PageTitle } from "@/components/app/ui";
 import { progressOf } from "@/lib/progress-core";
 import { completionRule } from "@/lib/progress";
@@ -31,7 +32,8 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
   // their batch: classes, attendance, assignments, progress
   const now = nowIso();
   const [{ data: batch }, { data: sessions }, { data: tasks }] = bid ? await Promise.all([
-    sb.from("batches").select("name, starts_on, ends_on, schedule, group_url").eq("id", bid).maybeSingle(),
+    // their own batch (enrolment checked above), even when it's hidden from the website, e.g. running or full
+    createAdminClient().from("batches").select("name, starts_on, ends_on, schedule, group_url").eq("id", bid).maybeSingle(),
     sb.from("class_sessions").select("id, starts_at, minutes, title, meet_url, recording_url, notes").eq("batch_id", bid).order("starts_at"),
     sb.from("assignments").select("id, title, instructions, due_on").eq("batch_id", bid).order("created_at"),
   ]) : [{ data: null }, { data: [] }, { data: [] }];

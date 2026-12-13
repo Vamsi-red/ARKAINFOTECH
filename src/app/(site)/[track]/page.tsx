@@ -1,3 +1,5 @@
+import TrackOnMount from "@/components/TrackOnMount";
+import { courseItem } from "@/lib/analytics";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCourses, getTracks, inr, modules } from "@/lib/catalog";
@@ -25,6 +27,7 @@ export default async function TrackPage({ params }: P) {
   const mods = list[0] ? modules(list[0]) : [];
   return (
     <>
+      <TrackOnMount event="view_item_list" params={{ item_list_name: t.slug, items: list.map((c) => courseItem(c, t.name)) }} />
       <Crumbs items={[["Courses", "/courses"], [t.name]]} />
       <PhotoHead eyebrow={t.name} title={`${t.name} training`} lede={t.lede} img={t.image_url ?? ""}>
         <a className="btn y" href="#options">See courses</a><WaBtn href={waHello(contact)} cls="white" />

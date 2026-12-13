@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { track } from "@/components/Analytics";
+import { trackEvent as track } from "@/lib/analytics";
 
 export type Kb = {
   courses: { title: string; href: string; fee: string; was: string; mode: string; duration: string; track: string; summary: string }[];
@@ -74,34 +74,37 @@ export default function AskArka({ kb }: { kb: Kb }) {
   const [q, setQ] = useState("");
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs, open]);
-  useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
+  const sent = useRef(0);
+  const toggle = (to: boolean) => setOpen((o) => { if (o !== to) track(to ? "chat_open" : "chat_close", { message_count: sent.current }); return to; });
+  useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && toggle(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
   const ask = (text: string, chip = false) => {
     const t = text.trim().slice(0, 300); if (!t) return;
     const a = answer(t, kb);
     // the question itself is not sent (it may hold a name or number); only whether it was a button and whether we could answer
-    track("ask_arka_question", { via: chip ? "button" : "typed", answered: !a.text.startsWith("I'm not sure"), topic: chip ? t : "" });
+    sent.current++;
+    track("chat_message_sent", { message_count: sent.current, via: chip ? "button" : "typed", answered: !a.text.startsWith("I'm not sure"), topic: chip ? t : "" });
     setMsgs((m) => [...m, { from: "me", text: t }, a]); setQ("");
   };
   const chips = ["Courses and fees", "Next batch dates", "Placements", "Self-paced vs mentor-led", "Talk to someone"];
 
   return (
     <>
-      <button className="ask-fab" onClick={() => { if (!open) track("ask_arka_open"); setOpen((o) => !o); }} aria-expanded={open} aria-controls="ask-arka">
+      <button className="ask-fab" onClick={() => toggle(!open)} aria-expanded={open} aria-controls="ask-arka">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>{open ? "Close" : "Ask Arka"}
       </button>
       {open ? (
         <section id="ask-arka" className="ask-box" role="dialog" aria-label="Ask Arka helper">
-          <header><b>Ask Arka</b><span>Instant answers from our website</span><button onClick={() => setOpen(false)} aria-label="Close helper">✕</button></header>
+          <header><b>Ask Arka</b><span>Instant answers from our website</span><button onClick={() => toggle(false)} aria-label="Close helper">✕</button></header>
           <div className="ask-log" aria-live="polite">
             {msgs.map((m, i) => (
               <div key={i} className={`ask-msg ${m.from}`}><p>{m.text}</p>
-                {m.links?.length ? <div className="ask-links">{m.links.map((l) => <a key={l.href + l.label} href={l.href} {...(l.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}>{l.label} →</a>)}</div> : null}
+                {m.links?.length ? <div className="ask-links">{m.links.map((l) => <a key={l.href + l.label} href={l.href} onClick={() => track("chat_cta_click", { cta: l.label })} {...(l.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}>{l.label} →</a>)}</div> : null}
               </div>))}
             <div ref={end} />
           </div>
           <div className="ask-chips">{chips.map((c) => <button key={c} onClick={() => ask(c, true)}>{c}</button>)}</div>
           <form onSubmit={(e) => { e.preventDefault(); ask(q); }}>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type your question…" aria-label="Your question" maxLength={300} />
+            <input data-clarity-mask="true" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type your question…" aria-label="Your question" maxLength={300} />
             <button aria-label="Send">➤</button>
           </form>
         </section>

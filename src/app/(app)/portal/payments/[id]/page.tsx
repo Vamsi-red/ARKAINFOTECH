@@ -4,6 +4,7 @@ import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Status, paise, when } from "@/components/app/ui";
 import PurchaseEvent from "@/components/app/PurchaseEvent";
+import { courseItem } from "@/lib/analytics";
 import AutoRefresh from "@/components/app/AutoRefresh";
 
 export const metadata: Metadata = { title: "Payment status" };
@@ -12,7 +13,7 @@ export default async function PaymentStatus({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const { profile } = await requireStudent();
   const sb = await createClient();
-  const { data: p } = await sb.from("payments").select("*, courses(title, slug)").eq("id", id).eq("student_id", profile.id).maybeSingle();
+  const { data: p } = await sb.from("payments").select("*, courses(title, slug, mode, track, fee)").eq("id", id).eq("student_id", profile.id).maybeSingle();
   if (!p) notFound();
   const paid = p.status === "paid", failed = p.status === "failed";
   return (
@@ -38,7 +39,7 @@ export default async function PaymentStatus({ params }: { params: Promise<{ id: 
           <a className="btn-ghost" href="/portal/payments">All payments</a>
         </div>
       </div>
-      {paid ? <PurchaseEvent id={p.id} value={p.amount / 100} item={p.courses?.title ?? ""} /> : null}
+      {paid ? <PurchaseEvent id={p.id} value={p.amount / 100} item={p.courses ? { ...courseItem(p.courses), price: p.amount / 100 } : null} /> : null}
       {!paid && !failed ? <AutoRefresh seconds={4} /> : null}
     </div>
   );

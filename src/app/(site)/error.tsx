@@ -1,7 +1,10 @@
 "use client";
+import { useEffect } from "react";
+import { trackEvent } from "@/lib/analytics";
 
 // Shown if a public page fails to load (e.g. the database is briefly unreachable).
-export default function SiteError({ reset }: { error: Error; reset: () => void }) {
+export default function SiteError({ error, reset }: { error: Error; reset: () => void }) {
+  useEffect(() => { trackEvent("js_error", { message: String(error?.message ?? "error").slice(0, 100), page: location.pathname, boundary: true }); }, [error]);
   return (
     <section className="ph wrap" style={{ paddingTop: 160 }}>
       <h1 className="reveal in" style={{ fontSize: 44 }}>Something went wrong</h1>

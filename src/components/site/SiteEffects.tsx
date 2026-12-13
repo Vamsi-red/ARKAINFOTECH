@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import { trackEvent } from "@/lib/analytics";
 
 // The animations and widgets of the original static Arka site, run once per page load.
 // Public pages use plain <a> links (full page loads), exactly like the static site did.
@@ -197,6 +198,10 @@ function init() {
       $("#rc")!.textContent = t ? `${hits.length} results for “${input.value}”` : "Type to search every page";
       results.innerHTML = hits.slice(0, 60).map((p) => `<a href="${esc(p.u)}"><b>${esc(p.t)}</b><small>${esc(p.d)}</small></a>`).join("");
     };
-    input.oninput = run; run();
+    // GA4 "search": once on arrival with ?s=, then after the visitor stops typing for 1.2 s
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const report = () => { const term = input.value.trim(); if (term.length > 1) trackEvent("search", { search_term: term.slice(0, 100), results: results.children.length }); };
+    input.oninput = () => { run(); clearTimeout(timer); timer = setTimeout(report, 1200); };
+    run(); report();
   }
 }

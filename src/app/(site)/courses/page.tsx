@@ -1,3 +1,5 @@
+import TrackOnMount from "@/components/TrackOnMount";
+import { courseItem } from "@/lib/analytics";
 import type { Metadata } from "next";
 import { getCourses, getTracks, inr } from "@/lib/catalog";
 import { getContent } from "@/lib/content";
@@ -17,6 +19,7 @@ export default async function Courses({ searchParams }: { searchParams: Promise<
       <PhotoHead eyebrow="Courses" title="Industry-ready courses" lede="Pick Data Science or DevOps, and learn self-paced or live with a mentor. Buy online and start learning straight away." img="https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=2000&q=80">
         <a className="btn y" href="#programs">Browse courses</a><a className="btn white" href="#compare">Compare modes</a>
       </PhotoHead>
+      <TrackOnMount event="view_item_list" params={{ item_list_name: "all_courses", items: courses.map((c) => courseItem(c, trackName(c.track))) }} />
       <section className="pad wrap" id="programs">
         <SecHead eyebrow="Special offer" title="Choose your track" />
         <div className="cpd-layout">
@@ -29,7 +32,8 @@ export default async function Courses({ searchParams }: { searchParams: Promise<
             <p className="count" style={{ textAlign: "left", margin: "0 0 16px" }} />
             <div className="cpd-list">
               {courses.map((c) => (
-                <a className="cpd" href={`/courses/${c.slug}${code ? `?code=${code}` : ""}`} key={c.id} data-area={c.track} data-type={c.mode}>
+                <a className="cpd" href={`/courses/${c.slug}${code ? `?code=${code}` : ""}`} key={c.id} data-area={c.track} data-type={c.mode}
+                  data-track="select_item" data-track-item_list_name="all_courses" data-track-item={JSON.stringify(courseItem(c, trackName(c.track)))}>
                   <div><div className="meta" style={{ marginBottom: 8 }}>{trackName(c.track)} · {c.mode}{c.duration ? ` · ${c.duration}` : ""}</div><h3>{c.title}</h3>
                     <p className="muted" style={{ margin: "6px 0 10px" }}>{c.summary}</p>
                     <div className="info">{c.included.map((i) => <span key={i}>{i}</span>)}{c.skills.map((s) => <span key={s} hidden>{s}</span>)}</div></div>

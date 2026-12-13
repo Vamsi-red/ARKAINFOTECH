@@ -2,7 +2,7 @@
 import Turnstile from "@/components/Turnstile";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { submitEnquiry, type EnquiryState } from "@/app/actions/enquiry";
-import { track } from "@/components/Analytics";
+import { trackEvent as track } from "@/lib/analytics";
 import type { OfferPopup as Offer } from "@/lib/content";
 
 const KEY = "arka-offer-seen";
@@ -56,7 +56,7 @@ export default function OfferPopup({ offer, courses, whatsapp }: { offer: Offer;
     return () => { clearInterval(t); removeEventListener("keydown", esc); document.documentElement.style.overflow = ""; };
   }, [open]);
 
-  useEffect(() => { if (state?.ok) { localStorage.setItem(KEY, String(Date.now())); track("generate_lead", { lead_type: "offer_popup" }); } }, [state]);
+  useEffect(() => { if (state?.ok) { localStorage.setItem(KEY, String(Date.now())); track("generate_lead", { form_name: "offer_popup", course_interest: "offer" }); } }, [state]);
 
   if (!open || (ends && now > ends)) return null;
   const code = offer.code.trim().toUpperCase();
@@ -91,12 +91,12 @@ export default function OfferPopup({ offer, courses, whatsapp }: { offer: Offer;
               {whatsapp ? <a className="offer-wa" href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hi Arka Infotech, I just claimed the "${offer.title}" offer${state.courseLabel ? ` for ${state.courseLabel}` : ""}.`)}`} target="_blank" rel="noopener">Or chat with us on WhatsApp →</a> : null}
             </div>
           ) : (
-            <form action={action} className="offer-form">
+            <form action={action} className="offer-form" data-form-name="offer_popup">
               <input type="hidden" name="source" value="offer" />
               <input type="hidden" name="message" value={`Claimed popup offer: ${offer.title}${code ? ` (${code})` : ""}`} />
-              <input ref={first} name="name" required maxLength={120} placeholder="Your full name *" aria-label="Your full name" autoComplete="name" />
-              <input name="phone" type="tel" required pattern="[0-9+ \-]{10,15}" maxLength={15} placeholder="10-digit mobile number *" aria-label="Mobile number" autoComplete="tel" />
-              <input name="email" type="email" required maxLength={200} placeholder="Email address *" aria-label="Email address" autoComplete="email" />
+              <input data-clarity-mask="true" ref={first} name="name" required maxLength={120} placeholder="Your full name *" aria-label="Your full name" autoComplete="name" />
+              <input data-clarity-mask="true" name="phone" type="tel" required pattern="[0-9+ \-]{10,15}" maxLength={15} placeholder="10-digit mobile number *" aria-label="Mobile number" autoComplete="tel" />
+              <input data-clarity-mask="true" name="email" type="email" required maxLength={200} placeholder="Email address *" aria-label="Email address" autoComplete="email" />
               <select name="course_id" required defaultValue="" aria-label="Interested program">
                 <option value="" disabled>Select interested program *</option>
                 {courses.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}

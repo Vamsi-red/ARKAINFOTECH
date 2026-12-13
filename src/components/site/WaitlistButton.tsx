@@ -16,12 +16,12 @@ export default function WaitlistButton({ courseId, batchName }: { courseId: stri
           <button type="button" className="brochure-x" aria-label="Close" onClick={() => dlg.current?.close()}>✕</button>
           <p className="eyebrow">Waitlist</p><h3>{batchName} is full</h3>
           {state?.ok ? <p className="form-msg ok-msg" role="status"><b>You&apos;re on the list.</b> We&apos;ll message you as soon as the next batch opens or a seat frees up.</p> : (
-            <form action={action} key={JSON.stringify(v)}>
+            <form action={action} key={JSON.stringify(v)} data-form-name="waitlist">
               <input type="hidden" name="course_id" value={courseId} /><input type="hidden" name="source" value="waitlist" />
               <input type="hidden" name="message" value={`Waitlist: ${batchName} was full`} />
-              <label>Name *<input required name="name" autoComplete="name" maxLength={120} defaultValue={v.name} /></label>
-              <label>Phone / WhatsApp *<input required type="tel" name="phone" autoComplete="tel" maxLength={20} defaultValue={v.phone} /></label>
-              <label className="full">Email<input type="email" name="email" autoComplete="email" maxLength={200} defaultValue={v.email} /></label>
+              <label>Name *<input data-clarity-mask="true" required name="name" autoComplete="name" maxLength={120} defaultValue={v.name} /></label>
+              <label>Phone / WhatsApp *<input data-clarity-mask="true" required type="tel" name="phone" autoComplete="tel" maxLength={20} defaultValue={v.phone} /></label>
+              <label className="full">Email<input data-clarity-mask="true" type="email" name="email" autoComplete="email" maxLength={200} defaultValue={v.email} /></label>
               <label className="hp" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
               {state?.error ? <p className="form-msg err-msg" role="alert">{state.error}</p> : null}
               <Turnstile reset={state} />

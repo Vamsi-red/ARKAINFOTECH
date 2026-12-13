@@ -10,6 +10,8 @@ import LeadForm from "@/components/site/LeadForm";
 import BrochureButton from "@/components/site/BrochureButton";
 import WaitlistButton from "@/components/site/WaitlistButton";
 import { batchLabel, upcomingBatches } from "@/lib/sales";
+import TrackOnMount from "@/components/TrackOnMount";
+import { courseItem } from "@/lib/analytics";
 
 type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ code?: string }> };
 
@@ -44,13 +46,15 @@ export default async function CoursePage({ params, searchParams }: P) {
   const track = tracks.find((t) => t.slug === course.track);
   const mentor = course.mode === "Mentor-Led";
   const wa = waLink(contact, `Hi Arka Infotech, I would like to enrol in ${course.title} (${inr(course.fee)}). Please share the next steps.`);
+  const item = JSON.stringify(courseItem(course, track?.name));
   const buy = enrolled
     ? <a className="btn" href={`/portal/courses/${course.slug}`}>Go to my course</a>
-    : <a className="btn" href={checkout(next?.id)}>Buy now · {inr(course.fee)}</a>;
+    : <a className="btn" href={checkout(next?.id)} data-track="add_to_cart" data-track-item={item}>Buy now · {inr(course.fee)}</a>;
 
   return (
     <>
       {draft ? <p className="wrap" style={{ background: "#fff4d6", padding: "10px 16px", borderRadius: 10, marginTop: 16 }}>Draft preview: only the Arka team can see this page. Publish the course to show it to everyone.</p> : null}
+      <TrackOnMount event="view_item" params={{ currency: "INR", value: course.fee, items: [courseItem(course, track?.name)] }} />
       <Crumbs items={[["Courses", "/courses"], [course.title]]} />
       <PageHead eyebrow={`${track?.name ?? course.track} · ${course.mode}`} title={course.title} lede={course.summary}>
         {buy}<WaBtn href={wa} cls="ghost">Enrol via WhatsApp</WaBtn>
@@ -87,7 +91,7 @@ export default async function CoursePage({ params, searchParams }: P) {
           <div className="cc">{batches.map((b) => (
             <div className="c rise" key={b.id}><h3>{b.name}</h3><p>{batchLabel(b).split(" · ")[1]}</p>{b.schedule ? <p>{b.schedule}</p> : null}
               <p><b style={{ color: b.seats_left !== null && b.seats_left <= 5 ? "#c0262d" : undefined }}>{b.seats_left === null ? "Seats open" : b.seats_left === 0 ? "Batch full" : `${b.seats_left} seats left`}</b></p>
-              {b.seats_left !== 0 && !enrolled ? <a className="link" href={checkout(b.id)}>Book this batch</a> : null}
+              {b.seats_left !== 0 && !enrolled ? <a className="link" href={checkout(b.id)} data-track="add_to_cart" data-track-item={item} data-track-batch={b.name}>Book this batch</a> : null}
               {b.seats_left === 0 && !enrolled ? <WaitlistButton courseId={course.id} batchName={b.name} /> : null}</div>
           ))}</div>
         </section>

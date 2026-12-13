@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { previewCode, startCheckout } from "@/app/actions/checkout";
-import { track } from "@/components/Analytics";
+import { trackEvent as track, type courseItem } from "@/lib/analytics";
 
 type RzpResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 type RzpFailure = { error: { code?: string; description?: string; metadata?: { order_id?: string; payment_id?: string } } };
@@ -18,7 +18,7 @@ const loadScript = () => new Promise<boolean>((resolve) => {
 });
 const inr = (n: number) => "₹" + n.toLocaleString("en-IN");
 
-export default function CheckoutButton({ slug, fee, originalFee, enabled, title, email, batches, initialBatch, initialCode, whatsapp, initialApplied, initialCodeError }: {
+export default function CheckoutButton({ item, slug, fee, originalFee, enabled, title, email, batches, initialBatch, initialCode, whatsapp, initialApplied, initialCodeError }: { item: ReturnType<typeof courseItem>;
   slug: string; fee: number; originalFee: number | null; enabled: boolean; title: string; email: string;
   batches: BatchOpt[]; initialBatch?: string; initialCode?: string; whatsapp: string;
   initialApplied?: { code: string; final: number; discount: number; label: string } | null; initialCodeError?: string | null;
@@ -44,10 +44,12 @@ export default function CheckoutButton({ slug, fee, originalFee, enabled, title,
   async function pay() {
     if (batches.length && !batch) { setMsg("All batches are full. Message us on WhatsApp to join the waiting list."); return; }
     setBusy(true); setMsg(null);
-    track("begin_checkout", { currency: "INR", value: total, coupon: applied?.code, items: [{ item_name: title, price: total }] });
+    const items = [{ ...item, price: total, ...(applied?.code ? { coupon: applied.code } : {}) }];
+    track("begin_checkout", { currency: "INR", value: total, coupon: applied?.code, items });
     const [ok, res] = await Promise.all([loadScript(), startCheckout(slug, batch || null, applied?.code ?? null)]);
     if (!res.ok) { setBusy(false); if (res.enrolledSlug) router.push(`/portal/courses/${res.enrolledSlug}`); else setMsg(res.error); return; }
     if (!ok || !window.Razorpay) { setBusy(false); setMsg("Could not load Razorpay. Check your connection and try again."); return; }
+    track("add_payment_info", { currency: "INR", value: total, payment_type: "razorpay", items });
     const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const rzp = new window.Razorpay({
       key: res.keyId, order_id: res.orderId, amount: res.amount, currency: "INR",
@@ -62,7 +64,7 @@ export default function CheckoutButton({ slug, fee, originalFee, enabled, title,
       modal: { ondismiss: () => { track("checkout_cancelled", { course: slug }); setBusy(false); setMsg("Payment cancelled. You can try again whenever you are ready."); } },
     });
     rzp.on("payment.failed", async (r) => {
-      track("payment_failed", { course: slug, reason: r.error.code });
+      track("payment_failed", { course: slug, reason: r.error.code, value: total, currency: "INR" });
       await post("/api/payments/failed", { order_id: res.orderId, payment_id: r.error.metadata?.payment_id ?? null, code: r.error.code, description: r.error.description }).catch(() => null);
       router.push(`/portal/payments/${res.paymentId}`);
     });

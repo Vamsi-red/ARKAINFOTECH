@@ -1,6 +1,9 @@
 "use client";
+import { useEffect } from "react";
+import { trackEvent } from "@/lib/analytics";
 
-export default function AppError({ reset }: { error: Error; reset: () => void }) {
+export default function AppError({ error, reset }: { error: Error; reset: () => void }) {
+  useEffect(() => { trackEvent("js_error", { message: String(error?.message ?? "error").slice(0, 100), page: location.pathname, boundary: true }); }, [error]);
   return (
     <div className="mx-auto max-w-md px-6 py-24 text-center">
       <h1 className="h1">Something went wrong</h1>

@@ -3,7 +3,7 @@ import "./site.css";
 import { jakarta } from "@/lib/fonts";
 import { Header, Footer, Symbols } from "@/components/site/Chrome";
 import SiteEffects from "@/components/site/SiteEffects";
-import Analytics from "@/components/Analytics";
+import AnalyticsSlot from "@/components/AnalyticsSlot";
 import Script from "next/script";
 import OfferPopupSlot from "@/components/site/OfferPopupSlot";
 import AskArkaSlot from "@/components/site/AskArkaSlot";
@@ -36,7 +36,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
         <OfferPopupSlot />
         <AskArkaSlot />
         <Attribution />
-        <Analytics />
+        <AnalyticsSlot />
       </body>
     </html>
   );

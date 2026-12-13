@@ -14,13 +14,13 @@ export default function ProfileForm({ name, phone, email, next = "" }: { name: s
       <form action={a1} className="card space-y-4">
         <h2 className="font-bold text-navy">Your details</h2><input type="hidden" name="next" value={next} />
         <label className="block"><span className="label">Email</span><input className="input bg-mist" value={email} disabled /></label>
-        <label className="block"><span className="label">Full name</span><input className="input" name="full_name" defaultValue={name} required maxLength={120} /></label>
-        <label className="block"><span className="label">Phone / WhatsApp</span><input className="input" name="phone" type="tel" defaultValue={phone} required maxLength={20} /></label>
+        <label className="block"><span className="label">Full name</span><input data-clarity-mask="true" className="input" name="full_name" defaultValue={name} required maxLength={120} /></label>
+        <label className="block"><span className="label">Phone / WhatsApp</span><input data-clarity-mask="true" className="input" name="phone" type="tel" defaultValue={phone} required maxLength={20} /></label>
         <Msg s={s1} /><button className="btn" disabled={p1}>{p1 ? "Saving…" : "Save details"}</button>
       </form>
       <form action={a2} className="card space-y-4">
         <h2 className="font-bold text-navy">Change password</h2>
-        <label className="block"><span className="label">New password</span><input className="input" name="password" type="password" minLength={8} required autoComplete="new-password" /></label>
+        <label className="block"><span className="label">New password</span><input data-clarity-mask="true" className="input" name="password" type="password" minLength={8} required autoComplete="new-password" /></label>
         <label className="block"><span className="label">Confirm password</span><input className="input" name="confirm" type="password" minLength={8} required autoComplete="new-password" /></label>
         <Msg s={s2} /><button className="btn" disabled={p2}>{p2 ? "Updating…" : "Update password"}</button>
       </form>

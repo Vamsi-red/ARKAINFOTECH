@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { track } from "@/components/Analytics";
 
 // "Continue with Google" via Supabase OAuth. New Google users get a student account automatically.
 export default function GoogleButton({ next, label = "Continue with Google" }: { next?: string; label?: string }) {
@@ -9,7 +8,7 @@ export default function GoogleButton({ next, label = "Continue with Google" }: {
   const [err, setErr] = useState<string | null>(null);
   async function go() {
     setBusy(true); setErr(null);
-    track("login", { method: "google" });
+    sessionStorage.setItem("pending_login", "google"); // counted as login after Google sends them back signed in
     const redirectTo = `${location.origin}/auth/confirm${next ? `?next=${encodeURIComponent(next)}` : ""}`;
     const { error } = await createClient().auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
     if (error) { setBusy(false); setErr("Google sign-in is not available right now. Please use email and password."); }

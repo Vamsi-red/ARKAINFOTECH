@@ -193,9 +193,12 @@ function init() {
     const idx: { u: string; t: string; d: string }[] = JSON.parse(results.dataset.index ?? "[]");
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
     const run = () => {
+      // forgiving match: "fullstack", "full-stack" and "Full Stack" all find Full Stack; every word must appear, any order
+      const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
       const t = input.value.trim().toLowerCase();
-      const hits = t ? idx.filter((p) => (p.t + " " + p.d).toLowerCase().includes(t)) : [];
-      $("#rc")!.textContent = t ? `${hits.length} results for “${input.value}”` : "Type to search every page";
+      const words = t.split(/[^a-z0-9]+/).filter(Boolean);
+      const hits = t ? idx.filter((p) => { const hay = flat(p.t + " " + p.d); return hay.includes(flat(t)) || (words.length > 0 && words.every((w) => hay.includes(w))); }) : [];
+      $("#rc")!.textContent = t ? `${hits.length} result${hits.length === 1 ? "" : "s"} for “${input.value}”` : "Type to search every page";
       results.innerHTML = hits.slice(0, 60).map((p) => `<a href="${esc(p.u)}"><b>${esc(p.t)}</b><small>${esc(p.d)}</small></a>`).join("");
     };
     // GA4 "search": once on arrival with ?s=, then after the visitor stops typing for 1.2 s

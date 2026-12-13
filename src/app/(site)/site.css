@@ -806,3 +806,23 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .ask-box input{flex:1;min-width:0;border:1px solid #dbe2f3;border-radius:10px;padding:10px 12px;font:inherit;font-size:14px}
 .ask-box form button{border:0;background:var(--navy,#0b1f73);color:#fff;border-radius:10px;padding:0 14px;cursor:pointer}
 @media (max-width:560px){.ask-fab{right:12px;bottom:84px;padding:12px}.ask-fab{font-size:0;gap:0}.ask-fab svg{width:22px;height:22px}.ask-box{right:12px;bottom:140px;height:min(520px,calc(100dvh - 230px))}}
+
+/* ---- tidy-ups (Dec 2026) ---- */
+/* feature cards: the tall desktop layout leaves a big empty gap on phones */
+@media (max-width:900px){.cards .card{min-height:0}.card svg{margin-bottom:0}.cards .card:nth-child(n) h3{margin-top:22px}}
+/* bottom quick bar: one line per item, same arrow spacing; scrolls sideways on small screens */
+.quick{max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none}
+.quick::-webkit-scrollbar{display:none}
+.quick a{white-space:nowrap;flex:none;gap:8px}
+.quick a svg{flex:none;width:14px;height:14px}
+/* skills logos: half the previous size */
+.mq .logo-tile{width:100px;height:76px;border-radius:10px}
+.mq .logo-tile.has-logo{gap:6px;font-size:11px}
+.mq .logo-tile.has-logo img{width:28px;height:28px}
+.mq-rows{gap:10px}.mq-track{gap:10px;padding:4px 0 8px}
+@media (max-width:600px){.mq .logo-tile{width:92px;height:70px}.mq .logo-tile.has-logo{font-size:10.5px;gap:5px}.mq .logo-tile.has-logo img{width:24px;height:24px}}
+/* header: account button in the same plain icon style as the others */
+.hdr .acct-btn,.hdr .acct-btn:hover{background:none;color:var(--navy);padding:0;border-radius:0;font-weight:inherit;font-size:15px}
+.hdr .acct-btn svg{width:20px;height:20px}
+.hdr .icon-btn{transition:color .2s}.hdr .icon-btn:hover{color:var(--blue)}
+@media (max-width:900px){.hdr .acct-btn{padding:0;border-radius:0}}

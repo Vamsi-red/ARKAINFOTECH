@@ -59,9 +59,10 @@ export default function CheckoutButton({ slug, fee, originalFee, enabled, title,
         await post("/api/payments/verify", r).catch(() => null);
         router.push(`/portal/payments/${res.paymentId}`);
       },
-      modal: { ondismiss: () => { setBusy(false); setMsg("Payment cancelled. You can try again whenever you are ready."); } },
+      modal: { ondismiss: () => { track("checkout_cancelled", { course: slug }); setBusy(false); setMsg("Payment cancelled. You can try again whenever you are ready."); } },
     });
     rzp.on("payment.failed", async (r) => {
+      track("payment_failed", { course: slug, reason: r.error.code });
       await post("/api/payments/failed", { order_id: res.orderId, payment_id: r.error.metadata?.payment_id ?? null, code: r.error.code, description: r.error.description }).catch(() => null);
       router.push(`/portal/payments/${res.paymentId}`);
     });

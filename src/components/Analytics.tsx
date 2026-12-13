@@ -7,18 +7,31 @@ import { useEffect } from "react";
 const GA = process.env.NEXT_PUBLIC_GA_ID;
 const CLARITY = process.env.NEXT_PUBLIC_CLARITY_ID;
 
-declare global { interface Window { gtag?: (...a: unknown[]) => void; clarity?: unknown } }
+declare global { interface Window { gtag?: (...a: unknown[]) => void; clarity?: (...a: unknown[]) => void } }
 
-// Send a GA4 event (no-op when GA is not configured).
+// Send an event to GA4, and mark the Clarity recording with it so sessions can be filtered by what people did.
 export function track(event: string, params: Record<string, unknown> = {}) {
-  if (typeof window !== "undefined" && window.gtag) window.gtag("event", event, params);
+  if (typeof window === "undefined") return;
+  window.gtag?.("event", event, params);
+  window.clarity?.("event", event);
 }
 
 export default function Analytics() {
   // Staff screens show students' personal data: never record or track them.
-  const staff = /^\/(admin|manager)(\/|$)/.test(usePathname() ?? "");
+  const staff = /^\/(admin|manager|counsellor|trainer)(\/|$)/.test(usePathname() ?? "");
   // Arrived here by in-app navigation (e.g. right after login) with trackers already running: reload once without them.
   useEffect(() => { if (staff && (window.gtag || window.clarity)) window.location.reload(); }, [staff]);
+  // WhatsApp / call / email taps anywhere on the site (they leave the page, so no form tracks them).
+  useEffect(() => {
+    if (staff) return;
+    const onClick = (e: MouseEvent) => {
+      const href = (e.target as Element | null)?.closest?.("a")?.getAttribute("href") ?? "";
+      const method = href.includes("wa.me/") ? "whatsapp" : href.startsWith("tel:") ? "phone" : href.startsWith("mailto:") ? "email" : "";
+      if (method) track("contact_click", { method, page: location.pathname });
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [staff]);
   if (staff) return null;
   return (
     <>

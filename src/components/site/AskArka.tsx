@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { track } from "@/components/Analytics";
 
 export type Kb = {
   courses: { title: string; href: string; fee: string; was: string; mode: string; duration: string; track: string; summary: string }[];
@@ -74,12 +75,18 @@ export default function AskArka({ kb }: { kb: Kb }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs, open]);
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
-  const ask = (text: string) => { const t = text.trim().slice(0, 300); if (!t) return; setMsgs((m) => [...m, { from: "me", text: t }, answer(t, kb)]); setQ(""); };
+  const ask = (text: string, chip = false) => {
+    const t = text.trim().slice(0, 300); if (!t) return;
+    const a = answer(t, kb);
+    // the question itself is not sent (it may hold a name or number); only whether it was a button and whether we could answer
+    track("ask_arka_question", { via: chip ? "button" : "typed", answered: !a.text.startsWith("I'm not sure"), topic: chip ? t : "" });
+    setMsgs((m) => [...m, { from: "me", text: t }, a]); setQ("");
+  };
   const chips = ["Courses and fees", "Next batch dates", "Placements", "Self-paced vs mentor-led", "Talk to someone"];
 
   return (
     <>
-      <button className="ask-fab" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="ask-arka">
+      <button className="ask-fab" onClick={() => { if (!open) track("ask_arka_open"); setOpen((o) => !o); }} aria-expanded={open} aria-controls="ask-arka">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>{open ? "Close" : "Ask Arka"}
       </button>
       {open ? (
@@ -92,7 +99,7 @@ export default function AskArka({ kb }: { kb: Kb }) {
               </div>))}
             <div ref={end} />
           </div>
-          <div className="ask-chips">{chips.map((c) => <button key={c} onClick={() => ask(c)}>{c}</button>)}</div>
+          <div className="ask-chips">{chips.map((c) => <button key={c} onClick={() => ask(c, true)}>{c}</button>)}</div>
           <form onSubmit={(e) => { e.preventDefault(); ask(q); }}>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type your question…" aria-label="Your question" maxLength={300} />
             <button aria-label="Send">➤</button>

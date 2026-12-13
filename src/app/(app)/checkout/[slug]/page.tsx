@@ -41,7 +41,7 @@ export default async function Checkout({ params, searchParams }: { params: Promi
       </div>
       <div className="card">
         <p className="label">Order summary</p>
-        {razorpayTestMode() && paymentsOpenFor() ? <p className="mb-3 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900"><b>Test mode:</b> payments are being tested, no real money is taken. Card 4111 1111 1111 1111, any future date and CVV, or UPI success@razorpay.</p> : null}
+        {razorpayTestMode() && paymentsOpenFor() ? <p className="mb-3 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900"><b>Test mode:</b> payments are being tested, no real money is taken. Use UPI success@razorpay, or the Indian test card 5267 3181 8797 5449 (any future date and CVV).</p> : null}
         {needPhone ? (
           <form action={addPhoneAndContinue} className="space-y-3">
             <input type="hidden" name="back" value={here} />

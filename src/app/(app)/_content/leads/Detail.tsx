@@ -22,7 +22,7 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
   const sb = await createClient();
   const [{ data: e }, { data: admins }] = await Promise.all([
     sb.from("enquiries").select("*, courses(title, slug, fee)").eq("id", id).maybeSingle(),
-    isAdmin ? sb.from("profiles").select("id, full_name, email").in("role", ["admin", "counsellor"]).order("full_name")
+    isAdmin ? sb.from("profiles").select("id, full_name, email").in("role", ["admin", "manager", "counsellor"]).order("full_name")
       : Promise.resolve({ data: [{ id: profile.id, full_name: profile.full_name, email: profile.email }] }),
   ]);
   if (!e) notFound();

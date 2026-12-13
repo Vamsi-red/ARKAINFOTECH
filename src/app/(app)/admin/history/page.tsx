@@ -31,7 +31,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
       <PageTitle title="Change history" sub="Who added, changed or deleted what: courses, content, leads, payments and accounts." />
       <form className="card mb-6 flex flex-wrap gap-3">
         <select className="input max-w-xs" name="t" defaultValue={sp.t ?? ""} aria-label="What"><option value="">Everything</option>
-          {Object.entries(NAMES).map(([k, v]) => <option key={k} value={k}>{v}s</option>)}</select>
+          {Object.entries(NAMES).map(([k, v]) => <option key={k} value={k}>{v === "Batch" ? "Batches" : `${v}s`}</option>)}</select>
         <select className="input max-w-xs" name="who" defaultValue={sp.who ?? ""} aria-label="Who"><option value="">Anyone</option><option value="team">Arka team</option><option value="site">Website & system</option></select>
         <button className="btn">Filter</button>
       </form>

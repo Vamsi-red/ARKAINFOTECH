@@ -45,3 +45,17 @@ export async function notifyWaitlist(courseId: string, batchName: string, starts
   }
   return wl?.length ?? 0;
 }
+
+// Same phone already has an open lead (not enrolled) for this course, or a general one: add a note to it instead of a duplicate.
+// Returns true when it merged. Closed leads reopen, since they came back.
+export async function mergeRepeat(phone: string, courseId: string | null, what: string) {
+  const db = createAdminClient();
+  const q = db.from("enquiries").select("id, status, notes").eq("phone", phone).neq("status", "enrolled").order("created_at", { ascending: false }).limit(1);
+  const { data: lead } = await (courseId ? q.or(`course_id.eq.${courseId},course_id.is.null`) : q).maybeSingle();
+  if (!lead) return false;
+  await db.from("enquiries").update({
+    ...(lead.status === "closed" ? { status: "new" as const, lost_reason: null } : {}),
+    notes: [stamp(`Enquired again: ${what}${lead.status === "closed" ? " (reopened)" : ""}`), lead.notes].filter(Boolean).join("\n").slice(0, 20000),
+  }).eq("id", lead.id);
+  return true;
+}

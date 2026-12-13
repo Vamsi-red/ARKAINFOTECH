@@ -15,7 +15,9 @@ export const metadata: Metadata = { title: "Checkout" };
 export default async function Checkout({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ code?: string; batch?: string }> }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const keep = new URLSearchParams(Object.entries({ code: sp.code, batch: sp.batch }).filter(([, v]) => v) as [string, string][]).toString();
-  const { profile } = await requireStudent(`/checkout/${slug}${keep ? `?${keep}` : ""}`); // keep a referral code through sign-in
+  const here = `/checkout/${slug}${keep ? `?${keep}` : ""}`;
+  const { profile } = await requireStudent(here); // keep a referral code through sign-in
+  if (!profile.phone && profile.role === "student") redirect(`/portal/profile?next=${encodeURIComponent(here)}`); // Google sign-ups have none; WhatsApp + dues need it
   const sb = await createClient();
   const { data: course } = await sb.from("courses").select("*").eq("slug", slug).eq("published", true).maybeSingle();
   if (!course) notFound();

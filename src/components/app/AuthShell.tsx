@@ -8,7 +8,7 @@ export default function AuthShell({ title, sub, children, foot }: { title: strin
         <div className="absolute inset-0 bg-gradient-to-br from-navy via-navy/70 to-brand/40" />
         <div className="relative flex h-full flex-col justify-end p-12 text-white">
           <p className="text-4xl font-extrabold tracking-tight">Learn. Grow. Shine.</p>
-          <p className="mt-3 max-w-md text-white/80">Industry-oriented Data Science &amp; DevOps training, live projects, and internships to make you job-ready.</p>
+          <p className="mt-3 max-w-md text-white/80">Job-ready IT courses with live projects and internships.</p>
         </div>
       </div>
       <div className="flex flex-col justify-center px-6 py-12 sm:px-12">

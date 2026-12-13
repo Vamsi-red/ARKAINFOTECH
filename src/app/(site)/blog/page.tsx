@@ -4,7 +4,7 @@ import { Crumbs, PageHead } from "@/components/site/ui";
 import PostCard from "@/components/site/PostCard";
 import { Cta } from "@/components/site/sections";
 
-export const metadata: Metadata = { title: "Blog", description: "Career guides, roadmaps and practical tips for Data Science and DevOps learners." };
+export const metadata: Metadata = { title: "Blog", description: "Career guides, roadmaps and practical tips for IT learners: Data Science, DevOps, Full Stack, Cloud and Cyber Security." };
 
 export default async function Blog({ searchParams }: { searchParams: Promise<{ tag?: string }> }) {
   const tag = (await searchParams).tag ?? "";
@@ -14,7 +14,7 @@ export default async function Blog({ searchParams }: { searchParams: Promise<{ t
   return (
     <>
       <Crumbs items={[["Blog"]]} />
-      <PageHead eyebrow="Blog" title="Learn. Grow. Shine." lede="Career guides, roadmaps and practical tips for Data Science and DevOps learners." />
+      <PageHead eyebrow="Blog" title="Learn. Grow. Shine." lede="Career guides, roadmaps and practical tips for IT learners: Data Science, DevOps, Full Stack, Cloud and Cyber Security." />
       <section className="pad-s wrap" style={{ paddingBottom: 100 }}>
         {tags.length ? <div className="chips"><a className={`chip${tag ? "" : " on"}`} href="/blog">All</a>{tags.map((t) => <a key={t} className={`chip${t === tag ? " on" : ""}`} href={`/blog?tag=${encodeURIComponent(t)}`}>{t}</a>)}</div> : null}
         {posts.length ? <div className="art-grid">{posts.map((p) => <PostCard key={p.id} p={p} />)}</div>

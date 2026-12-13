@@ -15,7 +15,7 @@ export default async function Students({ searchParams }: { searchParams: Promise
   const { data } = await query;
   return (
     <>
-      <PageTitle title="Students" sub={`${data?.length ?? 0} students`}><a className="btn-ghost" href={`/admin/students/export${term ? `?q=${encodeURIComponent(term)}` : ""}`}>Export CSV</a></PageTitle>
+      <PageTitle title="Students" sub={`${data?.length ?? 0} student${data?.length === 1 ? "" : "s"}`}><a className="btn-ghost" href={`/admin/students/export${term ? `?q=${encodeURIComponent(term)}` : ""}`}>Export CSV</a></PageTitle>
       <form className="card mb-6 flex gap-3" method="get"><input className="input" name="q" defaultValue={q} placeholder="Search name, email or phone" aria-label="Search students" /><button className="btn">Search</button></form>
       <div className="card overflow-x-auto p-0"><table className="table">
         <thead><tr><th>Student</th><th>Phone</th><th>Joined</th><th>Courses</th><th>Paid</th><th></th></tr></thead>

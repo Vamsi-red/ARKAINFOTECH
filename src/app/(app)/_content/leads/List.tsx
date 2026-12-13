@@ -13,7 +13,7 @@ const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"];
 const CHANNELS = ["direct", "google", "instagram", "facebook", "whatsapp", "linkedin", "youtube", "referral", "referral-code", "email"];
 const msAgo = (ms: number) => Date.now() - ms;
 const initials = (n?: string | null) => (n ?? "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-const age = (d: string) => { const h = Math.floor((Date.now() - Date.parse(d)) / 36e5); return h < 1 ? "just now" : h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`; };
+const age = (d: string) => { const m = Math.floor((Date.now() - Date.parse(d)) / 6e4), h = Math.floor(m / 60); return m < 2 ? "just now" : m < 60 ? `${m}m ago` : h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`; };
 
 const SOURCE_LABEL: Record<string, string> = { syllabus: "Brochure download", offer: "Popup offer", checkout: "Opened checkout", import: "Imported", waitlist: "Waitlist" };
 type SP = Omit<EnquiryFilters, "ids"> & { ok?: string; error?: string; view?: string };
@@ -28,7 +28,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
     sb.from("courses").select("id, title").order("sort_order"),
   ]);
   const [{ data: admins }, { data: templates }] = board ? [{ data: [] }, { data: [] }] : await Promise.all([
-    sb.from("profiles").select("id, full_name, email").in("role", isAdmin ? ["admin", "counsellor"] : ["counsellor"]).order("full_name"),
+    sb.from("profiles").select("id, full_name, email").in("role", isAdmin ? ["admin", "manager", "counsellor"] : ["counsellor"]).order("full_name"),
     sb.from("message_templates").select("id, name").order("sort_order"),
   ]);
   const today = todayIST(), dayAgo = msAgo(864e5);

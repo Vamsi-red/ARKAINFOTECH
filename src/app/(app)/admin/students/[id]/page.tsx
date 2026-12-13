@@ -60,7 +60,7 @@ export default async function Student({ params, searchParams }: { params: Promis
             <select className="input max-w-xs" name="course_id" required aria-label="Course"><option value="">Enrol in a course (e.g. paid on WhatsApp)…</option>
               {(courses ?? []).filter((c) => !has.has(c.id)).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
             <select className="input max-w-xs" name="batch_id" aria-label="Batch"><option value="">No batch</option>
-              {(courses ?? []).flatMap((c) => c.batches.map((b) => <option key={b.id} value={b.id}>{c.title} · {b.name} ({b.starts_on})</option>))}</select>
+              {(courses ?? []).filter((c) => !has.has(c.id) && c.batches.length).map((c) => <optgroup key={c.id} label={c.title}>{c.batches.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.starts_on})</option>)}</optgroup>)}</select>
             <button className="btn">Enrol</button>
           </form>
         </section>

@@ -11,7 +11,7 @@ export default async function Home() {
   const [{ home, why, skills, contact }, tracks, courses, posts] = await Promise.all([getContent(), getTracks(), getCourses(), getPosts(3)]);
   const trainers = await getTrainers();
   const slides = [
-    ...tracks.map((t) => ({ tab: t.name, label: t.name.includes(" ") ? t.name.split(" ").map((w) => w[0]).join("") : t.name, title: t.name, text: t.lede, href: `/${t.slug}`, cta: `Explore ${t.name}`, img: t.image_url ?? "" })),
+    ...tracks.map((t) => ({ tab: t.name, label: t.name.includes(" ") ? t.name.split(" ").map((w) => w[0]).join("") : t.name, title: t.name, text: t.lede, href: `/${t.slug}`, cta: `Explore ${t.name}`, img: t.image_url || home.hero_image })),
     { tab: "Mentor-Led", label: "Mentor", title: home.mentor_title, text: home.mentor_text, href: "/courses?mode=Mentor-Led", cta: "See mentor-led courses", img: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=2000&q=80" },
     { tab: "Infotech", label: "Arka", title: home.hero_title, text: home.hero_text, href: "/courses", cta: "Explore courses", img: home.hero_image },
   ];
@@ -20,7 +20,7 @@ export default async function Home() {
 
   return (
     <>
-      <h1 className="slide-label">Arka Infotech: Data Science &amp; DevOps courses with live projects and internships</h1>
+      <h1 className="slide-label">{`Arka Infotech: ${tracks.length ? tracks.map((t) => t.name).join(", ").replace(/, ([^,]*)$/, " and $1") : "IT"} courses with live projects and internships`}</h1>
       <section className="hero">
         {slides.map((s, i) => (
           <div className={`slide${i === last ? " on" : ""}`} key={i}>
@@ -49,7 +49,7 @@ export default async function Home() {
       <section className="programs wrap">
         {tracks.map((t) => (
           <div className="prog" key={t.slug}>
-            <div className="pimg"><img data-par src={U(t.image_url, 1400)} alt="" /></div>
+            <div className="pimg"><img data-par src={U(t.image_url || home.hero_image, 1400)} alt="" /></div>
             <div className="rise"><p className="eyebrow">{t.name}</p><h3>{t.name}</h3><p>{t.lede}</p>
               <ul>{courses.filter((c) => c.track === t.slug).map((c) => <li key={c.id}><a href={`/courses/${c.slug}`}>{c.title} · {inr(c.fee)}</a></li>)}</ul>
               <a href={`/${t.slug}`} className="btn">Explore {t.name}</a></div>

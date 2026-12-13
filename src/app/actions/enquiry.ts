@@ -1,4 +1,5 @@
 "use server";
+import { mergeRepeat } from "@/lib/hot-lead";
 import { z } from "@/lib/zod-friendly";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
@@ -38,7 +39,8 @@ export async function submitEnquiry(_prev: EnquiryState, form: FormData): Promis
     courseLabel = data?.title ?? "";
   }
   if (!count) {
-    const { error } = await db.from("enquiries").insert({
+    const merged = await mergeRepeat(v.phone, v.course_id || null, `${v.source} form${courseLabel ? ` (${courseLabel})` : ""}${v.message ? `: ${v.message}` : ""}`.slice(0, 400));
+    const { error } = merged ? { error: null } : await db.from("enquiries").insert({
       name: v.name, phone: v.phone, email: v.email || null, course_id: v.course_id || null,
       course_label: courseLabel || null, message: v.message || null, source: v.source, ...(await getAttribution()), owner_id: await pickOwner(v.course_id || null),
     });

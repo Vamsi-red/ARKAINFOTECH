@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
 import { createClient } from "@/lib/supabase/server";
 import { requireStudent } from "@/lib/auth";
@@ -18,6 +19,8 @@ export async function updateProfile(_p: FormState, form: FormData): Promise<Form
   const { error } = await sb.from("profiles").update(parsed.data).eq("id", profile.id);
   if (error) return { error: "Could not save. Please try again." };
   revalidatePath("/portal", "layout");
+  const next = String(form.get("next") ?? "");
+  if (/^\/checkout\/[a-z0-9-]+(\?[\w=&%-]*)?$/.test(next)) redirect(next);
   return { ok: "Saved." };
 }
 

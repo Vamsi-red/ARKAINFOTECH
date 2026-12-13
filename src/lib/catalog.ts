@@ -46,3 +46,10 @@ export const getTrainers = cache(async (courseId?: string) => {
   const { data } = await sb.from("trainers").select("*").eq("published", true).order("sort_order");
   return data ?? [];
 });
+
+// Placements students agreed to share (safe columns only, via the public_placements view). Empty = hide the page and links.
+export const getPlacements = cache(async () => {
+  const sb = await createClient();
+  const { data } = await sb.from("public_placements").select("name, company, role, kind, offer_date, photo_url, course_title").order("offer_date", { ascending: false, nullsFirst: false }).limit(500);
+  return data ?? [];
+});

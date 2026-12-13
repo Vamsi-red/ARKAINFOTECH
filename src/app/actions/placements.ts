@@ -16,10 +16,12 @@ export async function savePlacement(form: FormData) {
   if (!name && isId(student)) name = (await sb.from("profiles").select("full_name").eq("id", student).maybeSingle()).data?.full_name ?? "";
   if (!name || !str(form, "company")) back("Student name and company are required.", "error");
   if (li && !/^https:\/\/\S+$/.test(li)) back("The LinkedIn link must start with https://", "error");
+  const photo = str(form, "photo_url");
+  if (photo && !/^https?:\/\/\S+$/.test(photo)) back("The photo must be an uploaded image or a full link (https://…)", "error");
   const row = {
     name, student_id: isId(student) ? student : null, course_id: isId(course) ? course : null, company: str(form, "company").slice(0, 120), role: str(form, "role").slice(0, 120),
     kind: str(form, "kind") === "internship" ? "internship" : "job", offer_date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
-    salary_band: str(form, "salary_band").slice(0, 40) || null, linkedin_url: li || null, public: form.get("public") === "on",
+    salary_band: str(form, "salary_band").slice(0, 40) || null, linkedin_url: li || null, photo_url: photo || null, public: form.get("public") === "on",
   };
   const { error } = id && isId(id) ? await sb.from("placements").update(row).eq("id", id) : await sb.from("placements").insert(row);
   if (error) back(error.message, "error");

@@ -1,9 +1,8 @@
 import { getContent, waHello, waLink } from "@/lib/content";
-import { getCourses, getTestimonials, getTracks, inr, type Trainer } from "@/lib/catalog";
+import { getCourses, getPlacements, getTestimonials, getTracks, inr, type Trainer } from "@/lib/catalog";
 import { U, WaBtn, initials } from "./ui";
 import EnquiryForm from "./EnquiryForm";
 import { allUpcomingBatches } from "@/lib/sales";
-import { createClient } from "@/lib/supabase/server";
 
 export async function Testimonials({ title = "What our students say" }: { title?: string }) {
   const quotes = await getTestimonials();
@@ -23,17 +22,27 @@ export async function Testimonials({ title = "What our students say" }: { title?
 
 // Real placements the students agreed to share (Admin → Placements).
 export async function Placed() {
-  const sb = await createClient();
-  const { data } = await sb.from("public_placements").select("name, company, role, kind").order("offer_date", { ascending: false, nullsFirst: false }).limit(60);
-  if (!data?.length) return null;
+  const data = await getPlacements();
+  if (!data.length) return null;
   const companies = [...new Map(data.map((p) => [p.company.trim().toLowerCase(), p.company.trim()])).values()];
   return (
     <section className="pad-s wrap placed">
       <div className="sec-head"><p className="eyebrow">Outcomes</p><h2 className="h-sec reveal">Where our students work</h2>
         <p className="lede">{data.length} student{data.length === 1 ? "" : "s"} placed in jobs and internships at {companies.length} compan{companies.length === 1 ? "y" : "ies"}.</p></div>
       <ul className="placed-companies">{companies.map((c) => <li key={c}>{c}</li>)}</ul>
-      <ul className="placed-people">{data.slice(0, 8).map((p, i) => <li key={i}><b>{p.name}</b><span>{p.role ? `${p.role}, ` : ""}{p.company}{p.kind === "internship" ? " (internship)" : ""}</span></li>)}</ul>
+      <PlacedCards list={data.slice(0, 8)} />
+      <p style={{ marginTop: 24 }}><a className="link" href="/placements">See all placements →</a></p>
     </section>
+  );
+}
+
+export function PlacedCards({ list }: { list: Awaited<ReturnType<typeof getPlacements>> }) {
+  return (
+    <ul className="placed-people">{list.map((p, i) => (
+      <li key={i}>
+        {p.photo_url ? <img src={p.photo_url} alt="" className="placed-photo" loading="lazy" /> : <span className="placed-photo placed-initials" aria-hidden="true">{initials(p.name ?? "")}</span>}
+        <div><b>{p.name}</b><span>{p.role ? `${p.role}, ` : ""}{p.company}{p.kind === "internship" ? " (internship)" : ""}</span>{p.course_title ? <small>{p.course_title}</small> : null}</div>
+      </li>))}</ul>
   );
 }
 

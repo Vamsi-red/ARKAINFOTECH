@@ -4,9 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { deletePlacement, savePlacement } from "@/app/actions/placements";
 import { Flash, PageTitle, Stat } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
+import Uploader from "@/components/app/Uploader";
 
 export const metadata: Metadata = { title: "Placements" };
-type Row = { id: string; student_id: string | null; name: string; course_id: string | null; company: string; role: string; kind: string; offer_date: string | null; salary_band: string | null; linkedin_url: string | null; public: boolean };
+type Row = { photo_url: string | null; id: string; student_id: string | null; name: string; course_id: string | null; company: string; role: string; kind: string; offer_date: string | null; salary_band: string | null; linkedin_url: string | null; public: boolean };
 
 function Form({ p, students, courses }: { p?: Row; students: { id: string; full_name: string; email: string | null }[]; courses: { id: string; title: string }[] }) {
   return (
@@ -20,6 +21,8 @@ function Form({ p, students, courses }: { p?: Row; students: { id: string; full_
       <label className="block"><span className="label">Course</span><select className="input" name="course_id" defaultValue={p?.course_id ?? ""}><option value="">-</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label>
       <label className="block"><span className="label">Offer date</span><input className="input" type="date" name="offer_date" defaultValue={p?.offer_date ?? ""} /></label>
       <label className="block"><span className="label">Salary band (private)</span><input className="input" name="salary_band" defaultValue={p?.salary_band ?? ""} placeholder="e.g. 4 to 6 LPA" /></label>
+      <span className="block sm:col-span-2">{p?.photo_url ? <img src={p.photo_url} alt="" className="mb-2 h-14 w-14 rounded-full object-cover ring-1 ring-line" /> : null}
+        <Uploader bucket="public-media" folder="placements" name="photo_url" accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml" label={p?.photo_url ? "Replace photo (student or company logo)" : "Photo (student or company logo, optional)"} current={p?.photo_url} link /></span>
       <label className="block sm:col-span-2"><span className="label">LinkedIn (optional)</span><input className="input" type="url" name="linkedin_url" defaultValue={p?.linkedin_url ?? ""} placeholder="https://linkedin.com/in/…" /></label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="public" defaultChecked={p?.public ?? false} /> Student agreed to be shown on the website</label>
       <div className="self-end"><button className="btn">{p ? "Save" : "Add placement"}</button></div>
@@ -39,7 +42,7 @@ export default async function Placements({ searchParams }: { searchParams: Promi
   const all = rows ?? [];
   return (
     <>
-      <PageTitle title="Placements" sub="Jobs and internships your students got. Those who agreed are shown on the home page under “Where our students work”." />
+      <PageTitle title="Placements" sub={<>Jobs and internships your students got. Those who agreed to be shown appear on the home page and on the public <a className="underline" href="/placements" target="_blank" rel="noopener">Placements page</a>, which (with its menu link) only appears once at least one is shown.</>} />
       <Flash ok={sp.ok} error={sp.error} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Students placed" value={all.length} />
@@ -49,7 +52,7 @@ export default async function Placements({ searchParams }: { searchParams: Promi
       <section className="card mb-6"><h2 className="mb-3 font-bold text-navy">Add a placement</h2><Form students={students ?? []} courses={courses ?? []} /></section>
       <div className="space-y-3">{all.map((p) => (
         <details key={p.id} className="card">
-          <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span><b className="text-navy">{p.name}</b> · {p.role ? `${p.role} at ` : ""}{p.company}</span>
+          <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-3">{p.photo_url ? <img src={p.photo_url} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-line" /> : null}<span><b className="text-navy">{p.name}</b> · {p.role ? `${p.role} at ` : ""}{p.company}</span></span>
             <span className="flex gap-2 text-xs"><span className="pill bg-mist text-slate-600">{p.kind}</span>{p.courses?.title ? <span className="pill bg-mist text-slate-600">{p.courses.title}</span> : null}{p.offer_date ? <span className="pill bg-mist text-slate-600">{p.offer_date}</span> : null}<span className={`pill ${p.public ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{p.public ? "On website" : "Private"}</span></span></summary>
           <div className="mt-4"><Form p={p} students={students ?? []} courses={courses ?? []} /></div>
           <form action={deletePlacement} className="mt-2"><input type="hidden" name="id" value={p.id} /><Confirm message={`Remove ${p.name}'s placement?`} className="text-xs text-red-600 underline">Remove</Confirm></form>

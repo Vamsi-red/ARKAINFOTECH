@@ -780,8 +780,11 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .quote .verified{display:block;margin-top:4px;font-size:12px;font-weight:600;color:#0f7b4f}
 
 /* placements */
+.placed-companies,.placed-people{list-style:none;padding:0}
 .placed-companies{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 28px}
 .placed-companies li{background:#fff;border-radius:999px;padding:10px 18px;font-weight:700;box-shadow:0 1px 0 rgba(11,31,115,.06)}
 .placed-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-.placed-people li{background:#fff;border-radius:14px;padding:16px}
-.placed-people b{display:block}.placed-people span{font-size:14px;color:var(--grey,#5f6b85)}
+.placed-people li{background:#fff;border-radius:14px;padding:16px;display:flex;gap:14px;align-items:center}
+.placed-people b{display:block}.placed-people span{display:block;font-size:14px;color:var(--grey,#5f6b85)}.placed-people small{display:block;margin-top:4px;font-size:12px;color:var(--grey,#5f6b85)}
+.placed-photo{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none;background:#eef2fb}
+.placed-people .placed-initials{display:grid;place-items:center;font-size:16px;font-weight:700;color:var(--navy,#0b1f73)}

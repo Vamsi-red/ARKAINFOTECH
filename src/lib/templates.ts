@@ -11,3 +11,11 @@ export const fillTemplate = (body: string, v: TemplateVars) =>
 export const waNumber = (phone: string) => phone.replace(/\D/g, "").replace(/^0(\d{10})$/, "$1").replace(/^(\d{10})$/, "91$1");
 export const waLink = (phone: string, text: string) => `https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(text)}`;
 export const firstName = (n?: string | null) => (n ?? "").trim().split(/\s+/)[0] ?? "";
+
+// "Send receipt on WhatsApp": opens WhatsApp to the student with receipt no., amount and the portal link (they sign in to view/print it).
+export const receiptWhatsApp = (p: { phone: string; name?: string | null; receiptNo: number | string; amountPaise: number; course?: string | null; site: string }) =>
+  waLink(p.phone, [
+    `Hi ${firstName(p.name) || "there"}, thank you for your payment to Arka Infotech.`,
+    `Receipt: ARKA-${p.receiptNo}`, `Amount: ₹${(p.amountPaise / 100).toLocaleString("en-IN")}`, ...(p.course ? [`Course: ${p.course}`] : []),
+    `View or download your receipt anytime in your student portal: ${p.site}/portal/payments`,
+  ].join("\n"));

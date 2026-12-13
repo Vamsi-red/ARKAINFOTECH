@@ -1,3 +1,5 @@
+import { receiptWhatsApp } from "@/lib/templates";
+import { siteUrl } from "@/lib/email";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
@@ -94,7 +96,9 @@ export default async function Student({ params, searchParams }: { params: Promis
         <table className="table mt-2"><thead><tr><th>Date</th><th>Course</th><th>Amount</th><th>Status</th><th>How</th><th>Receipt</th></tr></thead>
           <tbody>{(payments ?? []).map((p) => <tr key={p.id}><td>{when(p.paid_at ?? p.created_at)}</td><td>{p.courses?.title}</td><td>{paise(p.amount)}</td><td><Status s={p.status} /></td>
             <td className="text-xs">{p.provider === "manual" ? `${(p.method ?? "").toUpperCase()}${p.reference ? ` · ${p.reference}` : ""}` : <span className="font-mono">{p.razorpay_payment_id ?? p.razorpay_order_id}</span>}</td>
-            <td>{p.receipt_no ? <a className="text-sm text-brand-600 underline" href={`/receipt/${p.id}`} target="_blank" rel="noopener">ARKA-{p.receipt_no}</a> : "-"}</td></tr>)}</tbody></table>
+            <td>{p.receipt_no ? <><a className="text-sm text-brand-600 underline" href={`/receipt/${p.id}`} target="_blank" rel="noopener">ARKA-{p.receipt_no}</a>
+              {p.status === "paid" && s.phone ? <a className="mt-1 flex w-fit items-center gap-1 text-xs font-semibold text-emerald-700 underline" target="_blank" rel="noopener"
+                href={receiptWhatsApp({ phone: s.phone, name: s.full_name, receiptNo: p.receipt_no, amountPaise: p.amount, course: p.courses?.title, site: siteUrl() })}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2"/></svg> Send on WhatsApp</a> : null}</> : "-"}</td></tr>)}</tbody></table>
         {!payments?.length ? <p className="muted p-5">No payments.</p> : null}</section>
     </>
   );

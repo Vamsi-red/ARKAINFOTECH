@@ -1,10 +1,11 @@
+import Confirm from "@/components/app/Confirm";
 import Uploader from "@/components/app/Uploader";
 import Reorder from "./Reorder";
 import type { Metadata } from "next";
 import { requireEditor } from "@/lib/auth";
 import type { Area } from "./area";
 import { createClient } from "@/lib/supabase/server";
-import { saveTrack, setPublished } from "@/app/actions/admin";
+import { deleteTrack, saveTrack, setPublished } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, inr } from "@/components/app/ui";
 
 export const metadata: Metadata = { title: "Courses" };
@@ -20,7 +21,7 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
   const students = (id: string) => (enrol ?? []).filter((e) => e.course_id === id).length;
   return (
     <>
-      <PageTitle title="Courses" sub="Fees, duration, syllabus, resources and publishing."><a className="btn" href={`${base}/courses/new`}>+ New course</a></PageTitle>
+      <PageTitle title="Courses & tracks" sub={<>Fees, duration, syllabus, resources and publishing. <a className="underline" href="#tracks">Jump to tracks ↓</a></>}><a className="btn" href={`${base}/courses/new`}>+ New course</a></PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
       <div className="card mb-10 overflow-x-auto p-0"><table className="table">
         <thead><tr><th>Course</th><th>Track</th><th>Fee</th><th>Duration</th><th>Students</th><th>Status</th><th></th></tr></thead>
@@ -45,7 +46,8 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
       <p className="muted mb-4">Tracks group your courses (e.g. Data Science, DevOps). Each one gets its own page (e.g. /data-science) and website menu entry, and appears in the Track list on the course form. Fill the empty card to add a new track.</p>
       <div className="grid gap-4 lg:grid-cols-2">
         {[...(tracks ?? []), null].map((t, i) => (
-          <form key={t?.slug ?? "new"} action={saveTrack} className="card grid gap-3 sm:grid-cols-2"><input type="hidden" name="base" value={base} />
+          <div key={t?.slug ?? "new"} className="card">
+          <form action={saveTrack} className="grid gap-3 sm:grid-cols-2"><input type="hidden" name="base" value={base} />
             <p className="font-semibold text-navy sm:col-span-2">{t ? t.name : "Add a track"}</p>
             <input className="input" name="name" defaultValue={t?.name} placeholder="Name" required aria-label="Track name" />
             <input className="input" name="slug" defaultValue={t?.slug} placeholder="slug (auto)" readOnly={!!t} aria-label="Track slug" />
@@ -54,6 +56,13 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
             <input type="hidden" name="sort_order" value={t?.sort_order ?? i + 1} />
             <button className="btn sm:col-span-2 sm:w-fit">{t ? "Save track" : "Add track"}</button>
           </form>
+          {t ? (() => {
+            const used = (courses ?? []).filter((c) => c.track === t.slug).length;
+            return used ? <p className="muted mt-3 text-xs">Used by {used} course{used === 1 ? "" : "s"}. Move {used === 1 ? "it" : "them"} to another track to delete this one.</p>
+              : <form action={deleteTrack} className="mt-3"><input type="hidden" name="base" value={base} /><input type="hidden" name="slug" value={t.slug} />
+                  <Confirm message={`Delete the “${t.name}” track? Its page (/${t.slug}) and menu entry disappear from the website.`} className="text-sm text-red-600 underline">Delete track</Confirm></form>;
+          })() : null}
+          </div>
         ))}
       </div>
     </>

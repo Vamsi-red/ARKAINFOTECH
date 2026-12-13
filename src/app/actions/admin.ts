@@ -203,6 +203,20 @@ export async function deleteResource(form: FormData) {
   back(`${area(form)}/courses/${str(form, "course_id")}#resources`, "Resource removed.");
 }
 
+// Only empty tracks can go: a course must always belong to a track (the database enforces it too).
+export async function deleteTrack(form: FormData) {
+  await requireEditorWrite();
+  const slug = str(form, "slug"), here = `${area(form)}/courses#tracks`;
+  if (!/^[a-z0-9-]+$/.test(slug)) back(here, "Unknown track", "error");
+  const sb = await createClient();
+  const { count } = await sb.from("courses").select("id", { count: "exact", head: true }).eq("track", slug);
+  if (count) back(here, `This track still has ${count} course${count === 1 ? "" : "s"}. Move ${count === 1 ? "it" : "them"} to another track first.`, "error");
+  const { error } = await sb.from("tracks").delete().eq("slug", slug);
+  if (error) back(here, error.code === "23503" ? "This track is still used by a course. Move it to another track first." : error.message, "error");
+  revalidatePath("/", "layout");
+  back(here, "Track deleted.");
+}
+
 export async function saveTrack(form: FormData) {
   await requireEditorWrite();
   const slug = str(form, "slug") || slugify(str(form, "name"));

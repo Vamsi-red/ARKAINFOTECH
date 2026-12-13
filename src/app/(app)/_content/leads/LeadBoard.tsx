@@ -15,10 +15,11 @@ export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: s
   const [over, setOver] = useState<string | null>(null);
   const [closing, setClosing] = useState<BoardLead | null>(null);
   const [, start] = useTransition();
-  function move(id: string, status: string, reason?: LostReason) {
-    if (status === "closed" && !reason) { const l = items.find((x) => x.id === id); if (l && l.status !== "closed") setClosing(l); return; }
-    setItems((xs) => xs.map((x) => (x.id === id ? { ...x, status, lost: status === "closed" ? reason ?? x.lost : null } : x)));
-    start(async () => { await moveLead(id, status, reason); router.refresh(); });
+  const [other, setOther] = useState<string | null>(null); // typing a custom reason
+  function move(id: string, status: string, reason?: LostReason, note?: string) {
+    if (status === "closed" && !reason) { const l = items.find((x) => x.id === id); if (l && l.status !== "closed") { setClosing(l); setOther(null); } return; }
+    setItems((xs) => xs.map((x) => (x.id === id ? { ...x, status, lost: status === "closed" ? (note || (reason ? LOST_REASONS[reason] : x.lost)) : null } : x)));
+    start(async () => { await moveLead(id, status, reason, note); router.refresh(); });
   }
   return (
     <>
@@ -35,14 +36,17 @@ export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: s
                 {col.map((l) => (
                   <article key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", l.id)}
                     className="cursor-grab rounded-xl bg-white p-3 text-sm shadow-sm ring-1 ring-line active:cursor-grabbing">
-                    <a href={`${base}/enquiries/${l.id}`} className="font-semibold text-navy hover:underline">{l.name}</a>
+                    <div className="flex items-start gap-2">
+                      <input type="checkbox" name="ids" value={l.id} form="bulk" aria-label={`Select ${l.name}`} className="mt-1 h-4 w-4 shrink-0" />
+                      <a href={`${base}/enquiries/${l.id}`} className="font-semibold text-navy hover:underline">{l.name}</a>
+                    </div>
                     <p className="text-xs text-slate-500">{l.course ?? "General enquiry"}</p>
                     <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
                       {l.hot && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-orange-50 font-semibold text-orange-700">🔥 Hot</span> : null}
                       {l.channel ? <span className="pill bg-mist text-slate-600">{l.channel}</span> : null}
                       {l.follow && l.status !== "closed" ? <span className={`pill ${l.overdue ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>📅 {l.follow}</span> : null}
                       {!l.follow && l.overdue ? <span className="pill bg-red-50 text-red-700">Waiting 24h+</span> : null}
-                      {l.status === "closed" && l.lost ? <span className="pill bg-slate-100 text-slate-600">{LOST_REASONS[l.lost as LostReason] ?? l.lost}</span> : null}
+                      {l.status === "closed" && l.lost ? <span className="pill bg-slate-100 text-slate-600">{l.lost}</span> : null}
                     </div>
                     <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                       <span>{l.owner ?? "Unassigned"} · {l.age}</span>
@@ -63,9 +67,16 @@ export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: s
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
             <p className="font-bold text-navy">Why didn&apos;t {closing.name} join?</p>
             <p className="muted mb-3 text-sm">This feeds the “why leads were lost” report.</p>
-            <div className="grid gap-2">{(Object.entries(LOST_REASONS) as [LostReason, string][]).map(([k, t]) => (
-              <button key={k} type="button" className="rounded-lg px-3 py-2 text-left text-sm ring-1 ring-line hover:bg-mist" onClick={() => { const id = closing.id; setClosing(null); move(id, "closed", k); }}>{t}</button>
-            ))}</div>
+            {other === null ? <div className="grid gap-2">{(Object.entries(LOST_REASONS) as [LostReason, string][]).map(([k, t]) => (
+              <button key={k} type="button" className="rounded-lg px-3 py-2 text-left text-sm ring-1 ring-line hover:bg-mist"
+                onClick={() => { if (k === "other") { setOther(""); return; } const id = closing.id; setClosing(null); move(id, "closed", k); }}>{k === "other" ? "Other (type your own reason)…" : t}</button>
+            ))}</div> : (
+              <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); const t = other.trim(); if (!t) return; const id = closing.id; setClosing(null); move(id, "closed", "other", t); }}>
+                <label className="block"><span className="label">Your own reason</span>
+                  <input className="input" autoFocus maxLength={200} value={other} onChange={(e) => setOther(e.target.value)} placeholder="e.g. Moving abroad, wants weekend-only classes" /></label>
+                <div className="flex gap-2"><button className="btn" disabled={!other.trim()}>Close lead</button><button type="button" className="btn-ghost" onClick={() => setOther(null)}>Back</button></div>
+              </form>
+            )}
             <button type="button" className="mt-3 text-sm text-slate-500 underline" onClick={() => setClosing(null)}>Cancel</button>
           </div>
         </div>

@@ -45,17 +45,16 @@ export async function reorderRows(form: FormData) {
 }
 
 /* ---------------- brochures ---------------- */
-export async function saveBrochure(form: FormData) {
+// Saves a course brochure and returns (no redirect), so the brochures page saves each row the moment
+// its upload finishes, without reloading (a reload would drop other rows still uploading).
+export async function setBrochure(id: string, pdf: string | null): Promise<{ ok?: string; error?: string }> {
   await requireEditorWrite();
-  const id = str(form, "id"), pdf = str(form, "pdf"), here = `${area(form)}/brochures`;
-  if (!/^[0-9a-f-]{36}$/.test(id)) back(here, "Unknown course", "error");
-  const remove = form.get("remove") === "on";
-  if (!remove && !pdf) back(here, "Choose a PDF to upload first (or tick remove).", "error");
-  if (pdf && (!isOurPublicFile(pdf) || !/\.pdf$/i.test(pdf))) back(here, "Brochure must be a PDF uploaded here", "error");
-  const { error } = await (await createClient()).from("courses").update({ syllabus_pdf_url: remove ? null : pdf }).eq("id", id);
-  if (error) back(here, error.message, "error");
+  if (!/^[0-9a-f-]{36}$/.test(id)) return { error: "Unknown course" };
+  if (pdf && (!isOurPublicFile(pdf) || !/\.pdf$/i.test(pdf))) return { error: "Brochure must be a PDF uploaded here" };
+  const { error } = await (await createClient()).from("courses").update({ syllabus_pdf_url: pdf }).eq("id", id);
+  if (error) return { error: error.message };
   revalidatePath("/", "layout");
-  back(here, remove ? "Brochure removed." : "Brochure saved.");
+  return { ok: pdf ? "Saved. Visitors get this brochure now." : "Brochure removed." };
 }
 
 /* ---------------- media library ---------------- */

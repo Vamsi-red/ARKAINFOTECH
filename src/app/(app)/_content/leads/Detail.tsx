@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireLeads, type LeadsBase } from "@/lib/auth";
-import { LOST_REASONS } from "@/lib/lost";
+import { LOST_REASONS, lostNote } from "@/lib/lost";
 import { createClient } from "@/lib/supabase/server";
 import { saveLead } from "@/app/actions/leads";
 import { convertLead } from "@/app/actions/payments-admin";
@@ -74,6 +74,7 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
               <label className="block"><span className="label">Stage</span><select className="input" name="status" defaultValue={e.status}>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
               <label className="block"><span className="label">Owner</span><select className="input" name="owner_id" defaultValue={e.owner_id ?? ""}><option value="">Unassigned</option>{(admins ?? []).map((a) => <option key={a.id} value={a.id}>{a.id === profile.id ? "Me" : a.full_name || a.email}</option>)}</select></label>
               <label className="block sm:col-span-2"><span className="label">If closed: why didn&apos;t they join?</span><select className="input" name="lost_reason" defaultValue={e.lost_reason ?? ""}><option value="">Pick a reason (needed when closing)</option>{Object.entries(LOST_REASONS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+              <label className="block sm:col-span-2"><span className="label">If &ldquo;Other&rdquo;: your own reason</span><input className="input" name="lost_note" maxLength={200} defaultValue={e.lost_reason === "other" ? lostNote(e.notes) ?? "" : ""} placeholder="e.g. Moving abroad, wants weekend-only classes" /></label>
             </div>
             <div><span className="label">Next follow-up</span><FollowUp value={e.next_follow_up ?? ""} /></div>
             <label className="block"><span className="label">Add a note (call outcome, objections, next step)</span><textarea className="input min-h-20" name="note" maxLength={2000} placeholder="e.g. Called, interested in weekend batch, asked about EMI. Call back Monday." /></label>

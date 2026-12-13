@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { requireLeads, type LeadsBase } from "@/lib/auth";
-import { LOST_REASONS, type LostReason } from "@/lib/lost";
+import { lostLabel } from "@/lib/lost";
 import { createClient } from "@/lib/supabase/server";
 import { findEnquiries, todayIST, type EnquiryFilters } from "@/lib/enquiry-query";
 import { Flash, PageTitle, Status, when } from "@/components/app/ui";
@@ -27,7 +27,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
     findEnquiries({ ...sp, ids: undefined, status: board ? undefined : sp.status }, board ? 300 : 500, profile.id),
     sb.from("courses").select("id, title").order("sort_order"),
   ]);
-  const [{ data: admins }, { data: templates }] = board ? [{ data: [] }, { data: [] }] : await Promise.all([
+  const [{ data: admins }, { data: templates }] = await Promise.all([
     sb.from("profiles").select("id, full_name, email").in("role", isAdmin ? ["admin", "manager", "counsellor"] : ["counsellor"]).order("full_name"),
     sb.from("message_templates").select("id, name").order("sort_order"),
   ]);
@@ -41,7 +41,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
   const cards: BoardLead[] = rows.map((e) => ({
     id: e.id, name: e.name, phone: e.phone, course: e.courses?.title ?? e.course_label, status: e.status,
     owner: e.owner ? initials(e.owner.full_name || e.owner.email) : null, follow: e.next_follow_up, overdue: overdue(e), channel: e.channel, age: age(e.created_at),
-    hot: e.hot, lost: e.lost_reason,
+    hot: e.hot, lost: lostLabel(e.lost_reason, e.notes),
   }));
   return (
     <>
@@ -65,7 +65,11 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
         <div className="flex gap-2"><button className="btn">Filter</button>{qs ? <a className="btn-ghost" href={link(board ? "board" : "list")}>Clear</a> : null}</div>
       </form>
 
-      {board ? <LeadBoard leads={cards} base={base} /> : (<>
+      {board ? (<>
+        <BulkBar formId="bulk" isAdmin={isAdmin} admins={(admins ?? []).map((a) => ({ id: a.id, name: a.full_name || a.email || "Admin" }))} templates={templates ?? []} />
+        <form id="bulk" action={bulkLeads}><input type="hidden" name="back" value={`${base}/enquiries${qs ? `?${qs}` : ""}`} /></form>
+        <LeadBoard leads={cards} base={base} />
+      </>) : (<>
         <BulkBar formId="bulk" isAdmin={isAdmin} admins={(admins ?? []).map((a) => ({ id: a.id, name: a.full_name || a.email || "Admin" }))} templates={templates ?? []} />
         <form id="bulk" action={bulkLeads}><input type="hidden" name="back" value={`${base}/enquiries?view=list${qs ? `&${qs}` : ""}`} />
         <div className="card overflow-x-auto p-0 pb-16"><table className="table">
@@ -77,7 +81,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
               <td><a className="font-semibold text-navy hover:underline" href={`${base}/enquiries/${e.id}`}>{e.name}</a>{e.hot && !["enrolled", "closed"].includes(e.status) ? <span className="pill ml-2 bg-orange-50 text-xs text-orange-700">🔥 Hot</span> : null}<p className="text-sm text-slate-500">{e.phone}{e.college ? ` · ${e.college}` : ""}</p></td>
               <td className="text-slate-600">{e.courses?.title ?? e.course_label ?? "-"}</td>
               <td>{e.channel ? <span className="pill bg-mist text-slate-600">{e.channel}</span> : "-"}{e.source !== "website" ? <p className="mt-1 text-xs text-slate-500">{SOURCE_LABEL[e.source] ?? e.source}</p> : null}</td>
-              <td><Status s={e.status} />{e.status === "closed" && e.lost_reason ? <p className="mt-1 text-xs text-slate-500">{LOST_REASONS[e.lost_reason as LostReason]}</p> : null}</td>
+              <td><Status s={e.status} />{e.status === "closed" && e.lost_reason ? <p className="mt-1 text-xs text-slate-500">{lostLabel(e.lost_reason, e.notes)}</p> : null}</td>
               <td>{e.owner?.full_name || e.owner?.email || <span className="text-slate-400">-</span>}</td>
               <td className={overdue(e) ? "font-semibold text-red-600" : ""}>{e.next_follow_up ?? (overdue(e) ? "Waiting 24h+" : "-")}</td>
             </tr>

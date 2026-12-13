@@ -7,7 +7,7 @@ import Confirm from "@/components/app/Confirm";
 import Uploader from "@/components/app/Uploader";
 
 export const metadata: Metadata = { title: "Placements" };
-type Row = { photo_url: string | null; id: string; student_id: string | null; name: string; course_id: string | null; company: string; role: string; kind: string; offer_date: string | null; salary_band: string | null; linkedin_url: string | null; public: boolean };
+type Row = { photo_url: string | null; company_logo_url: string | null; id: string; student_id: string | null; name: string; course_id: string | null; company: string; role: string; kind: string; offer_date: string | null; salary_band: string | null; linkedin_url: string | null; public: boolean };
 
 function Form({ p, students, courses }: { p?: Row; students: { id: string; full_name: string; email: string | null }[]; courses: { id: string; title: string }[] }) {
   return (
@@ -22,7 +22,9 @@ function Form({ p, students, courses }: { p?: Row; students: { id: string; full_
       <label className="block"><span className="label">Offer date</span><input className="input" type="date" name="offer_date" defaultValue={p?.offer_date ?? ""} /></label>
       <label className="block"><span className="label">Salary band (private)</span><input className="input" name="salary_band" defaultValue={p?.salary_band ?? ""} placeholder="e.g. 4 to 6 LPA" /></label>
       <span className="block sm:col-span-2">{p?.photo_url ? <img src={p.photo_url} alt="" className="mb-2 h-14 w-14 rounded-full object-cover ring-1 ring-line" /> : null}
-        <Uploader bucket="public-media" folder="placements" name="photo_url" accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml" label={p?.photo_url ? "Replace photo (student or company logo)" : "Photo (student or company logo, optional)"} current={p?.photo_url} link /></span>
+        <Uploader bucket="public-media" folder="placements" name="photo_url" accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml" label={p?.photo_url ? "Replace student photo" : "Student photo (optional)"} current={p?.photo_url} link /></span>
+      <span className="block sm:col-span-2">{p?.company_logo_url ? <img src={p.company_logo_url} alt="" className="mb-2 h-10 max-w-32 object-contain" /> : null}
+        <Uploader bucket="public-media" folder="logos" name="company_logo_url" accept="image/png,image/jpeg,image/webp,image/avif,image/svg+xml" label={p?.company_logo_url ? "Replace company logo" : "Company logo (optional, PNG or SVG with a transparent background looks best)"} current={p?.company_logo_url} link /></span>
       <label className="block sm:col-span-2"><span className="label">LinkedIn (optional)</span><input className="input" type="url" name="linkedin_url" defaultValue={p?.linkedin_url ?? ""} placeholder="https://linkedin.com/in/…" /></label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="public" defaultChecked={p?.public ?? false} /> Student agreed to be shown on the website</label>
       <div className="self-end"><button className="btn">{p ? "Save" : "Add placement"}</button></div>

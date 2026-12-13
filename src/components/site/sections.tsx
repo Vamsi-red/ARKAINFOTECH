@@ -24,16 +24,27 @@ export async function Testimonials({ title = "What our students say" }: { title?
 export async function Placed() {
   const data = await getPlacements();
   if (!data.length) return null;
-  const companies = [...new Map(data.map((p) => [p.company.trim().toLowerCase(), p.company.trim()])).values()];
+  const companies = companyList(data);
   return (
     <section className="pad-s wrap placed">
       <div className="sec-head"><p className="eyebrow">Outcomes</p><h2 className="h-sec reveal">Where our students work</h2>
         <p className="lede">{data.length} student{data.length === 1 ? "" : "s"} placed in jobs and internships at {companies.length} compan{companies.length === 1 ? "y" : "ies"}.</p></div>
-      <ul className="placed-companies">{companies.map((c) => <li key={c}>{c}</li>)}</ul>
+      <CompanyChips list={companies} />
       <PlacedCards list={data.slice(0, 8)} />
       <p style={{ marginTop: 24 }}><a className="link" href="/placements">See all placements →</a></p>
     </section>
   );
+}
+
+type Placement = Awaited<ReturnType<typeof getPlacements>>[number];
+// One entry per company (case-insensitive), with the first logo any of its placements has.
+export const companyList = (list: Placement[]) => {
+  const m = new Map<string, { name: string; logo: string | null }>();
+  for (const p of list) { const k = p.company.trim().toLowerCase(), c = m.get(k); if (!c) m.set(k, { name: p.company.trim(), logo: p.company_logo_url }); else if (!c.logo) c.logo = p.company_logo_url; }
+  return [...m.values()];
+};
+export function CompanyChips({ list }: { list: ReturnType<typeof companyList> }) {
+  return <ul className="placed-companies">{list.map((c) => <li key={c.name} title={c.name}>{c.logo ? <img src={c.logo} alt={c.name} loading="lazy" /> : c.name}</li>)}</ul>;
 }
 
 export function PlacedCards({ list }: { list: Awaited<ReturnType<typeof getPlacements>> }) {

@@ -455,14 +455,14 @@ isOneToOne: false
                   ]
                 },"placements": {
                   Row: {
-                    "company": string,"course_id": string | null,"created_at": string,"id": string,"kind": string,"linkedin_url": string | null,"name": string,"offer_date": string | null,"photo_url": string | null,"public": boolean,"role": string,"salary_band": string | null,"student_id": string | null
+                    "company": string,"company_logo_url": string | null,"course_id": string | null,"created_at": string,"id": string,"kind": string,"linkedin_url": string | null,"name": string,"offer_date": string | null,"photo_url": string | null,"public": boolean,"role": string,"salary_band": string | null,"student_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "company": string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"linkedin_url"?: string | null,"name": string,"offer_date"?: string | null,"photo_url"?: string | null,"public"?: boolean,"role"?: string,"salary_band"?: string | null,"student_id"?: string | null
+                    "company": string,"company_logo_url"?: string | null,"course_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"linkedin_url"?: string | null,"name": string,"offer_date"?: string | null,"photo_url"?: string | null,"public"?: boolean,"role"?: string,"salary_band"?: string | null,"student_id"?: string | null
                   }
                   Update: {
-                    "company"?: string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"linkedin_url"?: string | null,"name"?: string,"offer_date"?: string | null,"photo_url"?: string | null,"public"?: boolean,"role"?: string,"salary_band"?: string | null,"student_id"?: string | null
+                    "company"?: string,"company_logo_url"?: string | null,"course_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"linkedin_url"?: string | null,"name"?: string,"offer_date"?: string | null,"photo_url"?: string | null,"public"?: boolean,"role"?: string,"salary_band"?: string | null,"student_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -650,7 +650,7 @@ isOneToOne: false
           Views: {
             "public_placements": {
                   Row: {
-                    "company": string,"course_id": string | null,"course_title": string | null,"kind": string,"name": string,"offer_date": string | null,"photo_url": string | null,"role": string
+                    "company": string,"company_logo_url": string | null,"course_id": string | null,"course_title": string | null,"kind": string,"name": string,"offer_date": string | null,"photo_url": string | null,"role": string
                   }
                   ComputedFields: never
                   Relationships: [

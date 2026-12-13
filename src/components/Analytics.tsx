@@ -141,8 +141,8 @@ export default function Analytics({ user }: { user?: { id: string; role: string 
           <Script id="ga4-init" strategy="afterInteractive">
             {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}window.gtag=gtag;
 gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
-gtag('js',new Date());gtag('config','${GA}',{send_page_view:false${process.env.NODE_ENV !== "production" ? ",debug_mode:true" : ""}});
-if(/[?&]debug_mode=1/.test(location.search))gtag('config','${GA}',{send_page_view:false,debug_mode:true});`}
+var dbg=${process.env.NODE_ENV !== "production" ? "true" : "false"}||/[?&]debug_mode=1/.test(location.search);
+gtag('js',new Date());gtag('config','${GA}',dbg?{send_page_view:false,debug_mode:true}:{send_page_view:false});`}
           </Script>
           <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA}`} strategy="afterInteractive" />
         </>

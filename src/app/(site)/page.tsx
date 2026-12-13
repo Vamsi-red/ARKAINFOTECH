@@ -73,7 +73,7 @@ export default async function Home() {
 
       <UpcomingBatches />
 
-      <Trainers trainers={trainers} />
+      <Trainers trainers={trainers} more />
 
       {skills.length ? <Tiles title="Skills you learn" names={skills.map((s) => s.name)} eyebrow="Tools" /> : null}
       <Stats />

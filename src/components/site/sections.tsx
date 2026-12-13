@@ -111,7 +111,7 @@ export async function CompareTable() {
   );
 }
 
-export function Trainers({ trainers, title = "Meet your trainers" }: { trainers: Trainer[]; title?: string }) {
+export function Trainers({ trainers, title = "Meet your trainers", teaches, more }: { trainers: Trainer[]; title?: string; teaches?: Map<string, string[]>; more?: boolean }) {
   if (!trainers.length) return null;
   return (
     <section className="pad wrap">
@@ -120,9 +120,11 @@ export function Trainers({ trainers, title = "Meet your trainers" }: { trainers:
         <article className="trainer rise" key={t.id}>
           {t.photo_url ? <img src={U(t.photo_url, 300)} alt={t.name} /> : <span className="av" aria-hidden="true">{initials(t.name)}</span>}
           <h3>{t.name}</h3>{t.title ? <b style={{ color: "var(--blue)" }}>{t.title}</b> : null}<p>{t.bio}</p>
+          {teaches?.get(t.id)?.length ? <p className="muted" style={{ fontSize: 13 }}>Teaches: {teaches.get(t.id)!.join(", ")}</p> : null}
           {t.linkedin_url ? <a className="link" href={t.linkedin_url} target="_blank" rel="noopener" style={{ textDecoration: "underline" }}>LinkedIn</a> : null}
         </article>
       ))}</div>
+      {more ? <p style={{ marginTop: 24 }}><a className="link" href="/trainers">Meet all our trainers →</a></p> : null}
     </section>
   );
 }

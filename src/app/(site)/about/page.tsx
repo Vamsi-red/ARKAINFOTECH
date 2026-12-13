@@ -26,7 +26,7 @@ export default async function About() {
         { h: "Mission", p: about.mission, img: "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&q=80" },
         { h: "Vision", p: about.vision, img: "https://images.unsplash.com/photo-1531482615713-2afd69097998?w=800&q=80" }]} />
       {pillars.length ? <Tiles title="What we stand for" names={pillars.map((p) => p.name)} eyebrow="Our focus" /> : null}
-      <Trainers trainers={trainers} />
+      <Trainers trainers={trainers} more />
       <Timeline eyebrow="How it works" title="From enquiry to job-ready" lede="Five simple steps from choosing a track to your certificate." steps={steps} />
       <Stats />
       <Testimonials />

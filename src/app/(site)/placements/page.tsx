@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getPlacements } from "@/lib/catalog";
+import { getPlacements, getTrainers } from "@/lib/catalog";
 import { Crumbs, PageHead } from "@/components/site/ui";
-import { Cta, PlacedCards, CompanyChips, companyList, Testimonials } from "@/components/site/sections";
+import { Cta, PlacedCards, CompanyChips, companyList, Testimonials, Trainers } from "@/components/site/sections";
 
 export const metadata: Metadata = { title: "Placements", description: "Where Arka Infotech students work: real jobs and internships, shared with their permission." };
 
 // Only exists once at least one student has agreed to be shown (Admin → Placements).
 export default async function Placements() {
-  const list = await getPlacements();
+  const [list, trainers] = await Promise.all([getPlacements(), getTrainers()]);
   if (!list.length) notFound();
   const companies = companyList(list);
   const jobs = list.filter((p) => p.kind === "job").length, interns = list.length - jobs;
@@ -22,6 +22,7 @@ export default async function Placements() {
         <PlacedCards list={list} />
       </section>
       <Testimonials title="In their words" />
+      <Trainers trainers={trainers} title="The trainers behind these results" more />
       <Cta />
     </>
   );

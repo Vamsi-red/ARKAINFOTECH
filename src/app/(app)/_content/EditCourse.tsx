@@ -1,3 +1,5 @@
+import PublishBlocked from "./PublishBlocked";
+import { parseMissing } from "@/lib/publish-check";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireEditor } from "@/lib/auth";
@@ -11,7 +13,7 @@ import Uploader from "@/components/app/Uploader";
 
 export const metadata: Metadata = { title: "Edit course" };
 
-export async function EditCourse({ params, searchParams, base }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }>; base: Area }) {
+export async function EditCourse({ params, searchParams, base }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string; blocked?: string; missing?: string; saved?: string }>; base: Area }) {
   await requireEditor(base);
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
@@ -34,6 +36,7 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
           <button className="btn">{course.published ? "Unpublish" : "Publish"}</button></form>
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
+      {sp.blocked === course.id ? <PublishBlocked base={base} course={course} missing={parseMissing(sp.missing)} closeHref={`${base}/courses/${course.id}`} saved={!!sp.saved} /> : null}
       <CourseForm base={base} course={course} tracks={tracks ?? []} trainers={trainers ?? []} assigned={(assigned ?? []).map((a) => a.trainer_id)} />
 
       <section id="batches" className="mt-10">

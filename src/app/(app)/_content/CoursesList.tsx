@@ -1,4 +1,6 @@
 import Confirm from "@/components/app/Confirm";
+import PublishBlocked from "./PublishBlocked";
+import { parseMissing } from "@/lib/publish-check";
 import Uploader from "@/components/app/Uploader";
 import Reorder from "./Reorder";
 import type { Metadata } from "next";
@@ -10,7 +12,7 @@ import { Flash, PageTitle, Status, inr } from "@/components/app/ui";
 
 export const metadata: Metadata = { title: "Courses" };
 
-export async function CoursesList({ searchParams, base }: { searchParams: Promise<{ ok?: string; error?: string }>; base: Area }) {
+export async function CoursesList({ searchParams, base }: { searchParams: Promise<{ ok?: string; error?: string; blocked?: string; missing?: string }>; base: Area }) {
   await requireEditor(base);
   const sp = await searchParams;
   const sb = await createClient();
@@ -23,6 +25,7 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
     <>
       <PageTitle title="Courses & tracks" sub={<>Fees, duration, syllabus, resources and publishing. <a className="underline" href="#tracks">Jump to tracks ↓</a></>}><a className="btn" href={`${base}/courses/new`}>+ New course</a></PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
+      {(() => { const c = (courses ?? []).find((x) => x.id === sp.blocked); return c ? <PublishBlocked base={base} course={c} missing={parseMissing(sp.missing)} closeHref={`${base}/courses`} /> : null; })()}
       <div className="card mb-10 overflow-x-auto p-0"><table className="table">
         <thead><tr><th>Course</th><th>Track</th><th>Fee</th><th>Duration</th><th>Students</th><th>Status</th><th></th></tr></thead>
         <tbody>{(courses ?? []).map((c) => (

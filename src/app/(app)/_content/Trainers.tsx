@@ -29,7 +29,7 @@ export async function Trainers({ searchParams, base }: { searchParams: Promise<{
               <input className="input" name="name" defaultValue={t?.name} placeholder="Name" required aria-label="Name" />
               <input className="input" name="title" defaultValue={t?.title} placeholder="Title (e.g. Senior DevOps Engineer)" aria-label="Title" />
               <textarea className="input min-h-24 sm:col-span-2" name="bio" defaultValue={t?.bio} placeholder="Short bio" aria-label="Bio" />
-              <Uploader bucket="public-media" folder="trainers" name="photo_url" accept="image/png,image/jpeg,image/webp" label="Photo" current={t?.photo_url} />
+              <Uploader bucket="public-media" folder="trainers" name="photo_url" accept="image/png,image/jpeg,image/webp,image/avif" label={t?.photo_url ? "Replace photo" : "Photo"} current={t?.photo_url} link />
               <label className="block"><span className="label">LinkedIn URL</span><input className="input" name="linkedin_url" type="url" defaultValue={t?.linkedin_url ?? ""} /></label>
               <input type="hidden" name="sort_order" value={t?.sort_order ?? (data?.length ?? 0) + 1} />
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="published" defaultChecked={t?.published ?? true} /> Show on website</label>

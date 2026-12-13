@@ -1,3 +1,4 @@
+import Uploader from "@/components/app/Uploader";
 import Reorder from "./Reorder";
 import type { Metadata } from "next";
 import { requireEditor } from "@/lib/auth";
@@ -49,7 +50,7 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
             <input className="input" name="name" defaultValue={t?.name} placeholder="Name" required aria-label="Track name" />
             <input className="input" name="slug" defaultValue={t?.slug} placeholder="slug (auto)" readOnly={!!t} aria-label="Track slug" />
             <textarea className="input sm:col-span-2" name="lede" defaultValue={t?.lede} placeholder="One-line description" aria-label="Description" />
-            <input className="input" name="image_url" type="url" defaultValue={t?.image_url ?? ""} placeholder="Image URL" aria-label="Image URL" />
+            <span className="sm:col-span-2">{t?.image_url ? <img src={t.image_url} alt="" className="mb-2 h-16 w-28 rounded-lg object-cover ring-1 ring-line" /> : null}<Uploader bucket="public-media" folder="tracks" name="image_url" accept="image/png,image/jpeg,image/webp,image/avif" label={t?.image_url ? "Replace image" : "Image"} current={t?.image_url} link /></span>
             <input type="hidden" name="sort_order" value={t?.sort_order ?? i + 1} />
             <button className="btn sm:col-span-2 sm:w-fit">{t ? "Save track" : "Add track"}</button>
           </form>

@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { markdown, readingMinutes } from "@/lib/markdown";
 import { createClient } from "@/lib/supabase/client";
+import { toWebp } from "@/lib/to-webp";
 
 // Markdown under the hood (safe, portable), but written with a toolbar, shortcuts and
 // drag/paste image upload. Side-by-side preview on wide screens, tabs on phones.
@@ -44,8 +45,9 @@ export default function BodyEditor({ defaultValue }: { defaultValue: string }) {
     const imgs = files.filter((f) => f.type.startsWith("image/"));
     if (!imgs.length) return;
     const sb = createClient();
-    for (const f of imgs) {
-      setState(`Uploading ${f.name}…`);
+    for (const raw of imgs) {
+      setState(`Uploading ${raw.name}…`);
+      const f = await toWebp(raw, 1600);
       const path = `posts/${Date.now()}-${f.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-").slice(-60)}`;
       const { error } = await sb.storage.from("public-media").upload(path, f, { contentType: f.type });
       if (error) { setState(`Upload failed: ${error.message}`); return; }

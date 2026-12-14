@@ -19,16 +19,19 @@ export const getTracks = cache(async () => {
 });
 
 // Published courses only (the public catalogue), even when an admin is signed in.
+// A course without its own image shows its track's image, so no card is ever blank.
 export const getCourses = cache(async () => {
   const sb = await createClient();
-  const { data } = await sb.from("courses").select("*").eq("published", true).order("sort_order");
-  return data ?? [];
+  const [{ data }, tracks] = await Promise.all([sb.from("courses").select("*").eq("published", true).order("sort_order"), getTracks()]);
+  const trackImg = new Map(tracks.map((t) => [t.slug, t.image_url]));
+  return (data ?? []).map((c) => (c.image_url ? c : { ...c, image_url: trackImg.get(c.track ?? "") ?? null }));
 });
 
 export const getCourse = cache(async (slug: string) => {
   const sb = await createClient();
   const { data } = await sb.from("courses").select("*").eq("slug", slug).maybeSingle();
-  return data;
+  if (!data || data.image_url) return data;
+  return { ...data, image_url: (await getTracks()).find((t) => t.slug === data.track)?.image_url ?? null };
 });
 
 export const getTestimonials = cache(async () => {

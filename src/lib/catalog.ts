@@ -18,20 +18,26 @@ export const getTracks = cache(async () => {
   return data ?? [];
 });
 
+// Course images: one uploaded in admin wins. Otherwise the built-in image for that course (public/images/courses),
+// otherwise its track's image, so no card is ever blank. The stock photos the site started with count as "none".
+const BUILT_IN = new Set(["data-science-self-paced", "data-science-mentor-led", "data-science-advanced-self-paced", "data-science-advanced-mentor-led",
+  "devops-self-paced", "devops-mentor-led", "full-stack-development-self-paced", "full-stack-development-mentor-led",
+  "cloud-computing-self-paced", "cloud-computing-mentor-led", "cyber-security-self-paced", "cyber-security-mentor-led"]);
+const own = (url: string | null) => (url && !url.includes("images.unsplash.com") ? url : null);
+const withImage = <C extends { slug: string; track: string | null; image_url: string | null }>(c: C, tracks: { slug: string; image_url: string | null }[]): C =>
+  ({ ...c, image_url: own(c.image_url) ?? (BUILT_IN.has(c.slug) ? `/images/courses/${c.slug}.webp` : null) ?? tracks.find((t) => t.slug === c.track)?.image_url ?? null });
+
 // Published courses only (the public catalogue), even when an admin is signed in.
-// A course without its own image shows its track's image, so no card is ever blank.
 export const getCourses = cache(async () => {
   const sb = await createClient();
   const [{ data }, tracks] = await Promise.all([sb.from("courses").select("*").eq("published", true).order("sort_order"), getTracks()]);
-  const trackImg = new Map(tracks.map((t) => [t.slug, t.image_url]));
-  return (data ?? []).map((c) => (c.image_url ? c : { ...c, image_url: trackImg.get(c.track ?? "") ?? null }));
+  return (data ?? []).map((c) => withImage(c, tracks));
 });
 
 export const getCourse = cache(async (slug: string) => {
   const sb = await createClient();
   const { data } = await sb.from("courses").select("*").eq("slug", slug).maybeSingle();
-  if (!data || data.image_url) return data;
-  return { ...data, image_url: (await getTracks()).find((t) => t.slug === data.track)?.image_url ?? null };
+  return data ? withImage(data, await getTracks()) : data;
 });
 
 export const getTestimonials = cache(async () => {

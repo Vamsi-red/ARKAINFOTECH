@@ -11,9 +11,9 @@ export default async function About() {
   const steps = [
     { title: "Choose your track", text: "Pick from Data Science, DevOps, Full Stack, Cloud Computing or Cyber Security, then learn self-paced or live with a mentor.", img: "/images/courses-header.webp" },
     { title: "Enrol online or on WhatsApp", text: `Buy your course online with Razorpay, or message us on WhatsApp / call ${contact.phone}.`, img: "/images/enquiry.webp" },
-    { title: "Learn by doing", text: "Hands-on labs and real tools from day one.", img: "/images/learn-1.webp" },
+    { title: "Learn by doing", text: "Hands-on labs and real tools from day one.", img: "/images/about-coding.webp" },
     { title: "Build live projects", text: "Real-world builds you can showcase in interviews.", img: "/images/learn-5.webp" },
-    { title: "Certificate & internship support", text: "Receive a completion certificate and guided pathways into internships and careers.", img: "https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1200&q=80" },
+    { title: "Certificate & internship support", text: "Receive a completion certificate and guided pathways into internships and careers.", img: "/images/about-graduate.webp" },
   ];
   return (
     <>
@@ -24,7 +24,7 @@ export default async function About() {
       </MediaText>
       <Cards eyebrow="Purpose" title="Mission & vision" items={[
         { h: "Mission", p: about.mission, img: "/images/about-classroom.webp" },
-        { h: "Vision", p: about.vision, img: "/images/learn-4.webp" }]} />
+        { h: "Vision", p: about.vision, img: "/images/about-team.webp" }]} />
       {pillars.length ? <Tiles title="What we stand for" names={pillars.map((p) => p.name)} eyebrow="Our focus" /> : null}
       <Trainers trainers={trainers} more />
       <Timeline eyebrow="How it works" title="From enquiry to job-ready" lede="Five simple steps from choosing a track to your certificate." steps={steps} />

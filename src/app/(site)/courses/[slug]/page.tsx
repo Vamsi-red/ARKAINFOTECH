@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     alternates: { canonical: `/courses/${c.slug}` }, openGraph: { title, description, images: c.image_url ? [c.image_url] : undefined } };
 }
 
-const IMGS = ["photo-1517694712202-14dd9538aa97", "photo-1551288049-bebda4e38f71", "photo-1555066931-4365d14bab8c", "photo-1504639725590-34d0984388bd", "photo-1522071820081-009f0129c71c"];
+const IMGS = ["/images/learn-1.webp", "/images/learn-2.webp", "/images/learn-3.webp", "/images/learn-4.webp", "/images/learn-5.webp"];
 
 export default async function CoursePage({ params, searchParams }: P) {
   const course = await getCourse((await params).slug);
@@ -103,7 +103,7 @@ export default async function CoursePage({ params, searchParams }: P) {
           <LeadForm courseId={course.id} hasSample={!!course.sample_url} /></div>
       </div></section>
       <Timeline eyebrow="Course structure" title="What you’ll cover" lede="Practical modules that build towards a live project you can show in interviews."
-        steps={modules(course).map((m, i) => ({ title: m.title, text: m.description, img: `https://images.unsplash.com/${IMGS[i % IMGS.length]}?w=1200&q=80` }))} />
+        steps={modules(course).map((m, i) => ({ title: m.title, text: m.description, img: IMGS[i % IMGS.length] }))} />
       <Trainers trainers={trainers} />
       <Cards eyebrow="Other options" title="You might also like" items={all.filter((x) => x.id !== course.id).map((x) => ({ h: x.title, p: `${x.summary} ${inr(x.fee)}.`, img: x.image_url, href: `/courses/${x.slug}`, link: "View course" }))} />
       <Testimonials />

@@ -19,7 +19,7 @@ export default async function About() {
     <>
       <Crumbs items={[["About us"]]} />
       <PageHead eyebrow="Learn. Grow. Shine" title={about.headline} lede={about.lede} />
-      <MediaText eyebrow="Our story" title={`“${about.quote}”`} paras={[about.story_1, about.story_2].filter(Boolean)} img={about.image}>
+      <MediaText eyebrow="Our story" title={`“${about.quote}”`} paras={[about.story_1, about.story_2].filter(Boolean)} img={about.image && !about.image.includes("images.unsplash.com") ? about.image : "/images/hero.webp"}>
         <a className="btn" href="/courses">Explore courses</a>
       </MediaText>
       <Cards eyebrow="Purpose" title="Mission & vision" items={[

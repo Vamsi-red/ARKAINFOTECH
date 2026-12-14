@@ -3,7 +3,7 @@ import { postDate } from "@/lib/blog";
 import { U } from "./ui";
 
 type P = { slug: string; title: string; excerpt: string; cover_url: string | null; tags: string[]; published_at: string | null; body: string };
-const FALLBACK = "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=800&q=80";
+const FALLBACK = "/images/menu-card.webp";
 
 export default function PostCard({ p }: { p: P }) {
   return (

@@ -4,7 +4,7 @@ export default function AuthShell({ title, sub, children, foot }: { title: strin
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-navy lg:block">
-        <img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=1400&q=80" alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />
+        <img src="/images/sign-in.webp" alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />
         <div className="absolute inset-0 bg-gradient-to-br from-navy via-navy/70 to-brand/40" />
         <div className="relative flex h-full flex-col justify-end p-12 text-white">
           <p className="text-4xl font-extrabold tracking-tight">Learn. Grow. Shine.</p>

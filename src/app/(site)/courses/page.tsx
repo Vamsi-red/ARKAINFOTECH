@@ -16,7 +16,7 @@ export default async function Courses({ searchParams }: { searchParams: Promise<
   return (
     <>
       <Crumbs items={[["Courses"]]} />
-      <PhotoHead eyebrow="Courses" title="Industry-ready courses" lede="Pick Data Science or DevOps, and learn self-paced or live with a mentor. Buy online and start learning straight away." img="https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=2000&q=80">
+      <PhotoHead eyebrow="Courses" title="Industry-ready courses" lede="Data Science, DevOps, Full Stack, Cloud Computing and Cyber Security: learn self-paced or live with a mentor. Buy online and start learning straight away." img="/images/courses-header.webp">
         <a className="btn y" href="#programs">Browse courses</a><a className="btn white" href="#compare">Compare modes</a>
       </PhotoHead>
       <TrackOnMount event="view_item_list" params={{ item_list_name: "all_courses", items: courses.map((c) => courseItem(c, trackName(c.track))) }} />

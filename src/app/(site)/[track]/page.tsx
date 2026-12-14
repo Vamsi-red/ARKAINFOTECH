@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   return t ? { title: `${t.name} training`, description: t.lede } : {};
 }
 
-const IMGS = ["photo-1517694712202-14dd9538aa97", "photo-1515879218367-8466d910aaa4", "photo-1558494949-ef010cbdcc31", "photo-1555066931-4365d14bab8c", "photo-1522071820081-009f0129c71c"];
+const IMGS = ["/images/learn-1.webp", "/images/learn-2.webp", "/images/learn-3.webp", "/images/learn-4.webp", "/images/learn-5.webp"];
 
 export default async function TrackPage({ params }: P) {
   const slug = (await params).track;
@@ -35,7 +35,7 @@ export default async function TrackPage({ params }: P) {
       <div id="options"><Cards eyebrow="Choose your mode" title={`${t.name} courses`} items={list.map((c) => ({ h: c.title, p: `${c.summary} ${inr(c.fee)}${c.original_fee ? ` (was ${inr(c.original_fee)})` : ""}.`, img: c.image_url, href: `/courses/${c.slug}`, link: "View course" }))} /></div>
       {skills.length ? <Tiles title="Skills you learn" names={skills} eyebrow="Tools" /> : null}
       <Timeline eyebrow="Course structure" title="How you’ll learn" lede="Hands-on modules that end in a real-world live project."
-        steps={mods.map((m, i) => ({ title: m.title, text: m.description, img: `https://images.unsplash.com/${IMGS[i % IMGS.length]}?w=1200&q=80` }))} />
+        steps={mods.map((m, i) => ({ title: m.title, text: m.description, img: IMGS[i % IMGS.length] }))} />
       <Features eyebrow="Why Arka" title="Practical skills, built for work." items={why} />
       <Testimonials />
       <Faqs items={faqs} />

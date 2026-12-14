@@ -78,7 +78,7 @@ export async function Header() {
             <a href="/courses">All courses</a>{placed.length ? <a href="/placements">Placements</a> : null}{trainers.length ? <a href="/trainers">Trainers</a> : null}<a href="/about">About us</a><a href="/blog">Blog</a><a href="/contact">Contact</a><a href="/faqs">FAQs</a>
             <a href={account[0]}>{account[1]}</a>
           </div>
-          <a className="hub-card" href="/courses"><img src="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=400&q=80" alt="" /><b>Explore courses <Arr /></b></a>
+          <a className="hub-card" href="/courses"><img src="/images/menu-card.webp" alt="" /><b>Explore courses <Arr /></b></a>
         </nav>
         <div className="mpanels" style={acc("var(--plt)")}>
           {tracks.map((t) => {

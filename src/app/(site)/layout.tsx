@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   title: { default: "Arka Infotech Pvt. Ltd | Learn. Grow. Shine. Job-Ready IT Courses", template: "%s | Arka Infotech" },
   description: "Job-ready IT courses in Data Science, DevOps, Full Stack Development, Cloud Computing and Cyber Security, with live projects and internships.",
   alternates: { canonical: "./" }, // each page points at its own clean URL (no ?query)
-  openGraph: { siteName: "Arka Infotech", type: "website", images: ["/assets/arka-logo.png"] },
+  openGraph: { siteName: "Arka Infotech", type: "website", images: [{ url: "/images/share.jpg", width: 1200, height: 630, alt: "Arka Infotech: Learn. Grow. Shine." }] },
 };
 export const viewport: Viewport = { themeColor: "#0b1f73" };
 

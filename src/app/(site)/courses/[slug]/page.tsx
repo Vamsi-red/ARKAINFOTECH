@@ -97,7 +97,7 @@ export default async function CoursePage({ params, searchParams }: P) {
         </section>
       ) : null}
       <section className="news" id="syllabus"><div className="wrap">
-        <div className="pimg"><img data-par src="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=1200&q=80" alt="" /></div>
+        <div className="pimg"><img data-par src="/images/course-side.webp" alt="" /></div>
         <div><p className="eyebrow">Free</p><h2 className="h-sec reveal">{course.sample_url ? "Download the brochure + a free sample lesson" : "Download the course brochure"}</h2>
           <p className="lede">Fees, modules, projects and batch details in one PDF. Fill in your details and it&apos;s yours straight away.</p>
           <LeadForm courseId={course.id} hasSample={!!course.sample_url} /></div>

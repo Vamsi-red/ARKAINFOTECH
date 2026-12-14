@@ -12,7 +12,7 @@ export default async function Home() {
   const trainers = await getTrainers();
   const slides = [
     ...tracks.map((t) => ({ tab: t.name, label: t.name.includes(" ") ? t.name.split(" ").map((w) => w[0]).join("") : t.name, title: t.name, text: t.lede, href: `/${t.slug}`, cta: `Explore ${t.name}`, img: t.image_url || home.hero_image })),
-    { tab: "Mentor-Led", label: "Mentor", title: home.mentor_title, text: home.mentor_text, href: "/courses?mode=Mentor-Led", cta: "See mentor-led courses", img: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=2000&q=80" },
+    { tab: "Mentor-Led", label: "Mentor", title: home.mentor_title, text: home.mentor_text, href: "/courses?mode=Mentor-Led", cta: "See mentor-led courses", img: "/images/mentor-led.webp" },
     { tab: "Infotech", label: "Arka", title: home.hero_title, text: home.hero_text, href: "/courses", cta: "Explore courses", img: home.hero_image },
   ];
   const last = slides.length - 1;
@@ -57,7 +57,7 @@ export default async function Home() {
         ))}
         {courses.length ? (
           <div className="prog">
-            <div className="pimg"><img data-par src={U("https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=1400&q=80", 1400)} alt="" /></div>
+            <div className="pimg"><img data-par src={U("/images/mentor-led.webp", 1400)} alt="" /></div>
             <div className="rise"><p className="eyebrow">Special offer</p><h3>Self-Paced or Mentor-Led</h3>
               <p>Both cover the same practical syllabus, live projects, and certificate. Self-Paced is flexible; Mentor-Led adds live classes and direct doubt clearing.</p>
               <ul>

@@ -68,7 +68,7 @@ export async function Stats({ title = "Practical skills, built for work" }: { ti
   );
 }
 
-export async function Cta({ img = "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=2000&q=80" }: { img?: string }) {
+export async function Cta({ img = "/images/cta-banner.webp" }: { img?: string }) {
   const { home, contact } = await getContent();
   return (
     <section className="cta"><img data-par src={U(img, 2000)} alt="" /><div className="in-wrap">
@@ -82,7 +82,7 @@ export async function Enquiry({ courseId, title = "Send us an enquiry" }: { cour
   const [courses, { contact }] = await Promise.all([getCourses(), getContent()]);
   return (
     <section className="news" id="enquire"><div className="wrap">
-      <div className="pimg"><img data-par src={U("https://images.unsplash.com/photo-1573164713988-8665fc963095?w=1200&q=80", 1200)} alt="" /></div>
+      <div className="pimg"><img data-par src={U("/images/enquiry.webp", 1200)} alt="" /></div>
       <div><p className="eyebrow">Enquire</p><h2 className="h-sec reveal">{title}</h2>
         <p className="lede">Tell us which course you are interested in. Our team will call or WhatsApp you with batch details and next steps.</p>
         <EnquiryForm courses={courses.map((c) => ({ id: c.id, label: `${c.title} (${inr(c.fee)})` }))} defaultCourse={courseId} whatsapp={contact.whatsapp} />

@@ -1,7 +1,7 @@
 import { getContent, waHello } from "@/lib/content";
 import { getCourses, getTracks, getTrainers, inr } from "@/lib/catalog";
 import { Features, Tiles, U, WaBtn, acc } from "@/components/site/ui";
-import { Placed, CourseCards, Cta, Enquiry, Recognitions, Stats, Testimonials, Trainers, UpcomingBatches } from "@/components/site/sections";
+import { Placed, CourseCards, Cta, Enquiry, Partners, Recognitions, Stats, Testimonials, Trainers, UpcomingBatches } from "@/components/site/sections";
 import { getPosts } from "@/lib/blog";
 import PostCard from "@/components/site/PostCard";
 
@@ -84,6 +84,7 @@ export default async function Home() {
           <div className="art-grid">{posts.map((p) => <PostCard key={p.id} p={p} />)}</div>
           <div className="btn-row" style={{ marginTop: 40, justifyContent: "center" }}><a className="btn ghost" href="/blog">All articles</a></div></section>
       ) : null}
+      <Partners />
       <Enquiry />
       <Cta />
     </>

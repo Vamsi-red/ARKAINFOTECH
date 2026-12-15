@@ -826,3 +826,14 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .hdr .acct-btn svg{width:20px;height:20px}
 .hdr .icon-btn{transition:color .2s}.hdr .icon-btn:hover{color:var(--blue)}
 @media (max-width:900px){.hdr .acct-btn{padding:0;border-radius:0}}
+
+/* ---------- partners (home) ---------- */
+.partners .sec-head{text-align:center}
+.partner-row{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}
+.partner{width:180px;height:110px;flex:none;background:#fff;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px;box-shadow:0 4px 18px rgba(11,31,115,.06);transition:transform .3s var(--ease),box-shadow .3s}
+.partner img{max-width:100%;max-height:52px;object-fit:contain;filter:grayscale(1);opacity:.75;transition:filter .3s,opacity .3s}
+.partner small{font-size:11px;color:var(--grey,#5f6b85);letter-spacing:.02em}
+.partner:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(11,31,115,.12)}
+.partner:hover img{filter:none;opacity:1}
+.partners .mq-track{gap:16px}
+@media (max-width:600px){.partner{width:140px;height:90px;padding:12px}.partner img{max-height:40px}}

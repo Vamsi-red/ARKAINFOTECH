@@ -153,6 +153,32 @@ export async function Recognitions() {
   );
 }
 
+// "Our partners" logo strip near the bottom of the home page (Website content → Partners). Hidden until partners are added.
+// More than 5 logos scroll slowly (pauses on hover); fewer sit in a centred row.
+export async function Partners() {
+  const { partners, home } = await getContent();
+  if (!partners.length) return null;
+  const card = (p: (typeof partners)[number], k: string) => {
+    const inner = <><img src={U(p.logo, 400)} alt={p.name} loading="lazy" />{p.kind ? <small>{p.kind}</small> : null}</>;
+    return p.link
+      ? <a key={k} className="partner" href={p.link} target="_blank" rel="noopener" title={p.name}>{inner}</a>
+      : <div key={k} className="partner" title={p.name}>{inner}</div>;
+  };
+  const scroll = partners.length > 5;
+  return (
+    <section className="partners pad-s">
+      <div className="wrap sec-head"><p className="eyebrow">Partners</p><h2 className="h-sec reveal">{home.partners_title || "Our partners"}</h2>
+        <p className="lede">{home.partners_text || "Companies and institutions we work with for training, projects and placements."}</p></div>
+      {scroll ? (
+        <div className="mq" aria-label="Partner logos"><div className="mq-track" style={{ ["--mq-time" as string]: `${Math.max(30, partners.length * 6)}s` }}>
+          {partners.map((p, i) => card(p, `a${i}`))}
+          <span aria-hidden="true" style={{ display: "contents" }}>{partners.map((p, i) => card(p, `b${i}`))}</span>
+        </div></div>
+      ) : <div className="wrap partner-row">{partners.map((p, i) => card(p, `p${i}`))}</div>}
+    </section>
+  );
+}
+
 // "Upcoming batches" on the home page (Manager portal → Batches). Hidden when none are scheduled.
 export async function UpcomingBatches() {
   const batches = (await allUpcomingBatches(6));

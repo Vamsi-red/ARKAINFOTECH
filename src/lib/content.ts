@@ -10,7 +10,7 @@ export type Contact = {
 };
 export type Home = {
   hero_title: string; hero_text: string; hero_image: string; mentor_title: string; mentor_text: string;
-  offer_title: string; offer_text: string; recognition_title?: string;
+  offer_title: string; offer_text: string; recognition_title?: string; partners_title?: string; partners_text?: string;
 };
 export type About = {
   headline: string; lede: string; quote: string; story_1: string; story_2: string; mission: string; vision: string; image: string;
@@ -22,6 +22,7 @@ export type OfferPopup = {
 export type ContentMap = {
   offer_popup: OfferPopup | null;
   recognitions: { name: string; logo: string; link: string }[];
+  partners: { name: string; logo: string; kind?: string; link?: string }[];
   brand: Brand; contact: Contact; home: Home; about: About;
   why: { title: string; text: string }[];
   stats: { value: string; label: string }[];
@@ -44,6 +45,7 @@ export const getContent = cache(async (): Promise<ContentMap> => {
     home: map.home ?? {},
     offer_popup: map.offer_popup ?? null,
     recognitions: (map.recognitions ?? []).filter((r: { logo?: string }) => r.logo),
+    partners: (map.partners ?? []).filter((r: { logo?: string; name?: string }) => r.logo && r.name),
     about: map.about ?? {},
     why: map.why ?? [], stats: map.stats ?? [], skills: map.skills ?? [], compare: map.compare ?? [],
     faqs: map.faqs ?? [], pillars: map.pillars ?? [], privacy: map.privacy ?? [], disclaimer: map.disclaimer ?? [],

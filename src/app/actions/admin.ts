@@ -7,7 +7,7 @@ import { z } from "@/lib/zod-friendly";
 import { requireAdminWrite, requireEditorWrite, safeNext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CONTENT_SCHEMA } from "@/lib/content-schema";
-import { mediaUsage } from "@/lib/media";
+import { mediaUsage, usedBy } from "@/lib/media";
 import { markLeadsWon, notifyWaitlist } from "@/lib/hot-lead";
 import { uniqueSlug } from "@/lib/slug";
 import type { PublishKey } from "@/lib/publish-check";
@@ -62,7 +62,8 @@ export async function deleteMedia(form: FormData) {
   await requireEditorWrite();
   const path = str(form, "path"), here = `${area(form)}/media`;
   if (!/^[a-z0-9/._-]{3,200}$/i.test(path) || path.includes("..")) back(here, "Bad file", "error");
-  if ((await mediaUsage()).includes(path)) back(here, "That file is used on the website. Remove it there first.", "error");
+  const users = usedBy(await mediaUsage(), path);
+  if (users.length) back(here, `Not deleted: it's still used by ${users.slice(0, 3).join(", ")}${users.length > 3 ? ` and ${users.length - 3} more` : ""}. Replace or remove it there first.`, "error");
   const { error } = await (await createClient()).storage.from("public-media").remove([path]);
   if (error) back(here, error.message, "error");
   back(here, "File deleted.");

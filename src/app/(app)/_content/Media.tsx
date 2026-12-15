@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { requireEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { mediaUsage } from "@/lib/media";
+import { mediaUsage, usedBy } from "@/lib/media";
 import { deleteMedia } from "@/app/actions/admin";
 import { Flash, PageTitle, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
@@ -25,12 +25,12 @@ export async function Media({ searchParams, base }: { searchParams: Promise<{ ok
   const used = await mediaUsage();
   return (
     <>
-      <PageTitle title="Media library" sub="Every image and file uploaded for the website. Copy a link to use it in a blog post, course or website section." />
+      <PageTitle title="Media library" sub="Images and files uploaded through admin. Copy a link to use one anywhere. Files still used on the website can't be deleted. (The site's built-in photos live in the website itself, not here.)" />
       <Flash ok={sp.ok} error={sp.error} />
       <MediaUpload />
       <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {files.map((f) => {
-          const url = bucket.getPublicUrl(f.path).data.publicUrl, inUse = used.includes(f.path), pdf = f.name.endsWith(".pdf");
+          const url = bucket.getPublicUrl(f.path).data.publicUrl, users = usedBy(used, f.path), pdf = f.name.endsWith(".pdf");
           return (
             <figure key={f.path} className="card overflow-hidden p-0">
               <a href={url} target="_blank" rel="noopener" className="block aspect-[4/3] bg-mist">
@@ -40,10 +40,11 @@ export async function Media({ searchParams, base }: { searchParams: Promise<{ ok
                 <p className="truncate font-medium text-navy" title={f.name}>{f.name.replace(/^\d+-/, "")}</p>
                 <p className="text-slate-500">{f.folder || "-"} · {kb(Number(f.metadata?.size ?? 0))} · {when(f.created_at ?? "")}</p>
                 <div className="flex items-center justify-between gap-2"><CopyLink url={url} />
-                  {inUse ? <span className="pill bg-emerald-50 text-emerald-700" title="Used on the website. Remove it there first">In use</span> : (
+                  {users.length ? <span className="pill bg-emerald-50 text-emerald-700" title={`Used by: ${users.join(", ")}`}>In use</span> : (
                     <form action={deleteMedia}><input type="hidden" name="base" value={base} /><input type="hidden" name="path" value={f.path} />
                       <Confirm message="Delete this file permanently?" className="text-red-600 underline">Delete</Confirm></form>)}
                 </div>
+                {users.length ? <p className="text-[11px] text-slate-500" title={users.join(", ")}>Used by: {users.slice(0, 2).join(", ")}{users.length > 2 ? ` +${users.length - 2} more` : ""}</p> : <p className="text-[11px] text-amber-700">Not used anywhere: safe to delete</p>}
               </figcaption>
             </figure>);
         })}

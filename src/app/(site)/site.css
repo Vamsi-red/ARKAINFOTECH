@@ -840,7 +840,7 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 
 /* ---------- careers ---------- */
 .careers-perks{grid-template-columns:repeat(3,1fr)}
-.careers-perks .card{min-height:0}.careers-perks .card h3{margin-top:0}
+.careers-perks .card{min-height:0}.cards.careers-perks .card:nth-child(n) h3{margin-top:0}
 @media (max-width:900px){.careers-perks{grid-template-columns:1fr}}
 .jobs{display:grid;gap:14px;max-width:900px;margin:0 auto}
 .job{background:#fff;border-radius:16px;padding:0;box-shadow:0 4px 18px rgba(11,31,115,.06)}

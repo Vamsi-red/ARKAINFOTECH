@@ -6,7 +6,7 @@ import { requireEditor } from "@/lib/auth";
 export default async function ManagerLayout({ children }: { children: React.ReactNode }) {
   const { profile } = await requireEditor("/manager");
   const nav: [string, string][] = [["/manager", "Dashboard"], ["/manager/courses", "Courses & tracks"], ["/manager/batches", "Batches"], ["/manager/calendar", "Calendar"], ["/manager/blog", "Blog"], ["/manager/media", "Media"], ["/manager/brochures", "Brochures"], ["/manager/trainers", "Trainers"],
-    ["/manager/testimonials", "Testimonials"], ["/manager/content", "Website content"]];
+    ["/manager/testimonials", "Testimonials"], ["/manager/jobs", "Job postings"], ["/manager/content", "Website content"]];
   if (profile.role === "admin") nav.push(["/admin", "← Admin dashboard"]);
   return (
     <Shell search="/manager/search" area="Content manager" nav={nav} name={profile.full_name || profile.email || "Manager"}>

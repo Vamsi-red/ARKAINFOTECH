@@ -6,7 +6,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <Shell search="/admin/search" area="Admin" name={profile.full_name || profile.email || "Admin"} nav={[
       ["/admin", "Dashboard"], ["/admin/enquiries", "Leads"], ["/admin/templates", "Templates"], ["/admin/broadcasts", "Broadcasts"], ["/admin/courses", "Courses & tracks"], ["/admin/batches", "Batches"], ["/admin/calendar", "Calendar"], ["/admin/placements", "Placements"], ["/admin/students", "Students"],
-      ["/admin/payments", "Payments"], ["/admin/dues", "Dues"], ["/admin/reports", "Reports"], ["/admin/coupons", "Coupons"], ["/admin/referrals", "Referrals"], ["/admin/blog", "Blog"], ["/admin/media", "Media"], ["/admin/brochures", "Brochures"], ["/admin/trainers", "Trainers"], ["/admin/testimonials", "Testimonials"], ["/admin/content", "Website content"], ["/admin/team", "Team"], ["/admin/history", "History"]]}>
+      ["/admin/payments", "Payments"], ["/admin/dues", "Dues"], ["/admin/reports", "Reports"], ["/admin/coupons", "Coupons"], ["/admin/referrals", "Referrals"], ["/admin/blog", "Blog"], ["/admin/media", "Media"], ["/admin/brochures", "Brochures"], ["/admin/trainers", "Trainers"], ["/admin/testimonials", "Testimonials"], ["/admin/jobs", "Job postings"], ["/admin/content", "Website content"], ["/admin/team", "Team"], ["/admin/history", "History"]]}>
       {children}
     </Shell>
   );

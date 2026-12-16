@@ -23,24 +23,26 @@ const Input = ({ f, name, value }: { f: Field; name: string; value: string }) =>
     ? <textarea className="input min-h-20" name={name} defaultValue={value} aria-label={f.label} />
     : <input className="input" name={name} type={f.type === "url" ? "url" : "text"} defaultValue={value} aria-label={f.label} />;
 
-export async function Content({ searchParams, base }: { searchParams: Promise<{ ok?: string; error?: string }>; base: Area }) {
+// `only` shows just some sections (e.g. the Job postings page); saving then returns to that page.
+export async function Content({ searchParams, base, only, page }: { searchParams: Promise<{ ok?: string; error?: string }>; base: Area; only?: string[]; page?: { path: string; title: string; sub: string } }) {
   await requireEditor(base);
   const sp = await searchParams;
   const sb = await createClient();
   const { data } = await sb.from("site_content").select("key, value");
   const value = (k: string) => data?.find((r) => r.key === k)?.value;
+  const SECTIONS = only ? CONTENT_SCHEMA.filter((d) => only.includes(d.key)).sort((a, b) => only.indexOf(a.key) - only.indexOf(b.key)) : CONTENT_SCHEMA;
   return (
     <>
-      <PageTitle title="Website content" sub="Edit text across the public website. Changes go live as soon as you save." />
+      <PageTitle title={page?.title ?? "Website content"} sub={page?.sub ?? "Edit text across the public website. Changes go live as soon as you save."} />
       <Flash ok={sp.ok} error={sp.error} />
-      <nav className="card mb-6 flex flex-wrap gap-2" aria-label="Sections">{CONTENT_SCHEMA.map((d) => <a key={d.key} href={`#${d.key}`} className="pill bg-mist text-navy hover:bg-navy hover:text-white">{d.label}</a>)}</nav>
+      <nav className="card mb-6 flex flex-wrap gap-2" aria-label="Sections">{SECTIONS.map((d) => <a key={d.key} href={`#${d.key}`} className="pill bg-mist text-navy hover:bg-navy hover:text-white">{d.label}</a>)}</nav>
       <div className="space-y-6">
-        {CONTENT_SCHEMA.map((d) => {
+        {SECTIONS.map((d) => {
           const v = value(d.key);
           const rows = d.list ? [...((v as Record<string, string>[] | undefined) ?? []), {}, {}] : [];
           return (
             <form key={d.key} id={d.key} action={saveContent} className="card scroll-mt-6"><input type="hidden" name="base" value={base} /><UnsavedGuard />
-              <input type="hidden" name="key" value={d.key} />
+              <input type="hidden" name="key" value={d.key} />{page ? <input type="hidden" name="page" value={page.path} /> : null}
               <h2 className="font-bold text-navy">{d.label}</h2>{d.help ? <p className="muted mb-3">{d.help}</p> : <div className="mb-3" />}
               {d.list ? (
                 <>

@@ -329,7 +329,8 @@ export async function saveContent(form: FormData) {
   const key = str(form, "key");
   const def = CONTENT_SCHEMA.find((d) => d.key === key);
   if (!def) back(`${area(form)}/content`, "Unknown section", "error");
-  const here = `${area(form)}/content#${key}`;
+  const page = str(form, "page");
+  const here = /^\/(admin|manager)\/[a-z-]+$/.test(page) ? `${page}#${key}` : `${area(form)}/content#${key}`;
   let value: unknown;
   if (def!.list) {
     const count = Math.min(Number(str(form, "count")) || 0, 200);

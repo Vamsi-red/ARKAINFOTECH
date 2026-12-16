@@ -75,7 +75,7 @@ export async function Header() {
           <div className="rail-list">
             {tracks.map((t, i) => <button type="button" className="ri" key={t.slug} data-panel={`p-${t.slug}`} style={acc(ACCENTS[i % 3])}>{t.name} {chev}</button>)}
             <button type="button" className="ri" data-panel="p-modes" style={acc(ACCENTS[tracks.length % 3])}>Learning modes {chev}</button>
-            <a href="/courses">All courses</a>{placed.length ? <a href="/placements">Placements</a> : null}{trainers.length ? <a href="/trainers">Trainers</a> : null}<a href="/about">About us</a><a href="/blog">Blog</a><a href="/contact">Contact</a><a href="/faqs">FAQs</a>
+            <a href="/courses">All courses</a>{placed.length ? <a href="/placements">Placements</a> : null}{trainers.length ? <a href="/trainers">Trainers</a> : null}<a href="/about">About us</a><a href="/blog">Blog</a><a href="/careers">Careers</a><a href="/contact">Contact</a><a href="/faqs">FAQs</a>
             <a href={account[0]}>{account[1]}</a>
           </div>
           <a className="hub-card" href="/courses"><img src="/images/menu-card.webp" alt="" /><b>Explore courses <Arr /></b></a>
@@ -116,7 +116,7 @@ export async function Footer() {
               {contact.instagram ? <a href={contact.instagram} target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="2" width="20" height="20" rx="6" /><circle cx="12" cy="12" r="4.5" /></svg></a> : null}
               <a href={waHello(contact)} target="_blank" rel="noopener" aria-label="WhatsApp"><svg><use href="#wa" /></svg></a>
             </div></div>
-          <div className="fcol"><h5>LINKS</h5><a href="/">Home</a><a href="/courses">Courses</a>{tracks.map((t) => <a key={t.slug} href={`/${t.slug}`}>{t.name}</a>)}{placed.length ? <a href="/placements">Placements</a> : null}{trainers.length ? <a href="/trainers">Trainers</a> : null}<a href="/about">About us</a><a href="/blog">Blog</a><a href="/contact">Contact</a><a href="/faqs">FAQs</a></div>
+          <div className="fcol"><h5>LINKS</h5><a href="/">Home</a><a href="/courses">Courses</a>{tracks.map((t) => <a key={t.slug} href={`/${t.slug}`}>{t.name}</a>)}{placed.length ? <a href="/placements">Placements</a> : null}{trainers.length ? <a href="/trainers">Trainers</a> : null}<a href="/about">About us</a><a href="/blog">Blog</a><a href="/careers">Careers</a><a href="/contact">Contact</a><a href="/faqs">FAQs</a></div>
           <div className="fcol"><h5>STUDENTS</h5><a href="/login">Student login</a><a href="/register">Create account</a><a href="/portal">My courses</a><a href="/login?next=/admin">Admin login</a><a href="/privacy">Privacy Policy</a><a href="/disclaimer">Disclaimer</a></div>
           <div className="fcol"><h5>CONTACT</h5><a href={`mailto:${contact.email}`}>{contact.email}</a><a href={`tel:+91${contact.phone}`}>{contact.phone}</a><a>{contact.location}</a></div>
         </div><div className="legal">

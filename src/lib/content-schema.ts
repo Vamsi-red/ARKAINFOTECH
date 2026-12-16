@@ -24,6 +24,12 @@ export const CONTENT_SCHEMA: Section[] = [
   { key: "partners", label: "Partners (logos near the bottom of the home page)", list: true,
     help: "Hiring partners, college partners and tech partners. Only add organisations that have agreed to be shown. Logos look best as PNG or SVG with a transparent background. The section stays hidden while this list is empty; the heading is under Home page.",
     fields: [{ name: "name", label: "Name (e.g. Infosys)" }, { name: "logo", label: "Logo", type: "image" }, { name: "kind", label: "Type (e.g. Hiring partner, College partner)" }, { name: "link", label: "Website (optional)", type: "url" }] },
+  { key: "careers", label: "Careers page", help: "Text on the public Careers page (/careers). Applications go to the email below (or the contact email if empty) and WhatsApp.",
+    fields: [{ name: "title", label: "Heading (e.g. Work with us)" }, { name: "intro", label: "Intro", type: "textarea" }, { name: "email", label: "Applications email (e.g. hr@arkainfotech.online)" }] },
+  { key: "jobs", label: "Careers: open roles", list: true,
+    help: "Each row is one opening on the Careers page. Remove a row when the role is filled. With no rows, the page invites people to send their CV anyway.",
+    fields: [{ name: "title", label: "Role (e.g. DevOps Trainer)" }, { name: "type", label: "Type (Full-time, Part-time, Internship, Freelance)" }, { name: "location", label: "Location (e.g. Hyderabad / Remote)" },
+      { name: "experience", label: "Experience (e.g. 2+ years)" }, { name: "summary", label: "One-line summary", type: "textarea" }, { name: "details", label: "Responsibilities and requirements (one per line)", type: "textarea" }] },
   { key: "offer_popup", label: "Offer popup", help: "Pops up on the public site when a visitor scrolls down, is about to leave, or after a delay, whichever comes first. Each visitor sees it once every few days. To give a discount, first create the code in Admin → Coupons, then type the same code here.", fields: [
     { name: "enabled", label: "Show popup? (yes / no)" }, { name: "eyebrow", label: "Small heading (e.g. Happy Diwali)" }, { name: "title", label: "Big headline (e.g. Flat 20% off)" },
     { name: "subtitle", label: "Line under the headline", type: "textarea" }, { name: "code", label: "Coupon code to reveal (optional, must exist in Coupons)" },

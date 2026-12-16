@@ -837,3 +837,18 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .partner:hover img{filter:none;opacity:1}
 .partners .mq-track{gap:16px}
 @media (max-width:600px){.partner{width:140px;height:90px;padding:12px}.partner img{max-height:40px}}
+
+/* ---------- careers ---------- */
+.careers-perks{grid-template-columns:repeat(3,1fr)}
+.careers-perks .card{min-height:0}.careers-perks .card h3{margin-top:0}
+@media (max-width:900px){.careers-perks{grid-template-columns:1fr}}
+.jobs{display:grid;gap:14px;max-width:900px;margin:0 auto}
+.job{background:#fff;border-radius:16px;padding:0;box-shadow:0 4px 18px rgba(11,31,115,.06)}
+.job summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:22px 24px}
+.job summary::-webkit-details-marker{display:none}
+.job summary b{display:block;font-size:19px;color:var(--navy,#0b1f73)}.job summary small{display:block;margin-top:4px;color:var(--grey,#5f6b85);font-size:14px}
+.job-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+.job-tags em{font-style:normal;font-size:12px;font-weight:600;background:#eef2fb;color:var(--navy,#0b1f73);border-radius:999px;padding:5px 10px}
+.job ul{margin:0 24px 18px;padding-left:18px;line-height:1.7;color:#3d4660}
+.job .btn-row{padding:0 24px 22px}
+.job[open]{box-shadow:0 14px 34px rgba(11,31,115,.12)}

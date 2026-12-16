@@ -23,6 +23,8 @@ export type ContentMap = {
   offer_popup: OfferPopup | null;
   recognitions: { name: string; logo: string; link: string }[];
   partners: { name: string; logo: string; kind?: string; link?: string }[];
+  careers: { title?: string; intro?: string; email?: string };
+  jobs: { title: string; type?: string; location?: string; experience?: string; summary?: string; details?: string }[];
   brand: Brand; contact: Contact; home: Home; about: About;
   why: { title: string; text: string }[];
   stats: { value: string; label: string }[];
@@ -46,6 +48,7 @@ export const getContent = cache(async (): Promise<ContentMap> => {
     offer_popup: map.offer_popup ?? null,
     recognitions: (map.recognitions ?? []).filter((r: { logo?: string }) => r.logo),
     partners: (map.partners ?? []).filter((r: { logo?: string; name?: string }) => r.logo && r.name),
+    careers: map.careers ?? {}, jobs: (map.jobs ?? []).filter((j: { title?: string }) => j.title),
     about: map.about ?? {},
     why: map.why ?? [], stats: map.stats ?? [], skills: map.skills ?? [], compare: map.compare ?? [],
     faqs: map.faqs ?? [], pillars: map.pillars ?? [], privacy: map.privacy ?? [], disclaimer: map.disclaimer ?? [],

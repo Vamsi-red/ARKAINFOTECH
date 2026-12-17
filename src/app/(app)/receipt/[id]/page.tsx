@@ -21,6 +21,9 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
   const rupees = (n: number) => "₹" + (n / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
   const date = new Date(p.paid_at ?? p.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   const discount = p.list_amount && p.list_amount > p.amount ? p.list_amount - p.amount : 0;
+  // /enrol payments: several courses + 18% GST on top (amount includes it)
+  const extra = p.course_ids && p.course_ids.length > 1 ? (await sb.from("courses").select("id, title").in("id", p.course_ids)).data ?? [] : [];
+  const titles = extra.length ? p.course_ids!.map((cid) => extra.find((c) => c.id === cid)?.title ?? "Course") : [p.courses?.title];
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 print:py-0">
       <div className="mb-4 flex justify-between print:hidden"><BackButton /><PrintButton /></div>
@@ -39,8 +42,13 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
         <table className="table">
           <thead><tr><th>Description</th><th className="text-right">Amount</th></tr></thead>
           <tbody>
-            <tr><td><p className="font-semibold">{p.courses?.title}</p>{p.batches ? <p className="text-xs text-slate-500">{p.batches.name} · starts {p.batches.starts_on}</p> : null}</td><td className="text-right">{rupees(p.list_amount ?? p.amount)}</td></tr>
-            {discount ? <tr><td>Discount</td><td className="text-right text-emerald-700">−{rupees(discount)}</td></tr> : null}
+            {p.gst_amount ? <>
+              <tr><td>{titles.map((t) => <p key={t} className="font-semibold">{t}</p>)}{discount ? <p className="text-xs text-emerald-700">Includes a discount of {rupees(discount)}</p> : null}</td><td className="text-right">{rupees(p.amount - p.gst_amount)}</td></tr>
+              <tr><td>GST (18%)</td><td className="text-right">{rupees(p.gst_amount)}</td></tr>
+            </> : <>
+              <tr><td><p className="font-semibold">{p.courses?.title}</p>{p.batches ? <p className="text-xs text-slate-500">{p.batches.name} · starts {p.batches.starts_on}</p> : null}</td><td className="text-right">{rupees(p.list_amount ?? p.amount)}</td></tr>
+              {discount ? <tr><td>Discount</td><td className="text-right text-emerald-700">−{rupees(discount)}</td></tr> : null}
+            </>}
             <tr><td className="font-bold">Total paid</td><td className="text-right text-lg font-bold text-navy">{rupees(p.amount)}</td></tr>
           </tbody>
         </table>

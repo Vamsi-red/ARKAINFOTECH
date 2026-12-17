@@ -1,0 +1,49 @@
+import "server-only";
+import crypto from "node:crypto";
+import { createAdminClient } from "./supabase/admin";
+import { getAttribution } from "./attribution";
+
+// 18% GST on top of the course fee (all amounts in paise).
+export const GST_PCT = 18;
+export const gstOn = (basePaise: number) => Math.round((basePaise * GST_PCT) / 100);
+
+// Step 1 passes a Turnstile check and gets this ticket; step 2 (pay) needs it, so bots can't
+// create accounts or Razorpay orders by calling the pay action directly. Valid 2 hours.
+// ponytail: keyed off the service role key (already a server-only secret), no extra env var.
+const key = () => crypto.createHash("sha256").update(`arka-register:${process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""}`).digest();
+const sign = (body: string) => crypto.createHmac("sha256", key()).update(body).digest("base64url");
+export const ticketFor = (email: string) => {
+  const body = `${email.toLowerCase()}|${Date.now() + 2 * 3600_000}`;
+  return `${Buffer.from(body).toString("base64url")}.${sign(body)}`;
+};
+export function ticketOk(ticket: string, email: string) {
+  const [b, s] = ticket.split(".");
+  if (!b || !s) return false;
+  const body = Buffer.from(b, "base64url").toString();
+  const want = Buffer.from(sign(body)), got = Buffer.from(s);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return false;
+  const [e, exp] = body.split("|");
+  return e === email.toLowerCase() && Number(exp) > Date.now();
+}
+
+export const newLinkCode = () => Array.from(crypto.randomBytes(8), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
+
+// Open link by code, or null when unknown, cancelled, expired or already paid.
+export async function openLink(code: string) {
+  if (!/^[A-Z0-9]{6,12}$/.test(code)) return null;
+  const { data } = await createAdminClient().from("registration_links").select("*").eq("code", code).maybeSingle();
+  if (!data || data.cancelled || data.payment_id || new Date(data.expires_at) < new Date()) return null;
+  return data;
+}
+
+// Student account for this email: the existing one, or a new one (no password: they sign in with
+// Google or "Forgot password"). An existing profile's name/phone are never changed from here.
+export async function studentFor(name: string, email: string, phone: string): Promise<string | null> {
+  const db = createAdminClient();
+  const { data: existing } = await db.from("profiles").select("id").ilike("email", email.replace(/[\\%_]/g, "\\$&")).maybeSingle(); // escaped: "_" is common in emails
+  if (existing) return existing.id;
+  const { data, error } = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, phone } });
+  if (error || !data.user) { console.error("register createUser", error); return null; }
+  await db.from("profiles").update({ phone, signup_channel: (await getAttribution()).channel }).eq("id", data.user.id);
+  return data.user.id;
+}

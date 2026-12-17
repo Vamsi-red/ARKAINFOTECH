@@ -1,0 +1,178 @@
+"use client";
+import { useActionState, useMemo, useState } from "react";
+import Turnstile from "@/components/Turnstile";
+import { registerDetails, registerPay, registerConfirm, type DetailsResult, type Receipt } from "@/app/actions/register";
+import { previewCode } from "@/app/actions/checkout";
+import { trackEvent as track } from "@/lib/analytics";
+
+type Course = { id: string; slug: string; title: string; track: string; fee: number; mode: string };
+type RzpResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+type RzpFailure = { error: { code?: string; description?: string } };
+type RzpCtor = new (o: Record<string, unknown>) => { open(): void; on(e: string, cb: (r: RzpFailure) => void): void };
+
+const loadScript = () => new Promise<boolean>((resolve) => {
+  const w = window as unknown as { Razorpay?: RzpCtor };
+  if (w.Razorpay) return resolve(true);
+  const s = document.createElement("script");
+  s.src = "https://checkout.razorpay.com/v1/checkout.js";
+  s.onload = () => resolve(true); s.onerror = () => resolve(false);
+  document.body.appendChild(s);
+});
+const rs = (paise: number) => "₹" + (paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+const gstOn = (p: number) => Math.round((p * 18) / 100); // same as lib/register (server decides the real amount)
+const STEPS = ["Details", "Course & Pay", "Receipt"];
+
+export default function Register({ prefill, tracks, courses, link, enabled, testMode, whatsapp }: {
+  prefill: { name: string; email: string; phone: string }; tracks: { slug: string; name: string }[]; courses: Course[];
+  link: { code: string; fee: number; courses: string[] } | null; enabled: boolean; testMode: boolean; whatsapp: string;
+}) {
+  const [step, setStep] = useState(1);
+  const [who, setWho] = useState<{ ticket: string; name: string; email: string; phone: string } | null>(null);
+  const [state, action, pending] = useActionState(async (prev: DetailsResult | null, f: FormData) => {
+    const r = await registerDetails(prev, f);
+    if (r.ok) { setWho({ ticket: r.ticket, ...r.values }); setStep(2); track("registration_step", { step: 2, step_name: "course_pay" }); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    return r;
+  }, null);
+
+  const [domain, setDomain] = useState("");
+  const [q, setQ] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
+  const [code, setCode] = useState("");
+  const [coupon, setCoupon] = useState<{ code: string; final: number; label: string } | null>(null);
+  const [couponMsg, setCouponMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+
+  const shown = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return courses.filter((c) => (!domain || c.track === domain) && words.every((w) => `${c.title} ${c.mode}`.toLowerCase().includes(w)));
+  }, [courses, domain, q]);
+  const chosen = courses.filter((c) => picked.includes(c.id));
+  const list = link ? link.fee : chosen.reduce((a, c) => a + c.fee * 100, 0);
+  const base = !link && coupon && chosen.length === 1 ? coupon.final * 100 : list;
+  const gst = gstOn(base), total = base + gst;
+  const items = link ? link.courses.map((t) => ({ item_name: t, quantity: 1 })) : chosen.map((c) => ({ item_id: c.slug, item_name: c.title, item_category: c.track, item_variant: c.mode, price: c.fee, quantity: 1 }));
+
+  const toggle = (id: string) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setCoupon(null); setCouponMsg(null); };
+
+  async function applyCode() {
+    if (!code.trim()) { setCoupon(null); setCouponMsg(null); return; }
+    if (chosen.length !== 1) { setCoupon(null); setCouponMsg("Codes work when one course is selected."); return; }
+    const r = await previewCode(chosen[0].slug, code);
+    if (r.ok) { setCoupon({ code: code.trim().toUpperCase(), final: r.final, label: r.label }); setCouponMsg(null); } else { setCoupon(null); setCouponMsg(r.error); }
+  }
+
+  async function pay() {
+    if (!who) return setStep(1);
+    if (!link && !picked.length) return setMsg("Please select at least one course.");
+    setBusy(true); setMsg(null);
+    track("begin_checkout", { currency: "INR", value: total / 100, coupon: coupon?.code, items });
+    const [ok, res] = await Promise.all([loadScript(), registerPay({ ticket: who.ticket, name: who.name, email: who.email, phone: who.phone, courseIds: picked, link: link?.code ?? "", code: coupon?.code ?? "" })]);
+    if (!res.ok) { setBusy(false); setMsg(res.error); return; }
+    const Razorpay = (window as unknown as { Razorpay?: RzpCtor }).Razorpay;
+    if (!ok || !Razorpay) { setBusy(false); setMsg("Could not load Razorpay. Check your connection and try again."); return; }
+    track("add_payment_info", { currency: "INR", value: res.amount / 100, payment_type: "razorpay", items });
+    const rzp = new Razorpay({
+      key: res.keyId, order_id: res.orderId, amount: res.amount, currency: "INR", name: "Arka Infotech", description: res.description,
+      image: `${location.origin}/assets/favicon.png`, prefill: { name: res.name, email: res.email, contact: res.phone }, theme: { color: "#0b1f73" },
+      handler: async (r: RzpResponse) => {
+        setMsg("Confirming your payment…");
+        const c = await registerConfirm(r.razorpay_order_id, r.razorpay_payment_id, r.razorpay_signature).catch(() => null);
+        setBusy(false);
+        if (!c?.ok) { setMsg(c?.error ?? "Payment received. Your receipt will appear in your portal shortly."); return; }
+        setReceipt(c.receipt); setStep(3); setMsg(null); window.scrollTo({ top: 0, behavior: "smooth" });
+        track("purchase", { transaction_id: `ARKA-${c.receipt.receiptNo}`, currency: "INR", value: c.receipt.total / 100, tax: c.receipt.gst / 100, coupon: coupon?.code, items });
+      },
+      modal: { ondismiss: () => { track("checkout_cancelled", { course: "register" }); setBusy(false); setMsg("Payment cancelled. You can try again whenever you are ready."); } },
+    });
+    rzp.on("payment.failed", (r) => { track("payment_failed", { course: "register", reason: r.error.code, value: total / 100, currency: "INR" }); setBusy(false); setMsg(`Payment failed: ${r.error.description ?? "please try again"}.`); });
+    rzp.open();
+  }
+
+  const v = state && !state.ok ? state.values : who ?? prefill;
+  return (
+    <div className="reg">
+      <ol className="reg-steps" aria-label="Registration steps">{STEPS.map((s, i) => (
+        <li key={s} className={step > i + 1 ? "done" : step === i + 1 ? "on" : ""} aria-current={step === i + 1 ? "step" : undefined}><span>{step > i + 1 ? "✓" : i + 1}</span>{s}</li>
+      ))}</ol>
+
+      {step === 1 ? (
+        <form action={action} key={JSON.stringify(v)} className="reg-card" data-form-name="registration_details">
+          <h2>1. Student contact details</h2>
+          <p className="muted">Your receipt and portal access are sent to these details.</p>
+          <input type="hidden" name="link" value={link?.code ?? ""} />
+          <label className="reg-full">Student full name *<input data-clarity-mask="true" name="name" required maxLength={120} autoComplete="name" defaultValue={v.name} /></label>
+          <label>Email address *<input data-clarity-mask="true" name="email" type="email" required maxLength={200} autoComplete="email" defaultValue={v.email} /></label>
+          <label>Mobile number *<span className="reg-phone"><b>+91</b><input data-clarity-mask="true" name="phone" type="tel" inputMode="numeric" required maxLength={14} autoComplete="tel-national" placeholder="10-digit mobile" defaultValue={v.phone.replace(/^\+?91\s*/, "")} /></span></label>
+          {state && !state.ok ? <p className="form-msg err-msg reg-full" role="alert">{state.error}</p> : null}
+          <div className="reg-full"><Turnstile reset={state} /></div>
+          <div className="reg-nav reg-full"><span className="muted">🔒 Secure, encrypted checkout by Razorpay</span>
+            <button className="btn" disabled={pending}>{pending ? "Checking…" : "Continue →"}</button></div>
+        </form>
+      ) : null}
+
+      {step === 2 && who ? (
+        <div className="reg-card">
+          <div className="reg-who"><span><b>{who.name}</b> ({who.email})<br />+91 {who.phone}</span>
+            <button type="button" className="btn ghost" onClick={() => { setStep(1); setMsg(null); }}>← Edit</button></div>
+
+          {link ? (
+            <div className="reg-full"><h2>2. Your course</h2><p className="muted">Fee agreed with your counsellor.</p>
+              <ul className="reg-locked">{link.courses.map((t) => <li key={t}>✓ {t}</li>)}</ul></div>
+          ) : (
+            <div className="reg-full">
+              <div className="reg-head"><div><h2>2. Select course</h2><p className="muted">Choose a domain and pick one or more courses.</p></div><em>Selected: {picked.length}</em></div>
+              <div className="reg-filters">
+                <select aria-label="Domain" value={domain} onChange={(e) => setDomain(e.target.value)}><option value="">All domains</option>{tracks.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}</select>
+                <input type="search" aria-label="Search courses" placeholder="Search all courses…" value={q} onChange={(e) => setQ(e.target.value)} />
+              </div>
+              <div className="reg-list">{shown.length ? shown.map((c) => (
+                <label key={c.id} className={`reg-course${picked.includes(c.id) ? " on" : ""}`}>
+                  <span><b>{c.title}</b><small>{tracks.find((t) => t.slug === c.track)?.name ?? ""}{c.mode ? ` · ${c.mode}` : ""} · {rs(c.fee * 100)}</small></span>
+                  <input type="checkbox" checked={picked.includes(c.id)} onChange={() => toggle(c.id)} />
+                </label>
+              )) : <p className="muted">No courses match. Try another domain or search.</p>}</div>
+              <div className="reg-code"><input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Coupon or referral code (optional)" aria-label="Coupon code" maxLength={30} />
+                <button type="button" className="btn ghost" onClick={applyCode}>Apply</button></div>
+              {coupon ? <p className="reg-good">✓ {coupon.code}: {coupon.label}</p> : null}
+              {couponMsg ? <p className="reg-bad" role="alert">{couponMsg}</p> : null}
+            </div>
+          )}
+
+          <div className="reg-full reg-sum">
+            <h2>3. Fee summary</h2>
+            {!link && chosen.length ? chosen.map((c) => <p key={c.id}><span>{c.title}</span><span>{rs(c.fee * 100)}</span></p>) : null}
+            {base !== list ? <p className="reg-good"><span>Discount ({coupon?.code})</span><span>−{rs(list - base)}</span></p> : null}
+            <p><span>Course fee</span><span>{rs(base)}</span></p>
+            <p><span>GST (18%)</span><span>{rs(gst)}</span></p>
+            <p className="reg-total"><span>Total payable</span><span>{rs(total)}</span></p>
+          </div>
+          {testMode && enabled ? <p className="reg-full reg-test"><b>Test mode:</b> no real money is taken. Use UPI success@razorpay, or the Indian test card 5267 3181 8797 5449 (any future date and CVV).</p> : null}
+          {msg ? <p className="form-msg err-msg reg-full" role="status">{msg}</p> : null}
+          {!enabled ? <p className="form-msg err-msg reg-full">Online payments are being set up. Please message us on WhatsApp to enrol.</p> : null}
+          <div className="reg-nav reg-full"><span className="muted">Pay with UPI, cards, net banking or wallets</span>
+            <button type="button" className="btn" onClick={pay} disabled={busy || !enabled || !total}>{busy ? "Opening secure checkout…" : `Pay ${rs(total)}`}</button></div>
+          {whatsapp ? <p className="reg-full muted">Need help? <a className="link" href={whatsapp} target="_blank" rel="noopener">Message us on WhatsApp</a></p> : null}
+        </div>
+      ) : null}
+
+      {step === 3 && receipt ? (
+        <div className="reg-card reg-receipt">
+          <div className="reg-head reg-full"><div><h2>Payment successful 🎉</h2><p className="muted">Receipt ARKA-{receipt.receiptNo} · {new Date(receipt.paidAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}</p></div><em className="paid">Paid</em></div>
+          <div className="reg-full reg-sum">
+            <p><span>Student</span><span>{receipt.name}</span></p>
+            <p><span>Email / mobile</span><span>{receipt.email} · {receipt.phone}</span></p>
+            {receipt.courses.map((t) => <p key={t}><span>Course</span><span>{t}</span></p>)}
+            <p><span>Course fee</span><span>{rs(receipt.base)}</span></p>
+            <p><span>GST (18%)</span><span>{rs(receipt.gst)}</span></p>
+            <p className="reg-total"><span>Total paid</span><span>{rs(receipt.total)}</span></p>
+            {receipt.ref ? <p><span>Payment ref</span><span>{receipt.ref}</span></p> : null}
+          </div>
+          <p className="reg-full muted">A confirmation has been emailed to {receipt.email}. To open your courses, sign in with Google using that email, or choose “Forgot password” to set a password.</p>
+          <div className="reg-nav reg-full"><button type="button" className="btn ghost" onClick={() => window.print()}>Print receipt</button><a className="btn" href="/portal/courses">Go to my courses →</a></div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

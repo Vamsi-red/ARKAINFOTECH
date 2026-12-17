@@ -26,7 +26,7 @@ export default async function PaymentStatus({ params }: { params: Promise<{ id: 
             : "We are waiting for confirmation from Razorpay. This page updates by itself."}
         </p>
         <dl className="mt-6 grid grid-cols-2 gap-y-2 text-left text-sm">
-          <dt className="text-slate-500">Course</dt><dd className="font-semibold">{p.courses?.title}</dd>
+          <dt className="text-slate-500">Course</dt><dd className="font-semibold">{p.courses?.title}{p.course_ids && p.course_ids.length > 1 ? ` + ${p.course_ids.length - 1} more` : ""}</dd>
           <dt className="text-slate-500">Amount</dt><dd className="font-semibold">{paise(p.amount)}</dd>
           <dt className="text-slate-500">Status</dt><dd><Status s={p.status} /></dd>
           <dt className="text-slate-500">Date</dt><dd>{when(p.paid_at ?? p.created_at)}</dd>

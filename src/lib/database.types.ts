@@ -411,14 +411,14 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "amount": number,"batch_id": string | null,"coupon_id": string | null,"course_id": string,"created_at": string,"currency": string,"error_code": string | null,"error_description": string | null,"id": string,"list_amount": number | null,"method": string | null,"notes": string | null,"paid_at": string | null,"provider": string,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"receipt_no": number | null,"recorded_by": string | null,"reference": string | null,"status": Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at": string
+                    "amount": number,"course_ids": string[] | null,"gst_amount": number,"link_code": string | null,"batch_id": string | null,"coupon_id": string | null,"course_id": string,"created_at": string,"currency": string,"error_code": string | null,"error_description": string | null,"id": string,"list_amount": number | null,"method": string | null,"notes": string | null,"paid_at": string | null,"provider": string,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"receipt_no": number | null,"recorded_by": string | null,"reference": string | null,"status": Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id": string,"created_at"?: string,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"id"?: string,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at"?: string
+                    "amount": number,"course_ids"?: string[] | null,"gst_amount"?: number,"link_code"?: string | null,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id": string,"created_at"?: string,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"id"?: string,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "amount"?: number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id"?: string,"created_at"?: string,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"id"?: string,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id"?: string,"updated_at"?: string
+                    "amount"?: number,"course_ids"?: string[] | null,"gst_amount"?: number,"link_code"?: string | null,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id"?: string,"created_at"?: string,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"id"?: string,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -452,6 +452,20 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
+                  ]
+                },"registration_links": {
+                  Row: {
+                    "code": string,"enquiry_id": string | null,"name": string,"email": string | null,"phone": string | null,"course_ids": string[],"fee": number,"created_by": string | null,"created_at": string,"expires_at": string,"payment_id": string | null,"cancelled": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"enquiry_id"?: string | null,"name"?: string,"email"?: string | null,"phone"?: string | null,"course_ids": string[],"fee": number,"created_by"?: string | null,"created_at"?: string,"expires_at": string,"payment_id"?: string | null,"cancelled"?: boolean
+                  }
+                  Update: {
+                    "code"?: string,"enquiry_id"?: string | null,"name"?: string,"email"?: string | null,"phone"?: string | null,"course_ids"?: string[],"fee"?: number,"created_by"?: string | null,"created_at"?: string,"expires_at"?: string,"payment_id"?: string | null,"cancelled"?: boolean
+                  }
+                  Relationships: [
+                    
                   ]
                 },"placements": {
                   Row: {

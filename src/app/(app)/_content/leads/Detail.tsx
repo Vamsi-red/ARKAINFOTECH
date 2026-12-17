@@ -11,6 +11,9 @@ import Confirm from "@/components/app/Confirm";
 import FollowUp from "./FollowUp";
 import WhatsAppPicker from "@/components/app/WhatsAppPicker";
 import { messageContext } from "@/lib/messaging";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { siteUrl } from "@/lib/email";
+import { createRegLink, cancelRegLink } from "@/app/actions/register";
 
 export const metadata: Metadata = { title: "Lead" };
 const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"];
@@ -26,7 +29,12 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
       : Promise.resolve({ data: [{ id: profile.id, full_name: profile.full_name, email: profile.email }] }),
   ]);
   if (!e) notFound();
-  const { templates, vars } = await messageContext();
+  // lead access is already checked by RLS above; links have no policies, so read them with the admin client
+  const [{ templates, vars }, { data: regLinks }, { data: allCourses }] = await Promise.all([messageContext(),
+    createAdminClient().from("registration_links").select("*").eq("enquiry_id", e.id).order("created_at", { ascending: false }).limit(10),
+    sb.from("courses").select("id, title, fee").eq("published", true).order("sort_order")]);
+  const rupee = (p: number) => "₹" + (p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  const titleOf = (id: string) => allCourses?.find((c) => c.id === id)?.title ?? "Course";
   const course = e.courses?.title ?? e.course_label;
   const log = (e.notes ?? "").split("\n").filter(Boolean);
   return (
@@ -67,6 +75,37 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
           <section className="card"><h2 className="mb-3 font-bold text-navy">Message on WhatsApp</h2>
             <WhatsAppPicker phone={e.phone} templates={templates} preferred={e.status === "new" ? "First reply" : "Fee details"}
               vars={vars({ name: e.name, courseId: e.course_id, courseLabel: e.course_label })} /></section>
+          <section className="card space-y-4" id="reg-links">
+            <h2 className="font-bold text-navy">Registration link (fee locked)</h2>
+            <p className="muted">Fix the course and the fee you agreed, then send the link. They fill in their details and pay online; GST (18%) is added on top. Each link works once.</p>
+            <form action={createRegLink} className="space-y-3">
+              <input type="hidden" name="enquiry_id" value={e.id} />
+              <fieldset><legend className="label">Courses</legend>
+                <div className="grid max-h-56 gap-1.5 overflow-auto rounded-lg p-2 ring-1 ring-line sm:grid-cols-2">{(allCourses ?? []).map((c) => (
+                  <label key={c.id} className="flex items-start gap-2 text-sm"><input type="checkbox" name="course_ids" value={c.id} defaultChecked={c.id === e.course_id} className="mt-1" />
+                    <span>{c.title} <span className="text-slate-400">· {rupee(c.fee * 100)}</span></span></label>))}</div></fieldset>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block"><span className="label">Agreed fee (₹, before GST)</span><input className="input" name="fee" type="number" min={1} step="1" required placeholder="e.g. 15000" defaultValue={e.courses?.fee || undefined} /></label>
+                <label className="block"><span className="label">Link valid for</span><select className="input" name="days" defaultValue="7">{[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} day{d === 1 ? "" : "s"}</option>)}</select></label>
+              </div>
+              <button className="btn">Create registration link</button>
+            </form>
+            {regLinks?.length ? <ul className="space-y-2 text-sm">{regLinks.map((l) => {
+              const url = `${siteUrl()}/enrol/${l.code}`, total = l.fee + Math.round((l.fee * 18) / 100);
+              const state = l.payment_id ? "Paid" : l.cancelled ? "Cancelled" : new Date(l.expires_at) < new Date() ? "Expired" : "Open";
+              const wa = `https://wa.me/${e.phone.replace(/\D/g, "").replace(/^(?=\d{10}$)/, "91")}?text=${encodeURIComponent(`Hi ${e.name}, here is your Arka Infotech registration link for ${l.course_ids.map(titleOf).join(", ")}. Fee ${rupee(l.fee)} + GST = ${rupee(total)}. Fill in your details and pay securely: ${url}`)}`;
+              return <li key={l.code} className="rounded-lg bg-mist px-3 py-2">
+                <p className="flex flex-wrap items-center justify-between gap-2"><b>{l.course_ids.map(titleOf).join(", ")}</b>
+                  <span className={`pill ${state === "Paid" ? "bg-emerald-50 text-emerald-700" : state === "Open" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-500"}`}>{state}</span></p>
+                <p className="text-slate-600">{rupee(l.fee)} + GST = <b>{rupee(total)}</b> · until {when(l.expires_at)}</p>
+                {state === "Open" ? <>
+                  <p className="mt-1 select-all break-all font-mono text-xs text-slate-700">{url}</p>
+                  <div className="mt-2 flex flex-wrap gap-3"><a className="font-semibold text-emerald-700 underline" href={wa} target="_blank" rel="noopener">Send on WhatsApp</a>
+                    <form action={cancelRegLink}><input type="hidden" name="code" value={l.code} /><input type="hidden" name="enquiry_id" value={e.id} /><button className="text-red-600 underline">Cancel link</button></form></div>
+                </> : null}
+              </li>;
+            })}</ul> : null}
+          </section>
           <form action={saveLead} className="card space-y-4">
             <input type="hidden" name="id" value={e.id} />
             <h2 className="font-bold text-navy">Pipeline</h2>

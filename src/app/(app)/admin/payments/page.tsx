@@ -50,7 +50,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
         </section>
       ) : null}
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Stat label="Collected (filtered)" value={paise(paid.reduce((a, p) => a + p.amount, 0))} hint={`${paid.length} successful payments`} />
+        <Stat label="Collected (filtered)" value={paise(paid.reduce((a, p) => a + p.amount, 0))} hint={`${paid.length} successful payments${paid.some((p) => p.gst_amount) ? ` · GST ${paise(paid.reduce((a, p) => a + p.gst_amount, 0))}` : ""}`} />
         <Stat label="Failed" value={rows.filter((p) => p.status === "failed").length} />
         <Stat label="Pending / abandoned" value={rows.filter((p) => p.status === "created").length} hint="Checkout opened, not completed" />
       </div>
@@ -65,7 +65,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
         <tbody>{rows.map((p) => (
           <tr key={p.id}><td className="whitespace-nowrap">{when(p.created_at)}</td>
             <td><a className="font-medium underline-offset-4 hover:underline" href={`/admin/students/${p.student_id}`}>{p.profiles?.full_name || p.profiles?.email}</a><p className="muted">{p.profiles?.phone}</p></td>
-            <td>{p.courses?.title}{p.batches ? <p className="muted">{p.batches.name}</p> : null}</td><td>{paise(p.amount)}{p.coupons ? <p className="text-xs text-emerald-700">{p.coupons.code} · −{paise((p.list_amount ?? p.amount) - p.amount)}</p> : null}</td><td><Status s={p.status} />{p.error_description ? <p className="mt-1 max-w-48 text-xs text-red-700">{p.error_description}</p> : null}</td>
+            <td>{p.courses?.title}{p.course_ids && p.course_ids.length > 1 ? <span className="muted"> +{p.course_ids.length - 1} more</span> : null}{p.batches ? <p className="muted">{p.batches.name}</p> : null}</td><td>{paise(p.amount)}{p.gst_amount ? <p className="text-xs text-slate-500">incl. GST {paise(p.gst_amount)}</p> : null}{p.coupons ? <p className="text-xs text-emerald-700">{p.coupons.code} · −{paise((p.list_amount ?? p.amount) - p.amount)}</p> : null}</td><td><Status s={p.status} />{p.error_description ? <p className="mt-1 max-w-48 text-xs text-red-700">{p.error_description}</p> : null}</td>
             <td>{p.provider === "manual" ? `Manual · ${p.method ?? ""}` : p.method ?? "-"}</td><td className="font-mono text-xs">{p.provider === "manual" ? <p>{p.reference ?? "-"}</p> : <><p>{p.razorpay_order_id}</p><p className="text-slate-500">{p.razorpay_payment_id}</p></>}{p.receipt_no ? <><a className="mt-1 block font-sans text-brand-600 underline" href={`/receipt/${p.id}`} target="_blank" rel="noopener">ARKA-{p.receipt_no}</a>{p.status === "paid" && p.profiles?.phone ? <a className="mt-1 flex w-fit items-center gap-1 font-sans text-xs font-semibold text-emerald-700 underline" target="_blank" rel="noopener"
                 href={receiptWhatsApp({ phone: p.profiles.phone, name: p.profiles.full_name, receiptNo: p.receipt_no, amountPaise: p.amount, course: p.courses?.title, site: siteUrl() })}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2"/></svg> Send on WhatsApp</a> : null}</> : null}</td></tr>
         ))}</tbody></table>

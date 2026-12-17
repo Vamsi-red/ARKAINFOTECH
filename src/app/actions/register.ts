@@ -1,0 +1,158 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "@/lib/zod-friendly";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import { requireLeadsWrite } from "@/lib/auth";
+import { createOrder, paymentsOpenFor, publicKeyId, verifyPaymentSignature } from "@/lib/razorpay";
+import { markOrderPaid } from "@/lib/payments";
+import { quote } from "@/lib/sales";
+import { mergeRepeat } from "@/lib/hot-lead";
+import { pickOwner } from "@/lib/assign";
+import { getAttribution } from "@/lib/attribution";
+import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
+import { gstOn, newLinkCode, openLink, studentFor, ticketFor, ticketOk } from "@/lib/register";
+
+const details = z.object({
+  name: z.string().trim().min(2, "Please enter your full name").max(120),
+  email: z.email("Please enter a valid email").max(200).transform((e) => e.toLowerCase()),
+  phone: z.string().trim().regex(/^[6-9]\d{9}$/, "Please enter a valid 10-digit mobile number"),
+});
+type Details = z.infer<typeof details>;
+const read = (f: FormData) => details.safeParse({ name: f.get("name"), email: String(f.get("email") ?? "").trim(), phone: String(f.get("phone") ?? "").replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "") });
+
+export type DetailsResult = { ok: true; ticket: string; values: Details } | { ok: false; error: string; values: Details };
+
+// Step 1: details → lead for the counsellors (merged by phone) + a ticket for step 2.
+export async function registerDetails(_prev: DetailsResult | null, form: FormData): Promise<DetailsResult> {
+  const p = read(form);
+  const values = { name: String(form.get("name") ?? "").slice(0, 120), email: String(form.get("email") ?? "").slice(0, 200), phone: String(form.get("phone") ?? "").slice(0, 20) }; // refill the form on errors
+  if (!p.success) return { ok: false, error: p.error.issues[0].message, values };
+  if (!(await isHuman(form))) return { ok: false, error: HUMAN_ERROR, values };
+  const v = p.data, phone = `+91 ${v.phone}`, link = String(form.get("link") ?? "");
+  const lead = link ? await openLink(link) : null;
+  if (!lead?.enquiry_id && !(await mergeRepeat(phone, null, "registration form"))) {
+    await createAdminClient().from("enquiries").insert({
+      name: v.name, phone, email: v.email, source: "register", hot: true, message: "Started the registration form",
+      ...(await getAttribution()), owner_id: await pickOwner(null),
+    });
+  }
+  return { ok: true, ticket: ticketFor(v.email), values: v };
+}
+
+export type PayResult =
+  | { ok: true; orderId: string; amount: number; keyId: string; description: string; name: string; email: string; phone: string }
+  | { ok: false; error: string };
+
+// Step 2: price is worked out here only (link fee, or course fees + coupon), never taken from the browser.
+export async function registerPay(input: { ticket: string; name: string; email: string; phone: string; courseIds: string[]; link: string; code: string }): Promise<PayResult> {
+  const f = new FormData();
+  for (const k of ["name", "email", "phone"] as const) f.set(k, input[k]);
+  const p = read(f);
+  if (!p.success) return { ok: false, error: p.error.issues[0].message };
+  const v = p.data, phone = `+91 ${v.phone}`;
+  if (!ticketOk(String(input.ticket ?? ""), v.email)) return { ok: false, error: "Your session expired. Please go back to step 1 and continue again." };
+  if (!paymentsOpenFor()) return { ok: false, error: "Online payments are not switched on yet. Please contact us on WhatsApp." };
+
+  const db = createAdminClient();
+  const link = input.link ? await openLink(input.link) : null;
+  if (input.link && !link) return { ok: false, error: "This registration link has expired or was already used. Ask your counsellor for a new one." };
+  const ids = link ? link.course_ids : [...new Set((input.courseIds ?? []).filter((x) => /^[0-9a-f-]{36}$/.test(x)))].slice(0, 10);
+  if (!ids.length) return { ok: false, error: "Please select at least one course." };
+  const { data: courses } = await db.from("courses").select("id, title, fee, published").in("id", ids);
+  const picked = ids.map((id) => courses?.find((c) => c.id === id)).filter((c) => c && (link || (c.published && c.fee > 0))) as { id: string; title: string; fee: number }[];
+  if (picked.length !== ids.length) return { ok: false, error: "One of the selected courses is not available. Please refresh and choose again." };
+
+  const studentId = await studentFor(v.name, v.email, phone);
+  if (!studentId) return { ok: false, error: "Could not set up your student account. Please try again or contact us." };
+  const { data: had } = await db.from("enrolments").select("course_id").eq("student_id", studentId).eq("status", "active").in("course_id", ids);
+  if (had?.length) return { ok: false, error: `You are already enrolled in ${picked.filter((c) => had.some((h) => h.course_id === c.id)).map((c) => c.title).join(", ")}. Untick it to continue.` };
+
+  let base = 0, list = 0, couponId: string | null = null;
+  if (link) base = list = link.fee;
+  else {
+    list = picked.reduce((a, c) => a + c.fee * 100, 0);
+    base = list;
+    if (input.code?.trim()) {
+      if (picked.length > 1) return { ok: false, error: "Coupon and referral codes work when one course is selected." };
+      const q = await quote(picked[0], input.code, studentId);
+      if (!q.ok) return { ok: false, error: q.error };
+      base = q.finalPaise; couponId = q.coupon?.id ?? null;
+    }
+  }
+  const gst = gstOn(base), amount = base + gst;
+  const { data: pay, error } = await db.from("payments").insert({
+    student_id: studentId, course_id: ids[0], course_ids: ids, amount, list_amount: list + gstOn(list), // before the coupon, incl. GST (reports: discount = list_amount - amount)
+    gst_amount: gst, coupon_id: couponId, link_code: link?.code ?? null, currency: "INR", status: "created",
+  }).select("id").single();
+  if (error || !pay) { console.error("register payment", error); return { ok: false, error: "Could not start the payment. Please try again." }; }
+  const description = picked.map((c) => c.title).join(", ").slice(0, 250);
+  try {
+    const order = await createOrder(amount, pay.id, { payment_id: pay.id, student_id: studentId, courses: description, link: link?.code ?? "" });
+    await db.from("payments").update({ razorpay_order_id: order.id }).eq("id", pay.id);
+    return { ok: true, orderId: order.id, amount, keyId: publicKeyId(), description, name: v.name, email: v.email, phone: v.phone };
+  } catch (e) {
+    console.error("razorpay order", e);
+    await db.from("payments").update({ status: "failed", error_description: "Could not create Razorpay order" }).eq("id", pay.id);
+    return { ok: false, error: "Payment gateway is not responding. Please try again in a minute." };
+  }
+}
+
+export type Receipt = { receiptNo: number; paidAt: string; name: string; email: string; phone: string; courses: string[]; base: number; gst: number; total: number; discount: number; ref: string };
+
+// Step 3: Razorpay's signature proves this browser made the payment, so it may see the receipt without signing in.
+export async function registerConfirm(orderId: string, paymentId: string, signature: string): Promise<{ ok: true; receipt: Receipt } | { ok: false; error: string }> {
+  if (!verifyPaymentSignature(String(orderId), String(paymentId), String(signature))) return { ok: false, error: "We could not confirm this payment. If money was taken, it will show in your portal within a few minutes." };
+  await markOrderPaid(orderId, paymentId);
+  const db = createAdminClient();
+  const { data: p } = await db.from("payments").select("*, profiles!payments_student_id_fkey(full_name, email, phone)").eq("razorpay_order_id", orderId).maybeSingle();
+  if (!p || p.status !== "paid") return { ok: false, error: "Payment received; your receipt will appear in your portal shortly." };
+  const ids = p.course_ids?.length ? p.course_ids : [p.course_id];
+  const { data: cs } = await db.from("courses").select("id, title").in("id", ids);
+  const base = p.amount - p.gst_amount;
+  return { ok: true, receipt: {
+    receiptNo: p.receipt_no ?? 0, paidAt: p.paid_at ?? p.created_at, name: p.profiles?.full_name ?? "", email: p.profiles?.email ?? "", phone: p.profiles?.phone ?? "",
+    courses: ids.map((id) => cs?.find((c) => c.id === id)?.title ?? "Course"), base, gst: p.gst_amount, total: p.amount,
+    discount: p.list_amount && p.list_amount > p.amount ? p.list_amount - p.amount : 0, ref: p.razorpay_payment_id ?? "",
+  } };
+}
+
+/* ---------- counsellor / admin: links with a locked fee ---------- */
+
+const linkSchema = z.object({
+  enquiry_id: z.uuid(),
+  course_ids: z.array(z.uuid()).min(1, "Pick at least one course").max(10),
+  fee: z.coerce.number().min(1, "Enter the agreed fee").max(10_000_000),
+  days: z.coerce.number().int().min(1).max(30).catch(7),
+});
+
+export async function createRegLink(form: FormData) {
+  const { profile, base } = await requireLeadsWrite();
+  const id = String(form.get("enquiry_id") ?? ""), here = `${base}/enquiries/${id}`;
+  const p = linkSchema.safeParse({ enquiry_id: id, course_ids: form.getAll("course_ids").map(String), fee: form.get("fee"), days: form.get("days") });
+  if (!p.success) redirect(`${here}?error=${encodeURIComponent(p.error.issues[0].message)}`);
+  const v = p.data;
+  const { data: lead } = await (await createClient()).from("enquiries").select("id, name, email, phone").eq("id", v.enquiry_id).maybeSingle(); // RLS: counsellors see only their leads
+  if (!lead) redirect(`${base}/enquiries`);
+  const db = createAdminClient();
+  const { count } = await db.from("courses").select("id", { count: "exact", head: true }).in("id", v.course_ids);
+  if (count !== v.course_ids.length) redirect(`${here}?error=${encodeURIComponent("A selected course no longer exists.")}`);
+  const code = newLinkCode();
+  const { error } = await db.from("registration_links").insert({
+    code, enquiry_id: lead.id, name: lead.name, email: lead.email, phone: lead.phone, course_ids: v.course_ids,
+    fee: Math.round(v.fee * 100), created_by: profile.id, expires_at: new Date(Date.now() + v.days * 86400_000).toISOString(),
+  });
+  if (error) redirect(`${here}?error=${encodeURIComponent("Could not create the link. Please try again.")}`);
+  revalidatePath(here);
+  redirect(`${here}?ok=${encodeURIComponent("Registration link ready. Send it on WhatsApp below.")}#reg-links`);
+}
+
+export async function cancelRegLink(form: FormData) {
+  const { base } = await requireLeadsWrite();
+  const code = String(form.get("code") ?? ""), id = String(form.get("enquiry_id") ?? "");
+  const { data: lead } = await (await createClient()).from("enquiries").select("id").eq("id", id).maybeSingle();
+  if (lead) await createAdminClient().from("registration_links").update({ cancelled: true }).eq("code", code).eq("enquiry_id", lead.id).is("payment_id", null);
+  revalidatePath(`${base}/enquiries/${id}`);
+  redirect(`${base}/enquiries/${id}?ok=${encodeURIComponent("Link cancelled.")}#reg-links`);
+}

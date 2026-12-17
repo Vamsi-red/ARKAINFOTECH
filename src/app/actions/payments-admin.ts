@@ -7,6 +7,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { markLeadsWon } from "@/lib/hot-lead";
 import { creditReferral } from "@/lib/referrals";
+import { syncBalance } from "@/lib/payments";
+import { linkPaid } from "@/lib/register";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -73,8 +75,11 @@ export async function recordPayment(form: FormData) {
   const { data: coupon } = code ? await db.from("coupons").select("id, referrer_id").eq("code", code).maybeSingle() : { data: null };
   if (code && !coupon) fail(here, `No code “${code}” found.`);
   if (coupon?.referrer_id === v.student_id) fail(here, "That's the student's own referral code.");
+  // paying an online link's balance in cash/UPI: count it towards that link so it shows the right balance
+  const { data: inst } = v.instalment_id ? await db.from("instalments").select("note").eq("id", v.instalment_id).maybeSingle() : { data: null };
+  const linkCode = inst?.note?.match(/^Balance · link ([A-Z0-9]+)$/)?.[1] ?? null;
   const { data: pay, error } = await db.from("payments").insert({
-    student_id: v.student_id, course_id: v.course_id, amount, list_amount: amount, currency: "INR",
+    student_id: v.student_id, course_id: v.course_id, amount, list_amount: amount, currency: "INR", link_code: linkCode,
     status: "paid", provider: "manual", method: v.method, coupon_id: coupon?.id ?? null, reference: v.reference || null, notes: v.notes || null,
     recorded_by: profile.id, paid_at: `${v.paid_on}T12:00:00+05:30`, batch_id: v.batch_id || null,
   }).select("id, receipt_no").single();
@@ -82,6 +87,16 @@ export async function recordPayment(form: FormData) {
   // paying an instalment: mark it paid (only an unpaid one of this student and course)
   await creditReferral(pay!.id);
   if (v.instalment_id) await db.from("instalments").update({ payment_id: pay!.id }).eq("id", v.instalment_id).eq("student_id", v.student_id).eq("course_id", v.course_id).is("payment_id", null);
+  if (linkCode) { // what's left on the link becomes the new due; fully paid → enrol in all its courses
+    const { data: l } = await db.from("registration_links").select("fee, due_on, course_ids").eq("code", linkCode).single();
+    const left = l ? Math.max(0, l.fee - (await linkPaid(linkCode))) : 0;
+    if (l) await syncBalance(v.student_id, v.course_id, linkCode, left, l.due_on, pay!.id);
+    if (l && !left) {
+      await db.from("enrolments").upsert(l.course_ids.map((course_id) => ({ student_id: v.student_id, course_id, payment_id: pay!.id, source: "payment", status: "active" })), { onConflict: "student_id,course_id" });
+      for (const c of l.course_ids) await markLeadsWon(v.student_id, c);
+      await db.from("registration_links").update({ payment_id: pay!.id }).eq("code", linkCode).is("payment_id", null);
+    }
+  }
   if (form.get("enrol") === "on") {
     await db.from("enrolments").upsert({ student_id: v.student_id, course_id: v.course_id, payment_id: pay!.id, batch_id: v.batch_id || null, source: "payment", status: "active" }, { onConflict: "student_id,course_id" });
     await markLeadsWon(v.student_id, v.course_id);

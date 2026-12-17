@@ -28,12 +28,22 @@ export function ticketOk(ticket: string, email: string) {
 
 export const newLinkCode = () => Array.from(crypto.randomBytes(8), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
 
-// Open link by code, or null when unknown, cancelled, expired or already paid.
+// Paid so far on a link (paise, before GST).
+export async function linkPaid(code: string) {
+  const { data } = await createAdminClient().from("payments").select("amount, gst_amount").eq("link_code", code).eq("status", "paid");
+  return (data ?? []).reduce((a, p) => a + p.amount - p.gst_amount, 0);
+}
+
+// Open link by code with what's paid and what's left, or null when unknown, cancelled, fully paid,
+// or expired before anything was paid (once part-paid, the balance can be paid any time).
 export async function openLink(code: string) {
   if (!/^[A-Z0-9]{6,12}$/.test(code)) return null;
   const { data } = await createAdminClient().from("registration_links").select("*").eq("code", code).maybeSingle();
-  if (!data || data.cancelled || data.payment_id || new Date(data.expires_at) < new Date()) return null;
-  return data;
+  if (!data || data.cancelled || data.payment_id) return null;
+  const paid = await linkPaid(code);
+  if (paid >= data.fee || (!paid && new Date(data.expires_at) < new Date())) return null;
+  const balance = data.fee - paid;
+  return { ...data, paid, balance, min: Math.min(data.min_amount ?? 100, balance) };
 }
 
 // Student account for this email: the existing one, or a new one (no password: they sign in with

@@ -12,7 +12,7 @@ import { mergeRepeat } from "@/lib/hot-lead";
 import { pickOwner } from "@/lib/assign";
 import { getAttribution } from "@/lib/attribution";
 import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
-import { gstOn, newLinkCode, openLink, studentFor, ticketFor, ticketOk } from "@/lib/register";
+import { gstOn, linkPaid, newLinkCode, openLink, studentFor, ticketFor, ticketOk } from "@/lib/register";
 
 const details = z.object({
   name: z.string().trim().min(2, "Please enter your full name").max(120),
@@ -46,7 +46,7 @@ export type PayResult =
   | { ok: false; error: string };
 
 // Step 2: price is worked out here only (link fee, or course fees + coupon), never taken from the browser.
-export async function registerPay(input: { ticket: string; name: string; email: string; phone: string; courseIds: string[]; link: string; code: string }): Promise<PayResult> {
+export async function registerPay(input: { ticket: string; name: string; email: string; phone: string; courseIds: string[]; link: string; code: string; amount?: number }): Promise<PayResult> {
   const f = new FormData();
   for (const k of ["name", "email", "phone"] as const) f.set(k, input[k]);
   const p = read(f);
@@ -70,7 +70,13 @@ export async function registerPay(input: { ticket: string; name: string; email: 
   if (had?.length) return { ok: false, error: `You are already enrolled in ${picked.filter((c) => had.some((h) => h.course_id === c.id)).map((c) => c.title).join(", ")}. Untick it to continue.` };
 
   let base = 0, list = 0, couponId: string | null = null;
-  if (link) base = list = link.fee;
+  if (link) {
+    // part payments: any amount from the link's minimum up to what's left (rupees in, paise here)
+    const amt = Math.round(Number(input.amount ?? link.balance / 100) * 100);
+    if (!(amt >= link.min)) return { ok: false, error: `Please pay at least ₹${(link.min / 100).toLocaleString("en-IN")}.` };
+    if (amt > link.balance) return { ok: false, error: `The balance is ₹${(link.balance / 100).toLocaleString("en-IN")}. Please enter that or less.` };
+    base = list = amt;
+  }
   else {
     list = picked.reduce((a, c) => a + c.fee * 100, 0);
     base = list;
@@ -99,7 +105,8 @@ export async function registerPay(input: { ticket: string; name: string; email: 
   }
 }
 
-export type Receipt = { receiptNo: number; paidAt: string; name: string; email: string; phone: string; courses: string[]; base: number; gst: number; total: number; discount: number; ref: string };
+export type Receipt = { receiptNo: number; paidAt: string; name: string; email: string; phone: string; courses: string[]; base: number; gst: number; total: number; discount: number; ref: string;
+  part: { paid: number; fee: number; balance: number; due: string | null; code: string } | null }; // part = link not fully paid yet
 
 // Step 3: Razorpay's signature proves this browser made the payment, so it may see the receipt without signing in.
 export async function registerConfirm(orderId: string, paymentId: string, signature: string): Promise<{ ok: true; receipt: Receipt } | { ok: false; error: string }> {
@@ -111,7 +118,10 @@ export async function registerConfirm(orderId: string, paymentId: string, signat
   const ids = p.course_ids?.length ? p.course_ids : [p.course_id];
   const { data: cs } = await db.from("courses").select("id, title").in("id", ids);
   const base = p.amount - p.gst_amount;
-  return { ok: true, receipt: {
+  const link = p.link_code ? (await db.from("registration_links").select("code, fee, due_on").eq("code", p.link_code).maybeSingle()).data : null;
+  const paid = link ? await linkPaid(link.code) : 0;
+  const part = link && paid < link.fee ? { paid, fee: link.fee, balance: link.fee - paid, due: link.due_on, code: link.code } : null;
+  return { ok: true, receipt: { part,
     receiptNo: p.receipt_no ?? 0, paidAt: p.paid_at ?? p.created_at, name: p.profiles?.full_name ?? "", email: p.profiles?.email ?? "", phone: p.profiles?.phone ?? "",
     courses: ids.map((id) => cs?.find((c) => c.id === id)?.title ?? "Course"), base, gst: p.gst_amount, total: p.amount,
     discount: p.list_amount && p.list_amount > p.amount ? p.list_amount - p.amount : 0, ref: p.razorpay_payment_id ?? "",
@@ -125,14 +135,17 @@ const linkSchema = z.object({
   course_ids: z.array(z.uuid()).min(1, "Pick at least one course").max(10),
   fee: z.coerce.number().min(1, "Enter the agreed fee").max(10_000_000),
   days: z.coerce.number().int().min(1).max(30).catch(7),
+  min: z.union([z.literal(""), z.coerce.number().min(1, "Minimum payment must be at least ₹1")]),
+  due_on: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a valid due date")]),
 });
 
 export async function createRegLink(form: FormData) {
   const { profile, base } = await requireLeadsWrite();
   const id = String(form.get("enquiry_id") ?? ""), here = `${base}/enquiries/${id}`;
-  const p = linkSchema.safeParse({ enquiry_id: id, course_ids: form.getAll("course_ids").map(String), fee: form.get("fee"), days: form.get("days") });
+  const p = linkSchema.safeParse({ enquiry_id: id, course_ids: form.getAll("course_ids").map(String), fee: form.get("fee"), days: form.get("days"), min: String(form.get("min") ?? "").trim(), due_on: String(form.get("due_on") ?? "") });
   if (!p.success) redirect(`${here}?error=${encodeURIComponent(p.error.issues[0].message)}`);
   const v = p.data;
+  if (v.min !== "" && v.min > v.fee) redirect(`${here}?error=${encodeURIComponent("The minimum payment can't be more than the total fee.")}`);
   const { data: lead } = await (await createClient()).from("enquiries").select("id, name, email, phone").eq("id", v.enquiry_id).maybeSingle(); // RLS: counsellors see only their leads
   if (!lead) redirect(`${base}/enquiries`);
   const db = createAdminClient();
@@ -141,7 +154,7 @@ export async function createRegLink(form: FormData) {
   const code = newLinkCode();
   const { error } = await db.from("registration_links").insert({
     code, enquiry_id: lead.id, name: lead.name, email: lead.email, phone: lead.phone, course_ids: v.course_ids,
-    fee: Math.round(v.fee * 100), created_by: profile.id, expires_at: new Date(Date.now() + v.days * 86400_000).toISOString(),
+    fee: Math.round(v.fee * 100), min_amount: v.min === "" ? null : Math.round(v.min * 100), due_on: v.due_on || null, created_by: profile.id, expires_at: new Date(Date.now() + v.days * 86400_000).toISOString(),
   });
   if (error) redirect(`${here}?error=${encodeURIComponent("Could not create the link. Please try again.")}`);
   revalidatePath(here);

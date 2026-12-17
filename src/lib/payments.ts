@@ -3,6 +3,7 @@ import { creditReferral } from "./referrals";
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "./email";
+import { linkPaid } from "./register";
 
 // Mark an order paid and enrol the student. Idempotent: the checkout callback and the
 // webhook can both call this for the same order, in any order, any number of times.
@@ -22,15 +23,33 @@ export async function markOrderPaid(orderId: string, paymentId: string, method?:
     }).eq("id", pay.id);
   }
   const courses = pay.course_ids?.length ? pay.course_ids : [pay.course_id]; // /enrol can pay for several at once
-  await db.from("enrolments").upsert(
-    courses.map((course_id) => ({ student_id: pay.student_id, course_id, payment_id: pay.id, batch_id: course_id === pay.course_id ? pay.batch_id : null, source: "payment", status: "active" })),
-    { onConflict: "student_id,course_id" },
-  );
-  for (const c of courses) await markLeadsWon(pay.student_id, c);
-  if (pay.link_code) await db.from("registration_links").update({ payment_id: pay.id }).eq("code", pay.link_code);
+  // Link payments can be part payments: enrol only once the link's whole fee is paid.
+  const link = pay.link_code ? (await db.from("registration_links").select("code, fee, due_on, payment_id").eq("code", pay.link_code).maybeSingle()).data : null;
+  const paid = link ? await linkPaid(link.code) : 0;
+  const part = link && paid < link.fee ? { paid, fee: link.fee, balance: link.fee - paid, due: link.due_on, code: link.code } : null;
+  if (link && firstTime) await syncBalance(pay.student_id, courses[0], link.code, part?.balance ?? 0, link.due_on, pay.id);
+  if (!part) {
+    await db.from("enrolments").upsert(
+      courses.map((course_id) => ({ student_id: pay.student_id, course_id, payment_id: pay.id, batch_id: course_id === pay.course_id ? pay.batch_id : null, source: "payment", status: "active" })),
+      { onConflict: "student_id,course_id" },
+    );
+    for (const c of courses) await markLeadsWon(pay.student_id, c);
+    if (link && !link.payment_id) await db.from("registration_links").update({ payment_id: pay.id }).eq("code", link.code); // fully paid: link closes
+  }
   await creditReferral(pay.id);
-  if (firstTime) await purchaseEmails(pay.id);
+  if (firstTime) await purchaseEmails(pay.id, part);
   return pay.id;
+}
+
+// The open "balance" due for a link (shown on Dues and in the student's portal, reminders included).
+// Replaced after every part payment; when the fee is fully paid the last one is marked paid.
+export async function syncBalance(studentId: string, courseId: string, code: string, balance: number, due: string | null, paymentId: string) {
+  const db = createAdminClient();
+  const note = `Balance · link ${code}`;
+  if (!balance) { await db.from("instalments").update({ payment_id: paymentId }).eq("note", note).is("payment_id", null); return; }
+  await db.from("instalments").delete().eq("note", note).is("payment_id", null);
+  const later = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
+  await db.from("instalments").insert({ student_id: studentId, course_id: courseId, amount: balance, due_on: due ?? later, note });
 }
 
 export async function markOrderFailed(orderId: string, paymentId: string | null, code?: string | null, description?: string | null) {
@@ -43,7 +62,8 @@ export async function markOrderFailed(orderId: string, paymentId: string | null,
 }
 
 // Confirmation to the student + alert to Arka (only once per payment; no-op until email is configured).
-async function purchaseEmails(paymentId: string) {
+type Part = { paid: number; fee: number; balance: number; due: string | null; code: string } | null;
+async function purchaseEmails(paymentId: string, part: Part = null) {
   const db = createAdminClient();
   const { data: p } = await db.from("payments").select("amount, gst_amount, course_ids, courses(title, slug), profiles!payments_student_id_fkey(full_name, email, phone), batches(name, starts_on, schedule), coupons(code)").eq("id", paymentId).single();
   if (!p) return;
@@ -51,6 +71,20 @@ async function purchaseEmails(paymentId: string) {
   if (p.course_ids && p.course_ids.length > 1) {
     const { data: cs } = await db.from("courses").select("title").in("id", p.course_ids);
     if (p.courses && cs?.length) p.courses = { ...p.courses, title: cs.map((c) => c.title).join(", ") };
+  }
+  const rs = (n: number) => "₹" + (n / 100).toLocaleString("en-IN");
+  if (part) {
+    const due = part.due ? ` by ${new Date(part.due + "T12:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" })}` : "";
+    await sendEmail(p.profiles?.email ?? "", `Payment received: ${p.courses?.title}`, [
+      `Hi ${p.profiles?.full_name || "there"},`,
+      `We've received your payment of ${amount} for ${p.courses?.title}. Thank you!`,
+      `Paid so far: ${rs(part.paid)} of ${rs(part.fee)} (before GST). Balance: ${rs(part.balance)}${due}.`,
+      "Your course access opens as soon as the full fee is paid. Pay the balance any time, in one go or in parts, from the same link.",
+    ], { label: "Pay the balance", url: `${siteUrl()}/enrol/${part.code}` });
+    await sendEmail(adminInbox(), `Part payment: ${p.courses?.title} (${amount})`, [
+      `${p.profiles?.full_name} (${p.profiles?.email}, ${p.profiles?.phone ?? "no phone"}) paid ${amount}. Paid ${rs(part.paid)} of ${rs(part.fee)}; balance ${rs(part.balance)}${due}.`,
+    ], { label: "View dues", url: `${siteUrl()}/admin/dues` });
+    return;
   }
   const batch = p.batches ? `${p.batches.name}, starting ${p.batches.starts_on}${p.batches.schedule ? ` (${p.batches.schedule})` : ""}` : "";
   await sendEmail(p.profiles?.email ?? "", `You're enrolled: ${p.courses?.title}`, [

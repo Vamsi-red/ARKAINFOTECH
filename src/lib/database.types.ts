@@ -455,14 +455,14 @@ isOneToOne: false
                   ]
                 },"registration_links": {
                   Row: {
-                    "code": string,"enquiry_id": string | null,"name": string,"email": string | null,"phone": string | null,"course_ids": string[],"fee": number,"created_by": string | null,"created_at": string,"expires_at": string,"payment_id": string | null,"cancelled": boolean
+                    "code": string,"enquiry_id": string | null,"name": string,"email": string | null,"phone": string | null,"course_ids": string[],"fee": number,"created_by": string | null,"created_at": string,"expires_at": string,"payment_id": string | null,"cancelled": boolean,"min_amount": number | null,"due_on": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"enquiry_id"?: string | null,"name"?: string,"email"?: string | null,"phone"?: string | null,"course_ids": string[],"fee": number,"created_by"?: string | null,"created_at"?: string,"expires_at": string,"payment_id"?: string | null,"cancelled"?: boolean
+                    "code": string,"enquiry_id"?: string | null,"name"?: string,"email"?: string | null,"phone"?: string | null,"course_ids": string[],"fee": number,"created_by"?: string | null,"created_at"?: string,"expires_at": string,"payment_id"?: string | null,"cancelled"?: boolean,"min_amount"?: number | null,"due_on"?: string | null
                   }
                   Update: {
-                    "code"?: string,"enquiry_id"?: string | null,"name"?: string,"email"?: string | null,"phone"?: string | null,"course_ids"?: string[],"fee"?: number,"created_by"?: string | null,"created_at"?: string,"expires_at"?: string,"payment_id"?: string | null,"cancelled"?: boolean
+                    "code"?: string,"enquiry_id"?: string | null,"name"?: string,"email"?: string | null,"phone"?: string | null,"course_ids"?: string[],"fee"?: number,"created_by"?: string | null,"created_at"?: string,"expires_at"?: string,"payment_id"?: string | null,"cancelled"?: boolean,"min_amount"?: number | null,"due_on"?: string | null
                   }
                   Relationships: [
                     

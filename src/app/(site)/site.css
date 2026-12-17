@@ -890,3 +890,5 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .reg-test{background:#f5f3ff;color:#4c1d95;border-radius:10px;padding:10px 14px;font-size:14px}
 @media (max-width:700px){.reg-card,.reg-filters,.reg-list{grid-template-columns:1fr}.reg-card>label{grid-column:1/-1}}
 @media print{.hdr,footer.site,.crumbs,.ph,.reg-steps,.reg-nav{display:none!important}.reg-card{border:0}}
+.reg-part{margin-top:14px}.reg-part b{color:var(--navy)}
+.reg-card label.reg-amount{margin-top:14px}.reg-amount small{font-weight:400;font-size:13px}

@@ -24,7 +24,7 @@ const STEPS = ["Details", "Course & Pay", "Receipt"];
 
 export default function Register({ prefill, tracks, courses, link, enabled, testMode, whatsapp }: {
   prefill: { name: string; email: string; phone: string }; tracks: { slug: string; name: string }[]; courses: Course[];
-  link: { code: string; fee: number; courses: string[] } | null; enabled: boolean; testMode: boolean; whatsapp: string;
+  link: { code: string; fee: number; paid: number; balance: number; min: number; due: string | null; courses: string[] } | null; enabled: boolean; testMode: boolean; whatsapp: string;
 }) {
   const [step, setStep] = useState(1);
   const [who, setWho] = useState<{ ticket: string; name: string; email: string; phone: string } | null>(null);
@@ -43,13 +43,16 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [amount, setAmount] = useState(link ? String(link.balance / 100) : ""); // rupees the student chooses to pay now (links only)
 
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return courses.filter((c) => (!domain || c.track === domain) && words.every((w) => `${c.title} ${c.mode}`.toLowerCase().includes(w)));
   }, [courses, domain, q]);
   const chosen = courses.filter((c) => picked.includes(c.id));
-  const list = link ? link.fee : chosen.reduce((a, c) => a + c.fee * 100, 0);
+  const amt = Math.round(Number(amount) * 100) || 0;
+  const amountErr = link && (amt < link.min ? `Minimum ${rs(link.min)}` : amt > link.balance ? `Maximum ${rs(link.balance)} (the balance)` : "");
+  const list = link ? amt : chosen.reduce((a, c) => a + c.fee * 100, 0);
   const base = !link && coupon && chosen.length === 1 ? coupon.final * 100 : list;
   const gst = gstOn(base), total = base + gst;
   const items = link ? link.courses.map((t) => ({ item_name: t, quantity: 1 })) : chosen.map((c) => ({ item_id: c.slug, item_name: c.title, item_category: c.track, item_variant: c.mode, price: c.fee, quantity: 1 }));
@@ -66,9 +69,10 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
   async function pay() {
     if (!who) return setStep(1);
     if (!link && !picked.length) return setMsg("Please select at least one course.");
+    if (amountErr) return setMsg(`Please enter a valid amount: ${amountErr}.`);
     setBusy(true); setMsg(null);
     track("begin_checkout", { currency: "INR", value: total / 100, coupon: coupon?.code, items });
-    const [ok, res] = await Promise.all([loadScript(), registerPay({ ticket: who.ticket, name: who.name, email: who.email, phone: who.phone, courseIds: picked, link: link?.code ?? "", code: coupon?.code ?? "" })]);
+    const [ok, res] = await Promise.all([loadScript(), registerPay({ ticket: who.ticket, name: who.name, email: who.email, phone: who.phone, courseIds: picked, link: link?.code ?? "", code: coupon?.code ?? "", amount: link ? amt / 100 : undefined })]);
     if (!res.ok) { setBusy(false); setMsg(res.error); return; }
     const Razorpay = (window as unknown as { Razorpay?: RzpCtor }).Razorpay;
     if (!ok || !Razorpay) { setBusy(false); setMsg("Could not load Razorpay. Check your connection and try again."); return; }
@@ -119,7 +123,17 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
 
           {link ? (
             <div className="reg-full"><h2>2. Your course</h2><p className="muted">Fee agreed with your counsellor.</p>
-              <ul className="reg-locked">{link.courses.map((t) => <li key={t}>✓ {t}</li>)}</ul></div>
+              <ul className="reg-locked">{link.courses.map((t) => <li key={t}>✓ {t}</li>)}</ul>
+              <div className="reg-sum reg-part">
+                <p><span>Total course fee</span><span>{rs(link.fee)}</span></p>
+                {link.paid ? <p className="reg-good"><span>Paid so far</span><span>{rs(link.paid)}</span></p> : null}
+                <p><b>Balance</b><b>{rs(link.balance)}</b></p>
+                {link.due ? <p className="muted"><span>Balance due by</span><span>{new Date(link.due + "T12:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}</span></p> : null}
+              </div>
+              <label className="reg-amount">Amount to pay now (₹, before GST)
+                <input type="number" inputMode="decimal" min={link.min / 100} max={link.balance / 100} step="1" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={amountErr ? true : undefined} />
+                <small className={amountErr ? "reg-bad" : "muted"}>{amountErr || `Pay the full balance, or any amount from ${rs(link.min)}. Course access opens once the full fee is paid.`}</small></label>
+            </div>
           ) : (
             <div className="reg-full">
               <div className="reg-head"><div><h2>2. Select course</h2><p className="muted">Choose a domain and pick one or more courses.</p></div><em>Selected: {picked.length}</em></div>
@@ -144,7 +158,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
             <h2>3. Fee summary</h2>
             {!link && chosen.length ? chosen.map((c) => <p key={c.id}><span>{c.title}</span><span>{rs(c.fee * 100)}</span></p>) : null}
             {base !== list ? <p className="reg-good"><span>Discount ({coupon?.code})</span><span>−{rs(list - base)}</span></p> : null}
-            <p><span>Course fee</span><span>{rs(base)}</span></p>
+            <p><span>{link ? "Paying now" : "Course fee"}</span><span>{rs(base)}</span></p>
             <p><span>GST (18%)</span><span>{rs(gst)}</span></p>
             <p className="reg-total"><span>Total payable</span><span>{rs(total)}</span></p>
           </div>
@@ -152,23 +166,28 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
           {msg ? <p className="form-msg err-msg reg-full" role="status">{msg}</p> : null}
           {!enabled ? <p className="form-msg err-msg reg-full">Online payments are being set up. Please message us on WhatsApp to enrol.</p> : null}
           <div className="reg-nav reg-full"><span className="muted">Pay with UPI, cards, net banking or wallets</span>
-            <button type="button" className="btn" onClick={pay} disabled={busy || !enabled || !total}>{busy ? "Opening secure checkout…" : `Pay ${rs(total)}`}</button></div>
+            <button type="button" className="btn" onClick={pay} disabled={busy || !enabled || !total || !!amountErr}>{busy ? "Opening secure checkout…" : `Pay ${rs(total)}`}</button></div>
           {whatsapp ? <p className="reg-full muted">Need help? <a className="link" href={whatsapp} target="_blank" rel="noopener">Message us on WhatsApp</a></p> : null}
         </div>
       ) : null}
 
       {step === 3 && receipt ? (
         <div className="reg-card reg-receipt">
-          <div className="reg-head reg-full"><div><h2>Payment successful 🎉</h2><p className="muted">Receipt ARKA-{receipt.receiptNo} · {new Date(receipt.paidAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}</p></div><em className="paid">Paid</em></div>
+          <div className="reg-head reg-full"><div><h2>Payment successful 🎉</h2><p className="muted">Receipt ARKA-{receipt.receiptNo} · {new Date(receipt.paidAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}</p></div><em className="paid">{receipt.part ? "Part paid" : "Paid"}</em></div>
           <div className="reg-full reg-sum">
             <p><span>Student</span><span>{receipt.name}</span></p>
             <p><span>Email / mobile</span><span>{receipt.email} · {receipt.phone}</span></p>
             {receipt.courses.map((t) => <p key={t}><span>Course</span><span>{t}</span></p>)}
             <p><span>Course fee</span><span>{rs(receipt.base)}</span></p>
             <p><span>GST (18%)</span><span>{rs(receipt.gst)}</span></p>
-            <p className="reg-total"><span>Total paid</span><span>{rs(receipt.total)}</span></p>
+            <p className="reg-total"><span>{receipt.part ? "Paid now" : "Total paid"}</span><span>{rs(receipt.total)}</span></p>
             {receipt.ref ? <p><span>Payment ref</span><span>{receipt.ref}</span></p> : null}
           </div>
+          {receipt.part ? <div className="reg-full reg-test">
+            <p><b>Paid so far {rs(receipt.part.paid)} of {rs(receipt.part.fee)}. Balance {rs(receipt.part.balance)}{receipt.part.due ? ` due by ${new Date(receipt.part.due + "T12:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "long" })}` : ""}.</b></p>
+            <p>Your course access opens once the full fee is paid. Pay the rest any time from this same link, all at once or in parts.</p>
+            <p><a className="link" href={`/enrol/${receipt.part.code}`}>Pay the balance →</a></p></div>
+          : <p className="reg-full reg-good"><b>Fully paid: you&apos;re enrolled and your courses are open in your portal.</b></p>}
           <p className="reg-full muted">A confirmation has been emailed to {receipt.email}. To open your courses, sign in with Google using that email, or choose “Forgot password” to set a password.</p>
           <div className="reg-nav reg-full"><button type="button" className="btn ghost" onClick={() => window.print()}>Print receipt</button><a className="btn" href="/portal/courses">Go to my courses →</a></div>
         </div>

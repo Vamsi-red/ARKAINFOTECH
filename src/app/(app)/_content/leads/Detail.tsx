@@ -34,6 +34,8 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
     createAdminClient().from("registration_links").select("*").eq("enquiry_id", e.id).order("created_at", { ascending: false }).limit(10),
     sb.from("courses").select("id, title, fee").eq("published", true).order("sort_order")]);
   const rupee = (p: number) => "₹" + (p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  const { data: linkPays } = regLinks?.length ? await createAdminClient().from("payments").select("link_code, amount, gst_amount").in("link_code", regLinks.map((l) => l.code)).eq("status", "paid") : { data: [] };
+  const paidOn = (code: string) => (linkPays ?? []).filter((p) => p.link_code === code).reduce((a, p) => a + p.amount - p.gst_amount, 0);
   const titleOf = (id: string) => allCourses?.find((c) => c.id === id)?.title ?? "Course";
   const course = e.courses?.title ?? e.course_label;
   const log = (e.notes ?? "").split("\n").filter(Boolean);
@@ -77,7 +79,7 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
               vars={vars({ name: e.name, courseId: e.course_id, courseLabel: e.course_label })} /></section>
           <section className="card space-y-4" id="reg-links">
             <h2 className="font-bold text-navy">Registration link (fee locked)</h2>
-            <p className="muted">Fix the course and the fee you agreed, then send the link. They fill in their details and pay online; GST (18%) is added on top. Each link works once.</p>
+            <p className="muted">Fix the course and the total fee you agreed, then send the link. They pay online, the full fee or any amount at a time (GST 18% added on each payment), until it&apos;s cleared. Course access opens once the full fee is paid.</p>
             <form action={createRegLink} className="space-y-3">
               <input type="hidden" name="enquiry_id" value={e.id} />
               <fieldset><legend className="label">Courses</legend>
@@ -85,20 +87,24 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
                   <label key={c.id} className="flex items-start gap-2 text-sm"><input type="checkbox" name="course_ids" value={c.id} defaultChecked={c.id === e.course_id} className="mt-1" />
                     <span>{c.title} <span className="text-slate-400">· {rupee(c.fee * 100)}</span></span></label>))}</div></fieldset>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block"><span className="label">Agreed fee (₹, before GST)</span><input className="input" name="fee" type="number" min={1} step="1" required placeholder="e.g. 15000" defaultValue={e.courses?.fee || undefined} /></label>
-                <label className="block"><span className="label">Link valid for</span><select className="input" name="days" defaultValue="7">{[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} day{d === 1 ? "" : "s"}</option>)}</select></label>
+                <label className="block"><span className="label">Total agreed fee (₹, before GST)</span><input className="input" name="fee" type="number" min={1} step="1" required placeholder="e.g. 15000" defaultValue={e.courses?.fee || undefined} /></label>
+                <label className="block"><span className="label">Minimum per payment (₹, optional)</span><input className="input" name="min" type="number" min={1} step="1" placeholder="e.g. 2000 (blank = any amount)" /></label>
+                <label className="block"><span className="label">Balance due by (optional)</span><input className="input" name="due_on" type="date" /></label>
+                <label className="block"><span className="label">Link valid for (until the first payment)</span><select className="input" name="days" defaultValue="7">{[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} day{d === 1 ? "" : "s"}</option>)}</select></label>
               </div>
               <button className="btn">Create registration link</button>
             </form>
             {regLinks?.length ? <ul className="space-y-2 text-sm">{regLinks.map((l) => {
-              const url = `${siteUrl()}/enrol/${l.code}`, total = l.fee + Math.round((l.fee * 18) / 100);
-              const state = l.payment_id ? "Paid" : l.cancelled ? "Cancelled" : new Date(l.expires_at) < new Date() ? "Expired" : "Open";
-              const wa = `https://wa.me/${e.phone.replace(/\D/g, "").replace(/^(?=\d{10}$)/, "91")}?text=${encodeURIComponent(`Hi ${e.name}, here is your Arka Infotech registration link for ${l.course_ids.map(titleOf).join(", ")}. Fee ${rupee(l.fee)} + GST = ${rupee(total)}. Fill in your details and pay securely: ${url}`)}`;
+              const url = `${siteUrl()}/enrol/${l.code}`;
+              const paid = paidOn(l.code);
+              const state = l.payment_id || paid >= l.fee ? "Paid" : l.cancelled ? "Cancelled" : paid ? "Part paid" : new Date(l.expires_at) < new Date() ? "Expired" : "Open";
+              const wa = `https://wa.me/${e.phone.replace(/\D/g, "").replace(/^(?=\d{10}$)/, "91")}?text=${encodeURIComponent(`Hi ${e.name}, here is your Arka Infotech registration link for ${l.course_ids.map(titleOf).join(", ")}. ${paid ? `Paid so far ${rupee(paid)}, balance ${rupee(l.fee - paid)}` : `Fee ${rupee(l.fee)} + GST`}. Pay the full amount or in parts here: ${url}`)}`;
               return <li key={l.code} className="rounded-lg bg-mist px-3 py-2">
                 <p className="flex flex-wrap items-center justify-between gap-2"><b>{l.course_ids.map(titleOf).join(", ")}</b>
-                  <span className={`pill ${state === "Paid" ? "bg-emerald-50 text-emerald-700" : state === "Open" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-500"}`}>{state}</span></p>
-                <p className="text-slate-600">{rupee(l.fee)} + GST = <b>{rupee(total)}</b> · until {when(l.expires_at)}</p>
-                {state === "Open" ? <>
+                  <span className={`pill ${state === "Paid" ? "bg-emerald-50 text-emerald-700" : state === "Open" ? "bg-blue-50 text-blue-700" : state === "Part paid" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-500"}`}>{state}</span></p>
+                <p className="text-slate-600">Fee {rupee(l.fee)} + GST{l.min_amount ? ` · min ${rupee(l.min_amount)} a payment` : " · any amount"}{l.due_on ? ` · balance due ${l.due_on}` : ""}{paid ? "" : ` · valid until ${when(l.expires_at)}`}</p>
+                {paid ? <p className="text-slate-600">Paid <b>{rupee(paid)}</b> of {rupee(l.fee)}{paid < l.fee ? <> · balance <b className="text-amber-800">{rupee(l.fee - paid)}</b></> : null}</p> : null}
+                {state === "Open" || state === "Part paid" ? <>
                   <p className="mt-1 select-all break-all font-mono text-xs text-slate-700">{url}</p>
                   <div className="mt-2 flex flex-wrap gap-3"><a className="font-semibold text-emerald-700 underline" href={wa} target="_blank" rel="noopener">Send on WhatsApp</a>
                     <form action={cancelRegLink}><input type="hidden" name="code" value={l.code} /><input type="hidden" name="enquiry_id" value={e.id} /><button className="text-red-600 underline">Cancel link</button></form></div>

@@ -2,13 +2,13 @@
 -- and counsellor links that lock the agreed fee.
 
 alter table public.payments
-  add column course_ids uuid[],                     -- every course this payment enrols (course_id = the first one)
-  add column gst_amount integer not null default 0 check (gst_amount >= 0), -- paise, included in amount
-  add column link_code text;
+  add column if not exists course_ids uuid[],                     -- every course this payment enrols (course_id = the first one)
+  add column if not exists gst_amount integer not null default 0 check (gst_amount >= 0), -- paise, included in amount
+  add column if not exists link_code text;
 
 -- A counsellor fixes courses + fee for one person and sends /enrol/<code>.
 -- Only server code (service role, after an auth check) reads or writes it, so RLS has no policies.
-create table public.registration_links (
+create table if not exists public.registration_links (
   code text primary key check (code ~ '^[A-Z0-9]{6,12}$'),
   enquiry_id uuid references public.enquiries on delete set null,
   name text not null default '',
@@ -22,5 +22,5 @@ create table public.registration_links (
   payment_id uuid references public.payments on delete set null,
   cancelled boolean not null default false
 );
-create index registration_links_enquiry_idx on public.registration_links (enquiry_id);
+create index if not exists registration_links_enquiry_idx on public.registration_links (enquiry_id);
 alter table public.registration_links enable row level security;

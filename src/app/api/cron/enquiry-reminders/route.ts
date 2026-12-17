@@ -4,6 +4,7 @@ import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { todayIST } from "@/lib/enquiry-query";
 import { completionRule } from "@/lib/progress";
 import { eligibleInBatch, issueCertificates } from "@/lib/certificates";
+import { daysLeft, monthOf, monthStats, sweepStaleLeads } from "@/lib/sales-team";
 
 // Daily (vercel.json cron, 9:00 IST). Vercel sends "Authorization: Bearer $CRON_SECRET".
 // 1) Arka: leads due for follow-up today (or new and untouched 24h+). 2) Students: "your batch starts in 2 days".
@@ -76,5 +77,22 @@ export async function GET(req: NextRequest) {
       if (n) await sendEmail(adminInbox(), `${n} certificate${n === 1 ? "" : "s"} issued: ${b.courses?.title} · ${b.name}`, ["These students met the attendance and assignment rule after the batch ended."], { label: "Open batch", url: `${siteUrl()}/admin/batches/${b.id}` });
     }
   }
-  return NextResponse.json({ ok: true, classMails, certificates: certs, followUps: due.length, batchReminders: starting?.length ?? 0, feeReminders: soon?.length ?? 0, overdueFees: late?.length ?? 0 });
+  // 6) Sales: reassign leads nobody contacted in time, then a morning digest for each salesperson.
+  const reassigned = await sweepStaleLeads(true);
+  const month = monthOf(), stats = await monthStats(month), left = daysLeft(month);
+  const { data: mineDue } = await db.from("enquiries").select("owner_id, name, phone, course_label, next_follow_up, status").not("status", "in", "(enrolled,closed)")
+    .in("owner_id", stats.map((r) => r.id).concat("00000000-0000-0000-0000-000000000000"))
+    .or(`next_follow_up.lte.${today},and(status.eq.new,created_at.lt.${new Date(Date.now() - 864e5).toISOString()})`).limit(1000);
+  let digests = 0;
+  for (const r of stats.filter((x) => !x.onLeave && x.email)) {
+    const list = (mineDue ?? []).filter((d) => d.owner_id === r.id);
+    const gap = Math.max(0, r.targetRevenue - r.collected);
+    await sendEmail(r.email, `Today: ${list.length} follow-up${list.length === 1 ? "" : "s"}${r.targetRevenue ? ` · ${Math.round((r.collected / r.targetRevenue) * 100)}% of target` : ""}`, [
+      `Good morning ${r.name.split(" ")[0]},`,
+      r.targetRevenue ? `This month: ${money(r.collected)} of ${money(r.targetRevenue)} collected, ${r.enrols} enrolment${r.enrols === 1 ? "" : "s"}.${gap ? ` ${money(gap)} to go in ${left} day${left === 1 ? "" : "s"}.` : " Target reached!"}` : `This month: ${money(r.collected)} collected, ${r.enrols} enrolment${r.enrols === 1 ? "" : "s"}.`,
+      ...(list.length ? ["Leads to call today:", ...list.slice(0, 15).map((d) => `• ${d.name} · ${d.phone} · ${d.course_label ?? "general"} · ${d.next_follow_up ? (d.next_follow_up < today ? `overdue since ${d.next_follow_up}` : "due today") : "new, not contacted yet"}`), ...(list.length > 15 ? [`…and ${list.length - 15} more.`] : [])] : ["No follow-ups due today. Pick up unassigned leads or chase collections."]),
+    ], { label: "Start calling", url: `${siteUrl()}/sales/next` });
+    digests++;
+  }
+  return NextResponse.json({ ok: true, reassigned, digests, classMails, certificates: certs, followUps: due.length, batchReminders: starting?.length ?? 0, feeReminders: soon?.length ?? 0, overdueFees: late?.length ?? 0 });
 }

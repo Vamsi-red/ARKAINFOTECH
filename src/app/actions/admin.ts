@@ -425,7 +425,7 @@ export async function deleteCoupon(form: FormData) {
 }
 
 /* ---------------- team (managers, counsellors) ---------------- */
-const TEAM_ROLES = { manager: "a content manager. They'll land in /manager", counsellor: "a counsellor. They'll land in /counsellor", trainer: "a trainer. Pick them on their batches; they'll land in /trainer" } as const;
+const TEAM_ROLES = { manager: "a content manager. They'll land in /manager", counsellor: "a salesperson. They'll land in /sales", trainer: "a trainer. Pick them on their batches; they'll land in /trainer" } as const;
 export async function addManager(form: FormData) {
   const { user } = await requireAdminWrite();
   const email = str(form, "email").toLowerCase(), r = str(form, "role"), role = r === "counsellor" || r === "trainer" ? r : "manager";

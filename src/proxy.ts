@@ -21,7 +21,7 @@ export async function proxy(request: NextRequest) {
   // Form submissions (server actions) are left to the action's own sign-in check: redirecting them here returns
   // the login page as HTML, which the app can't read ("An unexpected response was received from the server").
   const isAction = request.method === "POST" && request.headers.has("next-action");
-  if (!user && !isAction && /^\/(portal|admin|manager|counsellor|trainer|checkout|receipt)(\/|$)/.test(p) /* whole segment: /trainers is the public page */) {
+  if (!user && !isAction && /^\/(portal|admin|manager|counsellor|sales|trainer|checkout|receipt)(\/|$)/.test(p) /* whole segment: /trainers is the public page */) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(p + request.nextUrl.search)}`;

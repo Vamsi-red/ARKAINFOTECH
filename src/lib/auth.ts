@@ -18,7 +18,7 @@ export async function requireStudent(next = "/portal") {
 }
 
 // Where each role lands after login.
-export const homeFor = (role?: string | null) => (role === "admin" ? "/admin" : role === "manager" ? "/manager" : role === "counsellor" ? "/counsellor" : role === "trainer" ? "/trainer" : "/portal");
+export const homeFor = (role?: string | null) => (role === "admin" ? "/admin" : role === "manager" ? "/manager" : role === "counsellor" ? "/sales" : role === "trainer" ? "/trainer" : "/portal");
 
 export async function requireAdmin() {
   const s = await getSession();
@@ -40,18 +40,18 @@ export const requireEditorWrite = () => requireEditor();
 export const requireAdminWrite = () => requireAdmin();
 
 // Leads: admins (everything) and counsellors (their own + unassigned leads, enforced by RLS).
-export type LeadsBase = "/admin" | "/counsellor";
+export type LeadsBase = "/admin" | "/sales";
 export async function requireLeads(base: LeadsBase) {
   const s = await getSession();
   if (!s.user || !s.profile) redirect(`/login?next=${base}`);
   const want = base === "/admin" ? "admin" : "counsellor";
   if (s.profile.role !== want) redirect(homeFor(s.profile.role));
-  return { user: s.user, profile: s.profile, isAdmin: want === "admin" };
+  return { user: s.user, profile: s.profile, isAdmin: want === "admin", isLead: want === "admin" || !!s.profile.is_team_lead };
 }
 export async function requireLeadsWrite() {
   const s = await getSession();
   if (!s.user || !s.profile || (s.profile.role !== "admin" && s.profile.role !== "counsellor")) redirect("/login");
-  return { user: s.user, profile: s.profile, isAdmin: s.profile.role === "admin", base: (s.profile.role === "admin" ? "/admin" : "/counsellor") as LeadsBase };
+  return { user: s.user, profile: s.profile, isAdmin: s.profile.role === "admin", isLead: s.profile.role === "admin" || !!s.profile.is_team_lead, base: (s.profile.role === "admin" ? "/admin" : "/sales") as LeadsBase };
 }
 
 // Only allow same-site relative redirects after login (blocks open redirects like //evil.com).
@@ -65,7 +65,7 @@ export async function requireBatchArea(base: BatchBase) {
   if (!s.user || !s.profile) redirect(`/login?next=${base}`);
   const want = base === "/admin" ? "admin" : "trainer";
   if (s.profile.role !== want) redirect(homeFor(s.profile.role));
-  return { user: s.user, profile: s.profile, isAdmin: want === "admin" };
+  return { user: s.user, profile: s.profile, isAdmin: want === "admin", isLead: want === "admin" || !!s.profile.is_team_lead };
 }
 // For actions: may this user change this batch? (admin, or its trainer)
 export async function requireBatchWrite(batchId: string) {

@@ -30,6 +30,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // the counsellor area is now "Sales"; old links keep working
+  async redirects() {
+    return [{ source: "/counsellor/:path*", destination: "/sales/:path*", permanent: true }, { source: "/counsellor", destination: "/sales", permanent: true }];
+  },
   async headers() {
     return [
       {

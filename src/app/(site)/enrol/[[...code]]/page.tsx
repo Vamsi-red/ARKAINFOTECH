@@ -30,6 +30,9 @@ export default async function Page({ params }: { params: Promise<{ code?: string
         {linkCode && !link ? (
           <div className="reg-card"><h2>This link has expired or was already used</h2>
             <p className="muted">Registration links are valid for a limited time and work once. Ask your counsellor for a new one, or <a className="link" href="/enrol">enrol here</a>.</p></div>
+        ) : link?.approval === "needed" || link?.approval === "rejected" ? (
+          <div className="reg-card"><h2>This link is waiting for approval</h2>
+            <p className="muted">Your counsellor will message you as soon as it&apos;s ready. Questions? {contact.whatsapp ? <a className="link" href={waLink(contact, "Hi Arka Infotech, my enrolment link is waiting for approval.")}>Message us on WhatsApp</a> : "Contact us."}</p></div>
         ) : (
           <Register
             prefill={prefill}

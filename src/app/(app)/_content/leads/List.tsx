@@ -7,6 +7,8 @@ import { Flash, PageTitle, Status, when } from "@/components/app/ui";
 import LeadBoard, { type BoardLead } from "./LeadBoard";
 import BulkBar from "./BulkBar";
 import { bulkLeads } from "@/app/actions/leads";
+import { SCORE_TONE, SOURCES, leadScore, sweepStaleLeads } from "@/lib/sales-team";
+import { after } from "next/server";
 
 export const metadata: Metadata = { title: "Leads" };
 const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"];
@@ -15,12 +17,13 @@ const msAgo = (ms: number) => Date.now() - ms;
 const initials = (n?: string | null) => (n ?? "").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 const age = (d: string) => { const m = Math.floor((Date.now() - Date.parse(d)) / 6e4), h = Math.floor(m / 60); return m < 2 ? "just now" : m < 60 ? `${m}m ago` : h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`; };
 
-const SOURCE_LABEL: Record<string, string> = { syllabus: "Brochure download", offer: "Popup offer", checkout: "Opened checkout", import: "Imported", waitlist: "Waitlist" };
+const SOURCE_LABEL: Record<string, string> = { syllabus: "Brochure download", offer: "Popup offer", checkout: "Opened checkout", import: "Imported", waitlist: "Waitlist", register: "Enrol form", ...SOURCES };
 type SP = Omit<EnquiryFilters, "ids"> & { ok?: string; error?: string; view?: string };
 
 export default async function Leads({ searchParams, base }: { searchParams: Promise<SP>; base: LeadsBase }) {
   const { profile, isAdmin } = await requireLeads(base);
   const sp = await searchParams;
+  after(() => sweepStaleLeads());
   const board = sp.view !== "list";
   const sb = await createClient();
   const [rows, { data: courses }] = await Promise.all([
@@ -41,7 +44,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
   const cards: BoardLead[] = rows.map((e) => ({
     id: e.id, name: e.name, phone: e.phone, course: e.courses?.title ?? e.course_label, status: e.status,
     owner: e.owner ? initials(e.owner.full_name || e.owner.email) : null, follow: e.next_follow_up, overdue: overdue(e), channel: e.channel, age: age(e.created_at),
-    hot: e.hot, lost: lostLabel(e.lost_reason, e.notes),
+    hot: e.hot, lost: lostLabel(e.lost_reason, e.notes), score: leadScore(e).label,
   }));
   return (
     <>
@@ -58,7 +61,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
         <input className="input" name="q" defaultValue={sp.q} placeholder="Search name, phone, email, college" aria-label="Search" />
         <select className="input" name="owner" defaultValue={sp.owner ?? ""} aria-label="Owner"><option value="">Any owner</option><option value="me">My leads</option><option value="none">Unassigned</option></select>
         <select className="input" name="channel" defaultValue={sp.channel ?? ""} aria-label="Source"><option value="">Any source</option>{CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-        <select className="input" name="source" defaultValue={sp.source ?? ""} aria-label="Form"><option value="">Any form</option><option value="website">Enquiry form</option><option value="syllabus">Brochure download</option><option value="offer">Popup offer</option><option value="checkout">Opened checkout</option><option value="import">Imported</option><option value="waitlist">Waitlist</option></select>
+        <select className="input" name="source" defaultValue={sp.source ?? ""} aria-label="Form"><option value="">Any form</option><option value="website">Enquiry form</option><option value="syllabus">Brochure download</option><option value="offer">Popup offer</option><option value="checkout">Opened checkout</option><option value="import">Imported</option><option value="waitlist">Waitlist</option><option value="register">Enrol form</option>{Object.entries(SOURCES).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         {board ? <select className="input" name="due" defaultValue={sp.due ?? ""} aria-label="Follow-up"><option value="">All leads</option><option value="1">Follow-up due</option></select>
           : <select className="input" name="status" defaultValue={sp.status ?? ""} aria-label="Status"><option value="">All stages</option>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select>}
         <select className="input" name="course" defaultValue={sp.course ?? ""} aria-label="Course"><option value="">All courses</option>{(courses ?? []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
@@ -78,7 +81,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
             <tr key={e.id}>
               <td><input type="checkbox" name="ids" value={e.id} aria-label={`Select ${e.name}`} className="h-4 w-4" /></td>
               <td className="whitespace-nowrap text-slate-500">{when(e.created_at)}</td>
-              <td><a className="font-semibold text-navy hover:underline" href={`${base}/enquiries/${e.id}`}>{e.name}</a>{e.hot && !["enrolled", "closed"].includes(e.status) ? <span className="pill ml-2 bg-orange-50 text-xs text-orange-700">🔥 Hot</span> : null}<p className="text-sm text-slate-500">{e.phone}{e.college ? ` · ${e.college}` : ""}</p></td>
+              <td><a className="font-semibold text-navy hover:underline" href={`${base}/enquiries/${e.id}`}>{e.name}</a>{e.hot && !["enrolled", "closed"].includes(e.status) ? <span className="pill ml-2 bg-orange-50 text-xs text-orange-700">🔥 Hot</span> : !["enrolled", "closed"].includes(e.status) ? <span className={`pill ml-2 text-xs ${SCORE_TONE[leadScore(e).label]}`}>{leadScore(e).label}</span> : null}<p className="text-sm text-slate-500">{e.phone}{e.college ? ` · ${e.college}` : ""}</p></td>
               <td className="text-slate-600">{e.courses?.title ?? e.course_label ?? "-"}</td>
               <td>{e.channel ? <span className="pill bg-mist text-slate-600">{e.channel}</span> : "-"}{e.source !== "website" ? <p className="mt-1 text-xs text-slate-500">{SOURCE_LABEL[e.source] ?? e.source}</p> : null}</td>
               <td><Status s={e.status} />{e.status === "closed" && e.lost_reason ? <p className="mt-1 text-xs text-slate-500">{lostLabel(e.lost_reason, e.notes)}</p> : null}</td>

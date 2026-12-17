@@ -4,6 +4,7 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { adminInbox, sendEmail, siteUrl } from "./email";
 import { linkPaid } from "./register";
+import { creditFor } from "./sales-team";
 
 // Mark an order paid and enrol the student. Idempotent: the checkout callback and the
 // webhook can both call this for the same order, in any order, any number of times.
@@ -18,7 +19,7 @@ export async function markOrderPaid(orderId: string, paymentId: string, method?:
   const firstTime = pay.status !== "paid";
   if (firstTime) {
     await db.from("payments").update({
-      status: "paid", razorpay_payment_id: paymentId, method: method ?? pay.method,
+      status: "paid", razorpay_payment_id: paymentId, method: method ?? pay.method, credited_to: await creditFor(pay.student_id, pay.link_code),
       paid_at: new Date().toISOString(), error_code: null, error_description: null,
     }).eq("id", pay.id);
   }
@@ -50,6 +51,27 @@ export async function syncBalance(studentId: string, courseId: string, code: str
   await db.from("instalments").delete().eq("note", note).is("payment_id", null);
   const later = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
   await db.from("instalments").insert({ student_id: studentId, course_id: courseId, amount: balance, due_on: due ?? later, note });
+}
+
+// A manual (cash/UPI/bank) payment may pay a due: mark it paid. If that due is an enrol link's balance,
+// the rest becomes the new due, and a fully paid link enrols the student in all its courses.
+export async function linkOfInstalment(instalmentId?: string | null) {
+  if (!instalmentId) return null;
+  const { data } = await createAdminClient().from("instalments").select("note").eq("id", instalmentId).maybeSingle();
+  return data?.note?.match(/^Balance · link ([A-Z0-9]+)$/)?.[1] ?? null;
+}
+export async function settleManual(payId: string, studentId: string, courseId: string, instalmentId: string | null, linkCode: string | null) {
+  const db = createAdminClient();
+  if (instalmentId) await db.from("instalments").update({ payment_id: payId }).eq("id", instalmentId).eq("student_id", studentId).eq("course_id", courseId).is("payment_id", null);
+  if (!linkCode) return;
+  const { data: l } = await db.from("registration_links").select("fee, due_on, course_ids").eq("code", linkCode).single();
+  if (!l) return;
+  const left = Math.max(0, l.fee - (await linkPaid(linkCode)));
+  await syncBalance(studentId, courseId, linkCode, left, l.due_on, payId);
+  if (left) return;
+  await db.from("enrolments").upsert(l.course_ids.map((course_id) => ({ student_id: studentId, course_id, payment_id: payId, source: "payment", status: "active" })), { onConflict: "student_id,course_id" });
+  for (const c of l.course_ids) await markLeadsWon(studentId, c);
+  await db.from("registration_links").update({ payment_id: payId }).eq("code", linkCode).is("payment_id", null);
 }
 
 export async function markOrderFailed(orderId: string, paymentId: string | null, code?: string | null, description?: string | null) {

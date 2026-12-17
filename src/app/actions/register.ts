@@ -12,6 +12,8 @@ import { mergeRepeat } from "@/lib/hot-lead";
 import { pickOwner } from "@/lib/assign";
 import { getAttribution } from "@/lib/attribution";
 import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
+import { getRules } from "@/lib/sales-team";
+import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { gstOn, linkPaid, newLinkCode, openLink, studentFor, ticketFor, ticketOk } from "@/lib/register";
 
 const details = z.object({
@@ -58,6 +60,7 @@ export async function registerPay(input: { ticket: string; name: string; email: 
   const db = createAdminClient();
   const link = input.link ? await openLink(input.link) : null;
   if (input.link && !link) return { ok: false, error: "This registration link has expired or was already used. Ask your counsellor for a new one." };
+  if (link?.approval === "needed" || link?.approval === "rejected") return { ok: false, error: "This link is waiting for approval. Your counsellor will let you know." };
   const ids = link ? link.course_ids : [...new Set((input.courseIds ?? []).filter((x) => /^[0-9a-f-]{36}$/.test(x)))].slice(0, 10);
   if (!ids.length) return { ok: false, error: "Please select at least one course." };
   const { data: courses } = await db.from("courses").select("id, title, fee, published").in("id", ids);
@@ -140,7 +143,7 @@ const linkSchema = z.object({
 });
 
 export async function createRegLink(form: FormData) {
-  const { profile, base } = await requireLeadsWrite();
+  const { profile, base, isLead } = await requireLeadsWrite();
   const id = String(form.get("enquiry_id") ?? ""), here = `${base}/enquiries/${id}`;
   const p = linkSchema.safeParse({ enquiry_id: id, course_ids: form.getAll("course_ids").map(String), fee: form.get("fee"), days: form.get("days"), min: String(form.get("min") ?? "").trim(), due_on: String(form.get("due_on") ?? "") });
   if (!p.success) redirect(`${here}?error=${encodeURIComponent(p.error.issues[0].message)}`);
@@ -149,16 +152,22 @@ export async function createRegLink(form: FormData) {
   const { data: lead } = await (await createClient()).from("enquiries").select("id, name, email, phone").eq("id", v.enquiry_id).maybeSingle(); // RLS: counsellors see only their leads
   if (!lead) redirect(`${base}/enquiries`);
   const db = createAdminClient();
-  const { count } = await db.from("courses").select("id", { count: "exact", head: true }).in("id", v.course_ids);
-  if (count !== v.course_ids.length) redirect(`${here}?error=${encodeURIComponent("A selected course no longer exists.")}`);
+  const { data: cs } = await db.from("courses").select("fee").in("id", v.course_ids);
+  if (cs?.length !== v.course_ids.length) redirect(`${here}?error=${encodeURIComponent("A selected course no longer exists.")}`);
+  // a fee more than the allowed % below the listed fees waits for a team lead / admin
+  const list = (cs ?? []).reduce((a, c) => a + c.fee * 100, 0), fee = Math.round(v.fee * 100), { discount_pct } = await getRules();
+  const needsOk = !isLead && discount_pct > 0 && list > 0 && fee < list * (1 - discount_pct / 100);
   const code = newLinkCode();
   const { error } = await db.from("registration_links").insert({
     code, enquiry_id: lead.id, name: lead.name, email: lead.email, phone: lead.phone, course_ids: v.course_ids,
-    fee: Math.round(v.fee * 100), min_amount: v.min === "" ? null : Math.round(v.min * 100), due_on: v.due_on || null, created_by: profile.id, expires_at: new Date(Date.now() + v.days * 86400_000).toISOString(),
+    fee, approval: needsOk ? "needed" : null, min_amount: v.min === "" ? null : Math.round(v.min * 100), due_on: v.due_on || null, created_by: profile.id, expires_at: new Date(Date.now() + v.days * 86400_000).toISOString(),
   });
   if (error) redirect(`${here}?error=${encodeURIComponent("Could not create the link. Please try again.")}`);
   revalidatePath(here);
-  redirect(`${here}?ok=${encodeURIComponent("Registration link ready. Send it on WhatsApp below.")}#reg-links`);
+  if (needsOk) await sendEmail(adminInbox(), `Discount approval needed: ${lead.name}`, [
+    `${profile.full_name || "A salesperson"} created an enrol link at ₹${v.fee.toLocaleString("en-IN")} (listed ₹${(list / 100).toLocaleString("en-IN")}), more than ${discount_pct}% off.`,
+  ], { label: "Review", url: `${siteUrl()}/admin/sales#approvals` });
+  redirect(`${here}?ok=${encodeURIComponent(needsOk ? `This fee is more than ${discount_pct}% below the listed fee, so a team lead or admin must approve it before the link accepts payment.` : "Registration link ready. Send it on WhatsApp below.")}#reg-links`);
 }
 
 export async function cancelRegLink(form: FormData) {

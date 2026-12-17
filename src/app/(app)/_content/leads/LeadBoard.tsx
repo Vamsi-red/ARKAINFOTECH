@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { moveLead } from "@/app/actions/leads";
 import { LOST_REASONS, type LostReason } from "@/lib/lost";
 
-export type BoardLead = { id: string; name: string; phone: string; course: string | null; status: string; owner: string | null; follow: string | null; overdue: boolean; channel: string | null; age: string; hot: boolean; lost: string | null };
+export type BoardLead = { id: string; name: string; phone: string; course: string | null; status: string; owner: string | null; follow: string | null; overdue: boolean; channel: string | null; age: string; hot: boolean; lost: string | null; score?: "Hot" | "Warm" | "Cold" };
 const COLS: [string, string][] = [["new", "New"], ["contacted", "Contacted"], ["interested", "Interested"], ["enrolled", "Enrolled"], ["closed", "Closed"]];
 const TONE: Record<string, string> = { new: "border-t-blue-500", contacted: "border-t-indigo-500", interested: "border-t-violet-500", enrolled: "border-t-emerald-500", closed: "border-t-slate-400" };
 
@@ -42,7 +42,7 @@ export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: s
                     </div>
                     <p className="text-xs text-slate-500">{l.course ?? "General enquiry"}</p>
                     <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
-                      {l.hot && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-orange-50 font-semibold text-orange-700">🔥 Hot</span> : null}
+                      {l.hot && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-orange-50 font-semibold text-orange-700">🔥 Hot</span> : null}{!l.hot && l.score && l.score !== "Cold" && !["enrolled", "closed"].includes(l.status) ? <span className={`pill ${l.score === "Hot" ? "bg-orange-50 text-orange-700" : "bg-amber-50 text-amber-800"}`}>{l.score}</span> : null}
                       {l.channel ? <span className="pill bg-mist text-slate-600">{l.channel}</span> : null}
                       {l.follow && l.status !== "closed" ? <span className={`pill ${l.overdue ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>📅 {l.follow}</span> : null}
                       {!l.follow && l.overdue ? <span className="pill bg-red-50 text-red-700">Waiting 24h+</span> : null}

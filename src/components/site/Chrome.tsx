@@ -39,7 +39,7 @@ function Panel({ id, title, sub, cols, featured, cta }: { id: string; title: str
 export async function Header() {
   const [{ contact }, tracks, courses, { user, profile }, placed, trainers] = await Promise.all([getContent(), getTracks(), getCourses(), getSession(), getPlacements(), getTrainers()]);
   const modes = [...new Set(courses.map((c) => c.mode))];
-  const account = user ? (profile?.role === "admin" ? ["/admin", "Admin"] : profile?.role === "manager" ? ["/manager", "Manager"] : profile?.role === "counsellor" ? ["/counsellor", "Counsellor"] : profile?.role === "trainer" ? ["/trainer", "Trainer"] : ["/portal", "My account"]) : ["/login", "Login"];
+  const account = user ? (profile?.role === "admin" ? ["/admin", "Admin"] : profile?.role === "manager" ? ["/manager", "Manager"] : profile?.role === "counsellor" ? ["/sales", "Sales"] : profile?.role === "trainer" ? ["/trainer", "Trainer"] : ["/portal", "My account"]) : ["/login", "Login"];
   return (
     <>
       <a className="skip" href="#main">Skip to main content</a>

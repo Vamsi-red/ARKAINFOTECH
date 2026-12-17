@@ -4,7 +4,7 @@ const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3243").repla
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/manager", "/counsellor", "/trainer$", "/trainer/", "/portal", "/checkout", "/receipt", "/api/", "/auth/", "/search"] }],
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/manager", "/counsellor", "/sales", "/trainer$", "/trainer/", "/portal", "/checkout", "/receipt", "/api/", "/auth/", "/search"] }],
     sitemap: `${SITE}/sitemap.xml`,
   };
 }

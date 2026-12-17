@@ -13,7 +13,7 @@ const CLARITY = process.env.NEXT_PUBLIC_CLARITY_ID;
 export const track = trackEvent;
 
 // Staff screens show students' personal data: never record or track them.
-const STAFF = /^\/(admin|manager|counsellor|trainer)(\/|$)/;
+const STAFF = /^\/(admin|manager|counsellor|sales|trainer)(\/|$)/;
 
 // App Router navigations don't reload the page, so send page_view ourselves (GA's automatic one is off: send_page_view false).
 function PageViews() {
@@ -62,7 +62,7 @@ function onClick(e: MouseEvent) {
   if (url.origin !== location.origin) return trackEvent("outbound_click", { ...b, url: url.href.slice(0, 100) });
   if (a.hasAttribute("download") || /\.pdf$|\/brochure|\/syllabus/i.test(url.pathname)) return trackEvent("file_download", { ...b, file_name: url.pathname.split("/").pop() });
   if (a.classList.contains("logo")) return trackEvent("logo_click", b);
-  if (/^\/(admin|manager|counsellor|trainer)(\/|$)/.test(url.pathname) || /admin/.test(url.search)) return trackEvent("admin_click", b);
+  if (/^\/(admin|manager|counsellor|sales|trainer)(\/|$)/.test(url.pathname) || /admin/.test(url.search)) return trackEvent("admin_click", b);
   if (a.closest(".results")) return trackEvent("search_result_click", { ...b, search_term: new URLSearchParams(location.search).get("s") ?? "", result_title: label(a) });
   if (loc === "sticky_bar") return trackEvent("course_nav_click", { ...b, course_category: label(a).replace(/\s*buy a course\s*/i, "") || "all", link_url: url.pathname });
   if (/^explore\s/i.test(label(a)) && !/courses?$/i.test(label(a))) return trackEvent("explore_course_click", { ...b, course_category: label(a).replace(/^explore\s+/i, "") });

@@ -4,10 +4,12 @@ import { createAdminClient } from "./supabase/admin";
 export type Assignment = { mode: "off" | "balanced" | "by_course"; members: string[]; courses: Record<string, string> };
 export const NO_ASSIGN: Assignment = { mode: "off", members: [], courses: {} };
 
-export async function getAssignment(): Promise<Assignment> {
-  const { data } = await createAdminClient().from("admin_settings").select("value").eq("key", "lead_assignment").maybeSingle();
+export async function getAssignment(includeAway = false): Promise<Assignment> { // Team page edits the full list
+  const db = createAdminClient();
+  const [{ data }, { data: away }] = await Promise.all([db.from("admin_settings").select("value").eq("key", "lead_assignment").maybeSingle(), db.from("profiles").select("id").eq("on_leave", true)]);
   const v = (data?.value ?? {}) as Partial<Assignment>;
-  return { mode: v.mode === "balanced" || v.mode === "by_course" ? v.mode : "off", members: Array.isArray(v.members) ? v.members : [], courses: v.courses && typeof v.courses === "object" ? v.courses : {} };
+  const off = new Set((away ?? []).map((p) => p.id)); // people on leave get no new leads
+  return { mode: v.mode === "balanced" || v.mode === "by_course" ? v.mode : "off", members: Array.isArray(v.members) ? v.members.filter((m) => includeAway || !off.has(m)) : [], courses: v.courses && typeof v.courses === "object" ? v.courses : {} };
 }
 
 // Who gets a new lead: the course's counsellor (by_course), else the team member with the fewest open leads.

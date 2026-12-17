@@ -289,13 +289,16 @@ isOneToOne: false
                   ]
                 },"enquiries": {
                   Row: {
+                    "first_contact_at": string | null,
                     "channel": string | null,"college": string | null,"course_id": string | null,"course_label": string | null,"created_at": string,"email": string | null,"hot": boolean,"id": string,"landing_page": string | null,"lost_reason": string | null,"message": string | null,"name": string,"next_follow_up": string | null,"notes": string | null,"owner_id": string | null,"phone": string,"referrer": string | null,"source": string,"status": Database["public"]['Enums']["enquiry_status"],"student_id": string | null,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null
                   }
                   ComputedFields: never
                   Insert: {
+                    "first_contact_at"?: string | null,
                     "channel"?: string | null,"college"?: string | null,"course_id"?: string | null,"course_label"?: string | null,"created_at"?: string,"email"?: string | null,"hot"?: boolean,"id"?: string,"landing_page"?: string | null,"lost_reason"?: string | null,"message"?: string | null,"name": string,"next_follow_up"?: string | null,"notes"?: string | null,"owner_id"?: string | null,"phone": string,"referrer"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["enquiry_status"],"student_id"?: string | null,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
                   Update: {
+                    "first_contact_at"?: string | null,
                     "channel"?: string | null,"college"?: string | null,"course_id"?: string | null,"course_label"?: string | null,"created_at"?: string,"email"?: string | null,"hot"?: boolean,"id"?: string,"landing_page"?: string | null,"lost_reason"?: string | null,"message"?: string | null,"name"?: string,"next_follow_up"?: string | null,"notes"?: string | null,"owner_id"?: string | null,"phone"?: string,"referrer"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["enquiry_status"],"student_id"?: string | null,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
                   Relationships: [
@@ -411,13 +414,16 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
+                    "credited_to": string | null,
                     "amount": number,"course_ids": string[] | null,"gst_amount": number,"link_code": string | null,"batch_id": string | null,"coupon_id": string | null,"course_id": string,"created_at": string,"currency": string,"error_code": string | null,"error_description": string | null,"id": string,"list_amount": number | null,"method": string | null,"notes": string | null,"paid_at": string | null,"provider": string,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"receipt_no": number | null,"recorded_by": string | null,"reference": string | null,"status": Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
+                    "credited_to"?: string | null,
                     "amount": number,"course_ids"?: string[] | null,"gst_amount"?: number,"link_code"?: string | null,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id": string,"created_at"?: string,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"id"?: string,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at"?: string
                   }
                   Update: {
+                    "credited_to"?: string | null,
                     "amount"?: number,"course_ids"?: string[] | null,"gst_amount"?: number,"link_code"?: string | null,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id"?: string,"created_at"?: string,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"id"?: string,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id"?: string,"updated_at"?: string
                   }
                   Relationships: [
@@ -455,14 +461,73 @@ isOneToOne: false
                   ]
                 },"registration_links": {
                   Row: {
+                    "approval": string | null,"approved_by": string | null,
                     "code": string,"enquiry_id": string | null,"name": string,"email": string | null,"phone": string | null,"course_ids": string[],"fee": number,"created_by": string | null,"created_at": string,"expires_at": string,"payment_id": string | null,"cancelled": boolean,"min_amount": number | null,"due_on": string | null
                   }
                   ComputedFields: never
                   Insert: {
+                    "approval"?: string | null,"approved_by"?: string | null,
                     "code": string,"enquiry_id"?: string | null,"name"?: string,"email"?: string | null,"phone"?: string | null,"course_ids": string[],"fee": number,"created_by"?: string | null,"created_at"?: string,"expires_at": string,"payment_id"?: string | null,"cancelled"?: boolean,"min_amount"?: number | null,"due_on"?: string | null
                   }
                   Update: {
+                    "approval"?: string | null,"approved_by"?: string | null,
                     "code"?: string,"enquiry_id"?: string | null,"name"?: string,"email"?: string | null,"phone"?: string | null,"course_ids"?: string[],"fee"?: number,"created_by"?: string | null,"created_at"?: string,"expires_at"?: string,"payment_id"?: string | null,"cancelled"?: boolean,"min_amount"?: number | null,"due_on"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"sales_targets": {
+                  Row: {
+                    "user_id": string,"month": string,"revenue": number,"enrolments": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "user_id": string,"month": string,"revenue"?: number,"enrolments"?: number
+                  }
+                  Update: {
+                    "user_id"?: string,"month"?: string,"revenue"?: number,"enrolments"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"incentive_payouts": {
+                  Row: {
+                    "user_id": string,"month": string,"amount": number,"paid_at": string,"paid_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "user_id": string,"month": string,"amount": number,"paid_at"?: string,"paid_by"?: string | null
+                  }
+                  Update: {
+                    "user_id"?: string,"month"?: string,"amount"?: number,"paid_at"?: string,"paid_by"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"call_logs": {
+                  Row: {
+                    "id": string,"enquiry_id": string,"user_id": string | null,"outcome": string,"note": string | null,"created_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"enquiry_id": string,"user_id"?: string | null,"outcome": string,"note"?: string | null,"created_at"?: string
+                  }
+                  Update: {
+                    "id"?: string,"enquiry_id"?: string,"user_id"?: string | null,"outcome"?: string,"note"?: string | null,"created_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"cash_logs": {
+                  Row: {
+                    "id": string,"student_id": string,"course_id": string,"instalment_id": string | null,"amount": number,"method": string,"reference": string | null,"note": string | null,"logged_by": string | null,"status": string,"payment_id": string | null,"decided_by": string | null,"decided_at": string | null,"created_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"student_id": string,"course_id": string,"instalment_id"?: string | null,"amount": number,"method": string,"reference"?: string | null,"note"?: string | null,"logged_by"?: string | null,"status"?: string,"payment_id"?: string | null,"decided_by"?: string | null,"decided_at"?: string | null,"created_at"?: string
+                  }
+                  Update: {
+                    "id"?: string,"student_id"?: string,"course_id"?: string,"instalment_id"?: string | null,"amount"?: number,"method"?: string,"reference"?: string | null,"note"?: string | null,"logged_by"?: string | null,"status"?: string,"payment_id"?: string | null,"decided_by"?: string | null,"decided_at"?: string | null,"created_at"?: string
                   }
                   Relationships: [
                     
@@ -515,13 +580,16 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
+                    "is_team_lead": boolean,"on_leave": boolean,
                     "created_at": string,"email": string | null,"full_name": string,"id": string,"is_demo": boolean,"phone": string | null,"role": Database["public"]['Enums']["app_role"],"signup_channel": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
+                    "is_team_lead"?: boolean,"on_leave"?: boolean,
                     "created_at"?: string,"email"?: string | null,"full_name"?: string,"id": string,"is_demo"?: boolean,"phone"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"signup_channel"?: string | null,"updated_at"?: string
                   }
                   Update: {
+                    "is_team_lead"?: boolean,"on_leave"?: boolean,
                     "created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"is_demo"?: boolean,"phone"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"signup_channel"?: string | null,"updated_at"?: string
                   }
                   Relationships: [

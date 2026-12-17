@@ -3,16 +3,23 @@ import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { messageContext } from "@/lib/messaging";
 import { todayIST } from "@/lib/enquiry-query";
-import { PageTitle, Stat, paise } from "@/components/app/ui";
+import { Flash, PageTitle, Stat, paise, when } from "@/components/app/ui";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { decideCash } from "@/app/actions/sales";
 import WhatsAppPicker from "@/components/app/WhatsAppPicker";
 
 export const metadata: Metadata = { title: "Fee dues" };
 const plus = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 
 // Every unpaid instalment: overdue, due this week, later. Remind on WhatsApp or record the payment.
-export default async function Dues() {
+export default async function Dues({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireAdmin();
+  const sp = await searchParams;
   const sb = await createClient();
+  const db = createAdminClient();
+  const { data: cash } = await db.from("cash_logs").select("*").eq("status", "pending").order("created_at");
+  const ppl = cash?.length ? (await db.from("profiles").select("id, full_name").in("id", [...new Set(cash.flatMap((c) => [c.student_id, c.logged_by ?? ""]).filter(Boolean))])).data ?? [] : [];
+  const nm = (id: string | null) => ppl.find((p) => p.id === id)?.full_name ?? "-";
   const [{ data }, msg] = await Promise.all([
     sb.from("instalments").select("id, amount, due_on, course_id, note, student_id, profiles!instalments_student_id_fkey(full_name, email, phone), courses(title)").is("payment_id", null).order("due_on").limit(500),
     messageContext(),
@@ -27,6 +34,13 @@ export default async function Dues() {
   return (
     <>
       <PageTitle title="Fee dues" sub="Unpaid instalments. Send a reminder on WhatsApp, then record the payment on the student's page when it arrives." />
+      <Flash ok={sp.ok} error={sp.error} />
+      {cash?.length ? <section id="cash" className="card mb-8 scroll-mt-6 border-l-4 border-amber-400"><h2 className="mb-1 font-bold text-navy">Collected by sales: confirm you received it</h2>
+        <p className="muted mb-3 text-sm">It counts towards the due, the salesperson&apos;s target and the receipt only after you confirm.</p>
+        <ul className="divide-y divide-line text-sm">{cash.map((c) => <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div><p className="font-semibold">{nm(c.student_id)} · {paise(c.amount)} · {c.method}{c.reference ? ` · ref ${c.reference}` : ""}</p><p className="text-slate-500">Logged by {nm(c.logged_by)} · {when(c.created_at)}{c.note ? ` · ${c.note}` : ""}</p></div>
+          <div className="flex gap-3">{(["confirm", "reject"] as const).map((d) => <form key={d} action={decideCash}><input type="hidden" name="id" value={c.id} />
+            <button name="decision" value={d} className={d === "confirm" ? "btn !py-2" : "text-sm text-red-600 underline"}>{d === "confirm" ? "Confirm received" : "Not received"}</button></form>)}</div></li>)}</ul></section> : null}
       <div className="mb-8 grid gap-4 sm:grid-cols-3">{groups.map((g) => <Stat key={g.t} label={g.t} value={paise(sum(g.r))} hint={`${g.r.length} instalment${g.r.length === 1 ? "" : "s"}`} />)}</div>
       {groups.map((g) => g.r.length ? (
         <section key={g.t} className="card mb-6 overflow-x-auto p-0"><h2 className={`px-5 pt-5 font-bold ${g.tone}`}>{g.t}</h2>

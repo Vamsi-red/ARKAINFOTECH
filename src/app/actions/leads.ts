@@ -22,7 +22,7 @@ export async function moveLead(id: string, status: string, reason?: string, othe
   const why = reason === "other" ? cleanLostNote(other) : "";
   const log = stamp(profile.full_name || "Admin", `Moved ${cur.status} → ${status}${status === "closed" ? ` (${reason})` : ""}${why ? ` · ${LOST_NOTE}${why}` : ""}`);
   await sb.from("enquiries").update({ status: status as S, lost_reason: status === "closed" && isLostReason(reason) ? reason : null, notes: [log, cur.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", id);
-  revalidatePath("/admin/enquiries"); revalidatePath("/counsellor/enquiries");
+  revalidatePath("/admin/enquiries"); revalidatePath("/sales/enquiries");
   return { ok: true };
 }
 

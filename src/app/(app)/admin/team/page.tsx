@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { addManager, removeManager, saveAssignment } from "@/app/actions/admin";
+import { setMemberFlags } from "@/app/actions/sales";
 import { getAssignment } from "@/lib/assign";
 import { Flash, PageTitle, Status, day } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
@@ -14,18 +15,18 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
   const sp = await searchParams;
   const sb = await createClient();
   const [{ data: staff }, { data: courses }, assign] = await Promise.all([
-    sb.from("profiles").select("id, full_name, email, role, created_at").in("role", ["admin", "manager", "counsellor", "trainer"]).order("role").order("created_at"),
+    sb.from("profiles").select("id, full_name, email, role, created_at, is_team_lead, on_leave").in("role", ["admin", "manager", "counsellor", "trainer"]).order("role").order("created_at"),
     sb.from("courses").select("id, title").eq("published", true).order("sort_order"),
-    getAssignment(),
+    getAssignment(true),
   ]);
   const receivers = (staff ?? []).filter((s) => s.role === "admin" || s.role === "counsellor");
   return (
     <>
-      <PageTitle title="Team" sub="Admins see everything. Counsellors see only their own leads (and unassigned ones to pick up), not payments, prices or website content. Trainers see only the batches they teach: classes, attendance, materials and assignments. Content managers edit courses, blog and website text, not leads or payments." />
+      <PageTitle title="Team" sub="Admins see everything. Sales (counsellor accounts) see only their own leads and unassigned ones, plus their targets and incentives; a team lead sees the whole team and approves discounts. Trainers see only the batches they teach: classes, attendance, materials and assignments. Content managers edit courses, blog and website text, not leads or payments." />
       <Flash ok={sp.ok} error={sp.error} />
       <form action={addManager} className="card mb-6 flex flex-wrap items-end gap-3">
         <label className="block min-w-64 flex-1"><span className="label">Add a team member (email they registered with)</span><input className="input" name="email" type="email" required placeholder="name@example.com" /></label>
-        <label className="block"><span className="label">As</span><select className="input" name="role" defaultValue="counsellor"><option value="counsellor">Counsellor (leads)</option><option value="trainer">Trainer (their batches)</option><option value="manager">Content manager</option></select></label>
+        <label className="block"><span className="label">As</span><select className="input" name="role" defaultValue="counsellor"><option value="counsellor">Sales / counsellor (leads)</option><option value="trainer">Trainer (their batches)</option><option value="manager">Content manager</option></select></label>
         <button className="btn">Add</button>
         <p className="muted w-full">They need an account first: send them <b>/register</b> (or they can sign in with Google once), then add their email here.</p>
       </form>
@@ -33,7 +34,11 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
         <thead><tr><th>Name</th><th>Role</th><th>Since</th><th></th></tr></thead>
         <tbody>{(staff ?? []).map((s) => (
           <tr key={s.id}><td><p className="font-semibold">{s.full_name || "-"}</p><p className="muted">{s.email}</p></td>
-            <td><Status s={ROLE_TONE[s.role] ?? "new"} label={s.role} /></td><td>{day(s.created_at)}</td>
+            <td><Status s={ROLE_TONE[s.role] ?? "new"} label={s.role === "counsellor" ? "sales" : s.role} />
+              {s.role === "counsellor" ? <form action={setMemberFlags} className="mt-2 flex flex-wrap items-center gap-3 text-xs"><input type="hidden" name="id" value={s.id} />
+                <label className="flex items-center gap-1"><input type="checkbox" name="team_lead" defaultChecked={s.is_team_lead} /> Team lead</label>
+                <label className="flex items-center gap-1"><input type="checkbox" name="on_leave" defaultChecked={s.on_leave} /> On leave</label>
+                <button className="font-semibold text-brand-600 underline">Save</button></form> : null}</td><td>{day(s.created_at)}</td>
             <td>{s.role !== "admin" ? <form action={removeManager}><input type="hidden" name="id" value={s.id} /><Confirm message={`Remove ${s.email} from the team? They become a normal student account.`} className="text-sm text-red-600 underline">Remove</Confirm></form> : null}</td></tr>
         ))}</tbody></table></div>
 

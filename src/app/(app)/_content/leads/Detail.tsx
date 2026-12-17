@@ -11,28 +11,33 @@ import Confirm from "@/components/app/Confirm";
 import FollowUp from "./FollowUp";
 import WhatsAppPicker from "@/components/app/WhatsAppPicker";
 import { messageContext } from "@/lib/messaging";
+import { todayIST } from "@/lib/enquiry-query";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/email";
 import { createRegLink, cancelRegLink } from "@/app/actions/register";
+import { decideLink, logCall } from "@/app/actions/sales";
+import { CALL_OUTCOMES, SCORE_TONE, SOURCES, leadScore } from "@/lib/sales-team";
 
 export const metadata: Metadata = { title: "Lead" };
 const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"];
 
 export default async function Lead({ params, searchParams, base }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }>; base: LeadsBase }) {
-  const { profile, isAdmin } = await requireLeads(base);
+  const { profile, isAdmin, isLead } = await requireLeads(base);
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const sb = await createClient();
   const [{ data: e }, { data: admins }] = await Promise.all([
     sb.from("enquiries").select("*, courses(title, slug, fee)").eq("id", id).maybeSingle(),
-    isAdmin ? sb.from("profiles").select("id, full_name, email").in("role", ["admin", "manager", "counsellor"]).order("full_name")
+    isLead ? sb.from("profiles").select("id, full_name, email").in("role", isAdmin ? ["admin", "manager", "counsellor"] : ["counsellor"]).order("full_name")
       : Promise.resolve({ data: [{ id: profile.id, full_name: profile.full_name, email: profile.email }] }),
   ]);
   if (!e) notFound();
   // lead access is already checked by RLS above; links have no policies, so read them with the admin client
-  const [{ templates, vars }, { data: regLinks }, { data: allCourses }] = await Promise.all([messageContext(),
+  const [{ templates, vars }, { data: regLinks }, { data: allCourses }, { data: calls }] = await Promise.all([messageContext(),
     createAdminClient().from("registration_links").select("*").eq("enquiry_id", e.id).order("created_at", { ascending: false }).limit(10),
-    sb.from("courses").select("id, title, fee").eq("published", true).order("sort_order")]);
+    sb.from("courses").select("id, title, fee").eq("published", true).order("sort_order"),
+    createAdminClient().from("call_logs").select("outcome, note, created_at").eq("enquiry_id", e.id).order("created_at", { ascending: false }).limit(8)]);
+  const score = leadScore(e);
   const rupee = (p: number) => "₹" + (p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
   const { data: linkPays } = regLinks?.length ? await createAdminClient().from("payments").select("link_code, amount, gst_amount").in("link_code", regLinks.map((l) => l.code)).eq("status", "paid") : { data: [] };
   const paidOn = (code: string) => (linkPays ?? []).filter((p) => p.link_code === code).reduce((a, p) => a + p.amount - p.gst_amount, 0);
@@ -41,8 +46,9 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
   const log = (e.notes ?? "").split("\n").filter(Boolean);
   return (
     <>
-      <PageTitle title={e.name} sub={<><a className="underline" href={`${base}/enquiries`}>← All leads</a> · received {when(e.created_at)} · <Status s={e.status} />{e.hot && !["enrolled", "closed"].includes(e.status) ? <span className="pill ml-2 bg-orange-50 text-orange-700">🔥 Hot: opened checkout</span> : null}</>}>
+      <PageTitle title={e.name} sub={<><a className="underline" href={`${base}/enquiries`}>← All leads</a> · received {when(e.created_at)} · <Status s={e.status} />{e.hot && !["enrolled", "closed"].includes(e.status) ? <span className="pill ml-2 bg-orange-50 text-orange-700">🔥 Hot: opened checkout</span> : null}{!["enrolled", "closed"].includes(e.status) ? <span className={`pill ml-2 ${SCORE_TONE[score.label]}`} title={`Lead score ${score.points}`}>{score.label}</span> : null}</>}>
         <a className="btn-ghost" href={`tel:${e.phone}`}>Call {e.phone}</a>
+        {base === "/sales" ? <a className="btn" href={`/sales/next?skip=${e.id}`}>Next lead →</a> : null}
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
       <div className="grid gap-6 xl:grid-cols-[1fr_1.2fr]">
@@ -57,7 +63,7 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
           </section>
           <section className="card space-y-1.5 text-sm">
             <h2 className="mb-2 font-bold text-navy">Where they came from</h2>
-            <p><span className="text-slate-500">Channel:</span> <span className="pill bg-mist text-navy">{e.channel ?? "unknown"}</span> · <span className="text-slate-500">form:</span> {e.source === "syllabus" ? "Brochure download" : e.source === "offer" ? "Popup offer" : "Enquiry form"}</p>
+            <p><span className="text-slate-500">Channel:</span> <span className="pill bg-mist text-navy">{e.channel ?? "unknown"}</span> · <span className="text-slate-500">form:</span> {e.source === "syllabus" ? "Brochure download" : e.source === "offer" ? "Popup offer" : e.source === "register" ? "Enrol form" : e.source === "checkout" ? "Opened checkout" : SOURCES[e.source] ?? "Enquiry form"}</p>
             {e.utm_source || e.utm_medium || e.utm_campaign ? <p><span className="text-slate-500">Campaign:</span> {[e.utm_source, e.utm_medium, e.utm_campaign].filter(Boolean).join(" / ")}</p> : null}
             {e.referrer ? <p><span className="text-slate-500">Referring site:</span> {e.referrer}</p> : null}
             {e.landing_page ? <p className="break-all"><span className="text-slate-500">First page:</span> {e.landing_page}</p> : null}
@@ -74,6 +80,16 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
           </section> : null}
         </div>
         <div className="space-y-6">
+          <section className="card space-y-3" id="calls"><h2 className="font-bold text-navy">Log a call</h2>
+            <form action={logCall} className="space-y-3"><input type="hidden" name="id" value={e.id} />
+              <input className="input" name="note" maxLength={500} placeholder="Note (optional): what did they say?" />
+              <label className="flex flex-wrap items-center gap-2 text-sm"><span className="text-slate-500">Call back on</span><input className="input !h-9 !w-auto" type="date" name="callback" min={todayIST()} /><span className="text-xs text-slate-400">(only for “Call back later”)</span></label>
+              <div className="flex flex-wrap gap-2">{Object.entries(CALL_OUTCOMES).map(([k, t]) => (
+                <button key={k} name="outcome" value={k} className={`rounded-lg px-3 py-2 text-sm font-semibold ring-1 ${k === "connected" ? "bg-emerald-600 text-white ring-emerald-600" : k === "wrong_number" ? "text-red-700 ring-red-200" : "text-navy ring-line hover:bg-mist"}`}>{t}</button>))}</div>
+              {base === "/sales" ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="next" value="1" defaultChecked /> Open my next lead after logging</label> : null}
+            </form>
+            {calls?.length ? <ul className="space-y-1 text-sm">{calls.map((c, i) => <li key={i} className="flex justify-between gap-3"><span><b>{CALL_OUTCOMES[c.outcome] ?? c.outcome}</b>{c.note ? ` · ${c.note}` : ""}</span><span className="shrink-0 text-xs text-slate-400">{when(c.created_at)}</span></li>)}</ul> : <p className="muted text-sm">No calls logged yet.</p>}
+          </section>
           <section className="card"><h2 className="mb-3 font-bold text-navy">Message on WhatsApp</h2>
             <WhatsAppPicker phone={e.phone} templates={templates} preferred={e.status === "new" ? "First reply" : "Fee details"}
               vars={vars({ name: e.name, courseId: e.course_id, courseLabel: e.course_label })} /></section>
@@ -97,11 +113,15 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
             {regLinks?.length ? <ul className="space-y-2 text-sm">{regLinks.map((l) => {
               const url = `${siteUrl()}/enrol/${l.code}`;
               const paid = paidOn(l.code);
-              const state = l.payment_id || paid >= l.fee ? "Paid" : l.cancelled ? "Cancelled" : paid ? "Part paid" : new Date(l.expires_at) < new Date() ? "Expired" : "Open";
+              const state = l.payment_id || paid >= l.fee ? "Paid" : l.cancelled ? "Cancelled" : l.approval === "needed" ? "Needs approval" : l.approval === "rejected" ? "Discount rejected" : paid ? "Part paid" : new Date(l.expires_at) < new Date() ? "Expired" : "Open";
               const wa = `https://wa.me/${e.phone.replace(/\D/g, "").replace(/^(?=\d{10}$)/, "91")}?text=${encodeURIComponent(`Hi ${e.name}, here is your Arka Infotech registration link for ${l.course_ids.map(titleOf).join(", ")}. ${paid ? `Paid so far ${rupee(paid)}, balance ${rupee(l.fee - paid)}` : `Fee ${rupee(l.fee)} + GST`}. Pay the full amount or in parts here: ${url}`)}`;
               return <li key={l.code} className="rounded-lg bg-mist px-3 py-2">
                 <p className="flex flex-wrap items-center justify-between gap-2"><b>{l.course_ids.map(titleOf).join(", ")}</b>
-                  <span className={`pill ${state === "Paid" ? "bg-emerald-50 text-emerald-700" : state === "Open" ? "bg-blue-50 text-blue-700" : state === "Part paid" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-500"}`}>{state}</span></p>
+                  <span className={`pill ${state === "Paid" ? "bg-emerald-50 text-emerald-700" : state === "Open" ? "bg-blue-50 text-blue-700" : state === "Part paid" || state === "Needs approval" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-500"}`}>{state}</span></p>
+                {state === "Needs approval" ? <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">{isLead ? <>
+                  <form action={decideLink}><input type="hidden" name="code" value={l.code} /><input type="hidden" name="enquiry_id" value={e.id} /><button name="decision" value="approve" className="font-semibold text-emerald-700 underline">Approve discount</button></form>
+                  <form action={decideLink}><input type="hidden" name="code" value={l.code} /><input type="hidden" name="enquiry_id" value={e.id} /><button name="decision" value="reject" className="text-red-600 underline">Reject</button></form>
+                </> : <span className="text-amber-800">Waiting for a team lead or admin to approve this fee.</span>}</div> : null}
                 <p className="text-slate-600">Fee {rupee(l.fee)} + GST{l.min_amount ? ` · min ${rupee(l.min_amount)} a payment` : " · any amount"}{l.due_on ? ` · balance due ${l.due_on}` : ""}{paid ? "" : ` · valid until ${when(l.expires_at)}`}</p>
                 {paid ? <p className="text-slate-600">Paid <b>{rupee(paid)}</b> of {rupee(l.fee)}{paid < l.fee ? <> · balance <b className="text-amber-800">{rupee(l.fee - paid)}</b></> : null}</p> : null}
                 {state === "Open" || state === "Part paid" ? <>

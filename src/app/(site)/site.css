@@ -892,3 +892,18 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 @media print{.hdr,footer.site,.crumbs,.ph,.reg-steps,.reg-nav{display:none!important}.reg-card{border:0}}
 .reg-part{margin-top:14px}.reg-part b{color:var(--navy)}
 .reg-card label.reg-amount{margin-top:14px}.reg-amount small{font-weight:400;font-size:13px}
+
+/* ---------- mobile QA fixes (2026-12-18) ---------- */
+/* a long course name in a <select> made the whole page wider than the phone */
+select,input,textarea{max-width:100%;min-width:0}
+form>label,form>.full{min-width:0}
+@media (max-width:700px){
+  /* hero: course tiles in one swipeable row instead of a 4-row block that covered the buttons */
+  .tabs{display:flex;overflow-x:auto;gap:8px;bottom:16px;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 132px;min-height:72px;scroll-snap-align:start}
+  .slide .copy{top:104px}
+  /* header: 40px tap targets (they were 18-20px) */
+  .burger,.hdr .icon-btn{min-width:40px;min-height:40px;justify-content:center}
+  .hdr .tools{gap:2px}.hdr .left,.hdr .right{gap:6px}
+}

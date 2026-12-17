@@ -51,7 +51,7 @@ export default async function AdminHome() {
   return (
     <>
       <PageTitle title="Dashboard" sub="Students, enquiries and sales at a glance." />
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Students" value={students} hint={`${students30} joined in the last 30 days`} />
         <Stat label="Leads" value={enquiries} hint={<><a className="font-semibold text-brand-600 underline" href="/admin/enquiries?view=list&status=new">{newEnq} new</a> · {enq7} this week{overdue ? <> · <b className="text-red-600">{overdue} waiting 24h+</b></> : null}</>} />
         <Stat label="Active enrolments" value={enrolments} />

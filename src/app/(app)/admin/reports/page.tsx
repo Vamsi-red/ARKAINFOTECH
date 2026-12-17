@@ -63,7 +63,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         <nav className="flex rounded-lg bg-white p-1 ring-1 ring-line">{RANGES.map(([k, t]) => (
           <a key={k} href={`/admin/reports?d=${k}`} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${k === d ? "bg-navy text-white" : "text-slate-600"}`}>{t}</a>))}</nav>
       </PageTitle>
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Revenue" value={paise(revenue)} hint={`${inRange.length} payments · ${paise(sum(inRange.filter((p) => p.provider === "manual")))} manual`} />
         <Stat label="Average sale" value={inRange.length ? paise(Math.round(revenue / inRange.length)) : "-"} hint={discounts ? `${paise(discounts)} given in discounts` : "No discounts given"} />
         <Stat label="Leads" value={n} hint={`${won} became students`} />

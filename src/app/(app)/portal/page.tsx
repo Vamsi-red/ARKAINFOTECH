@@ -49,7 +49,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener">Share on WhatsApp</a>
         </section>
       ) : null}
-      <div className="mb-8 grid gap-4 sm:grid-cols-3">
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
         <Stat label="Enrolled courses" value={enrolments?.length ?? 0} />
         <Stat label="Payments" value={(payments ?? []).filter((p) => p.status === "paid").length} hint={spent ? `${paise(spent)} total` : undefined} />
         <Stat label="Available courses" value={courses?.length ?? 0} />

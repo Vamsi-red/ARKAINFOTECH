@@ -23,7 +23,7 @@ export default async function ManagerHome() {
       <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"}`} sub="Keep the website's courses, blog and pages up to date.">
         <a className="btn" href="/manager/blog/new">+ New blog post</a><a className="btn-ghost" href="/" target="_blank" rel="noopener">View website</a>
       </PageTitle>
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Courses" value={(courses ?? []).filter((c) => c.published).length} hint={`${(courses ?? []).filter((c) => !c.published).length} drafts`} />
         <Stat label="Blog posts" value={(posts ?? []).filter((p) => p.published).length} hint={`${(posts ?? []).filter((p) => !p.published).length} drafts`} />
         <Stat label="Upcoming batches" value={batches?.length ?? 0} />

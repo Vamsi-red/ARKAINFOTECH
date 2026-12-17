@@ -32,10 +32,10 @@ export default async function Collections({ searchParams }: { searchParams: Prom
     <>
       <PageTitle title="Collections" sub={isLead ? "Balances owed by the whole team's students." : "Balances owed by your students. Cash or UPI you collect counts once an admin confirms it."} />
       <Flash ok={sp.ok} error={sp.error} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Stat label="Still to collect" value={paise(total)} hint={`${dues?.length ?? 0} dues`} />
-        <Stat label="Overdue" value={paise(overdue.reduce((a, d) => a + d.amount, 0))} hint={`${overdue.length} dues`} />
-        <Stat label="Pending your confirmation" value={(logs ?? []).filter((l) => l.status === "pending").length} hint="cash / UPI you logged" />
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <Stat label="Still to collect" value={paise(total)} hint={`${dues?.length ?? 0} due${dues?.length === 1 ? "" : "s"}`} />
+        <Stat label="Overdue" value={paise(overdue.reduce((a, d) => a + d.amount, 0))} hint={`${overdue.length} due${overdue.length === 1 ? "" : "s"}`} />
+        <Stat label="Waiting for admin" value={(logs ?? []).filter((l) => l.status === "pending").length} hint="cash / UPI you logged" />
       </div>
       {BUCKETS.map(([label, min, max]) => {
         const rows = (dues ?? []).filter((d) => { const n = late(d.due_on); return n >= min && n <= max; });

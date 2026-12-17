@@ -24,7 +24,7 @@ export default async function Incentives({ searchParams }: { searchParams: Promi
       <PageTitle title="My incentives" sub={`${label}. Collections count before GST, for payments from leads you own.`}>
         <form method="get" className="flex gap-2"><select className="input" name="month" defaultValue={month} aria-label="Month">{months.map((m) => <option key={m} value={m}>{monthRange(m).label}</option>)}</select><button className="btn-ghost">Show</button></form>
       </PageTitle>
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label="Collected" value={paise(c)} hint={t ? `target ${paise(t)}` : "no target set"} />
         <Stat label="Enrolments" value={me?.enrols ?? 0} hint={me?.targetEnrols ? `target ${me.targetEnrols}` : undefined} />
         <Stat label="Incentive earned" value={paise(me?.incentive ?? 0)} />

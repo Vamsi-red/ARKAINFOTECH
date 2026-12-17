@@ -41,7 +41,7 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ o
           <div><p className="font-semibold">{nm(c.student_id)} · {paise(c.amount)} · {c.method}{c.reference ? ` · ref ${c.reference}` : ""}</p><p className="text-slate-500">Logged by {nm(c.logged_by)} · {when(c.created_at)}{c.note ? ` · ${c.note}` : ""}</p></div>
           <div className="flex gap-3">{(["confirm", "reject"] as const).map((d) => <form key={d} action={decideCash}><input type="hidden" name="id" value={c.id} />
             <button name="decision" value={d} className={d === "confirm" ? "btn !py-2" : "text-sm text-red-600 underline"}>{d === "confirm" ? "Confirm received" : "Not received"}</button></form>)}</div></li>)}</ul></section> : null}
-      <div className="mb-8 grid gap-4 sm:grid-cols-3">{groups.map((g) => <Stat key={g.t} label={g.t} value={paise(sum(g.r))} hint={`${g.r.length} instalment${g.r.length === 1 ? "" : "s"}`} />)}</div>
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">{groups.map((g) => <Stat key={g.t} label={g.t} value={paise(sum(g.r))} hint={`${g.r.length} instalment${g.r.length === 1 ? "" : "s"}`} />)}</div>
       {groups.map((g) => g.r.length ? (
         <section key={g.t} className="card mb-6 overflow-x-auto p-0"><h2 className={`px-5 pt-5 font-bold ${g.tone}`}>{g.t}</h2>
           <table className="table mt-2"><thead><tr><th>Due</th><th>Student</th><th>Course</th><th>Amount</th><th></th></tr></thead>

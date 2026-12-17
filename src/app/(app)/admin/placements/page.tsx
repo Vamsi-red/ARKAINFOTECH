@@ -46,7 +46,7 @@ export default async function Placements({ searchParams }: { searchParams: Promi
     <>
       <PageTitle title="Placements" sub={<>Jobs and internships your students got. Those who agreed to be shown appear on the home page and on the public <a className="underline" href="/placements" target="_blank" rel="noopener">Placements page</a>, which (with its menu link) only appears once at least one is shown.</>} />
       <Flash ok={sp.ok} error={sp.error} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
         <Stat label="Students placed" value={all.length} />
         <Stat label="Jobs · internships" value={`${all.filter((p) => p.kind === "job").length} · ${all.filter((p) => p.kind === "internship").length}`} />
         <Stat label="Companies" value={new Set(all.map((p) => p.company.trim().toLowerCase())).size} hint={`${all.filter((p) => p.public).length} shown on the website`} />

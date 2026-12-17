@@ -31,7 +31,7 @@ export default async function Referrals({ searchParams }: { searchParams: Promis
         <label className="block"><span className="label">Reward per paying friend (₹)</span><input className="input !h-10 w-32" type="number" name="reward" min={0} defaultValue={rule.reward} /></label>
         <button className="btn">Save</button>
       </form>
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
         <Stat label="Students with a code" value={codes ?? 0} />
         <Stat label="Paid referrals" value={all.length} />
         <Stat label="Rewards to pay" value={paise(pending.reduce((a, r) => a + r.reward, 0))} hint={`${paise(all.filter((r) => r.status === "paid").reduce((a, r) => a + r.reward, 0))} paid so far`} />

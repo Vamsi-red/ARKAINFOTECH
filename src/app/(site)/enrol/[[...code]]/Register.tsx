@@ -143,7 +143,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
 {chosen.length ? <label className="reg-amount">Enrollment fee (INR) *
                 <span className="muted" style={{ fontWeight: 400 }}>Enter the fee agreed during counselling. 18% GST is added on top.</span>
                 <span className="reg-phone"><b>₹</b><input type="number" inputMode="decimal" min={1} step="1" required value={fee} onChange={(e) => setFee(e.target.value)} placeholder={`e.g. ${(list / 100).toLocaleString("en-IN")}`} aria-label="Enrollment fee in rupees" /></span>
-                {below ? <small className="muted">Listed fee: {rs(list)}. Your payment is accepted; your counsellor confirms the agreed fee and then your course opens (usually the same day).</small> : null}
+                {below ? <small className="muted">Full course fee: {rs(list)}. You can pay part now: you&apos;re enrolled and get your login straight away, and the course unlocks once the remaining {rs(list - typed)} is paid.</small> : null}
               </label> : null}
             </div>
           )}
@@ -180,9 +180,8 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
             <p><b>Paid so far {rs(receipt.part.paid)} of {rs(receipt.part.fee)}. Balance {rs(receipt.part.balance)}{receipt.part.due ? ` due by ${new Date(receipt.part.due + "T12:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "long" })}` : ""}.</b></p>
             <p>Your course access opens once the full fee is paid. Pay the rest any time from this same link, all at once or in parts.</p>
             <p><a className="link" href={`/enrol/${receipt.part.code}`}>Pay the balance →</a></p></div>
-          : receipt.review ? <p className="reg-full reg-test"><b>Payment received.</b> Your counsellor will confirm the agreed fee and open your course shortly. You&apos;ll get an email as soon as it&apos;s open.</p>
           : <p className="reg-full reg-good"><b>Fully paid: you&apos;re enrolled and your courses are open in your portal.</b></p>}
-          <p className="reg-full muted">A confirmation has been emailed to {receipt.email}. To open your courses, sign in with Google using that email, or choose “Forgot password” to set a password.</p>
+          <p className="reg-full muted">A confirmation and your student login details have been emailed to {receipt.email} (check spam if you don&apos;t see them). You can also sign in with Google using that email.</p>
           <div className="reg-nav reg-full"><button type="button" className="btn ghost" onClick={() => window.print()}>Print receipt</button><a className="btn" href="/portal/courses">Go to my courses →</a></div>
         </div>
       ) : null}

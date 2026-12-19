@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
+import { lockedCourses } from "@/lib/register";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Flash, PageTitle } from "@/components/app/ui";
+import { Flash, PageTitle, paise } from "@/components/app/ui";
 import { progressOf } from "@/lib/progress-core";
 import { completionRule } from "@/lib/progress";
 import { submitWork } from "@/app/actions/teaching";
@@ -22,6 +23,12 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
   const { data: enrolment } = await sb.from("enrolments").select("id, certificate_code, batch_id").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
   const preview = !enrolment && (profile.role === "admin" || profile.role === "manager"); // staff "view as student"
   if (!enrolment && !preview) {
+    const lock = (await lockedCourses(profile.id)).find((l) => l.courses.some((c) => c.slug === course.slug));
+    if (lock) return ( // part-paid: say what's left instead of "buy"
+      <div className="card max-w-xl"><p className="pill bg-amber-50 text-amber-800">🔒 Locked: fee due</p><h1 className="h1 mt-3">{course.title}</h1>
+        <p className="mt-2 text-slate-600">You&apos;re enrolled. Paid {paise(lock.paid)} of {paise(lock.fee)}: pay the remaining <b>{paise(lock.balance)}</b> (+ 18% GST) to unlock your classes and materials.</p>
+        <div className="mt-5 flex flex-wrap gap-3"><a className="btn" href={`/enrol/${lock.code}`}>Pay {paise(lock.balance)} to unlock</a><a className="btn-ghost" href={`/courses/${course.slug}`}>Course details</a></div></div>
+    );
     return (
       <div className="card max-w-xl"><h1 className="h1">{course.title}</h1><p className="muted mt-2">You are not enrolled in this course yet.</p>
         <div className="mt-5 flex gap-3"><a className="btn" href={`/checkout/${course.slug}`}>Buy this course</a><a className="btn-ghost" href={`/courses/${course.slug}`}>Course details</a></div></div>

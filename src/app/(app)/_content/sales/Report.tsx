@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getRules, isMonth, monthOf, monthRange, monthStats, SOURCES } from "@/lib/sales-team";
-import { decideFee, decideLink, markPayout, saveRules, saveTargets } from "@/app/actions/sales";
+import { decideLink, markPayout, saveRules, saveTargets } from "@/app/actions/sales";
 import { Flash, PageTitle, paise } from "@/components/app/ui";
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
@@ -20,7 +20,6 @@ export default async function SalesReport({ admin, sp }: { admin: boolean; sp: {
     db.from("enquiries").select("source, course_id, status").gte("created_at", from).lt("created_at", to).limit(5000),
     db.from("courses").select("id, title, fee").order("sort_order"),
   ]);
-  const { data: fees } = await db.from("payments").select("id, amount, gst_amount, list_amount, course_id, course_ids, paid_at, credited_to, profiles!payments_student_id_fkey(full_name, phone)").eq("fee_review", "needed").eq("status", "paid").order("paid_at");
   const title = (id: string | null) => courses?.find((c) => c.id === id)?.title ?? "No course";
   const funnel = (key: "source" | "course_id") => Object.entries((leads ?? []).reduce<Record<string, { n: number; won: number }>>((a, l) => {
     const k = String(l[key] ?? ""); a[k] ??= { n: 0, won: 0 }; a[k].n++; if (l.status === "enrolled") a[k].won++; return a;
@@ -58,18 +57,6 @@ export default async function SalesReport({ admin, sp }: { admin: boolean; sp: {
             <div className="flex gap-3">{(["approve", "reject"] as const).map((d) => <form key={d} action={decideLink}><input type="hidden" name="code" value={l.code} /><input type="hidden" name="enquiry_id" value={l.enquiry_id ?? ""} /><input type="hidden" name="back" value="team" />
               <button name="decision" value={d} className={d === "approve" ? "font-semibold text-emerald-700 underline" : "text-red-600 underline"}>{d === "approve" ? "Approve" : "Reject"}</button></form>)}</div></li>;
         })}</ul> : <p className="muted text-sm">Nothing waiting. Links more than {rules.discount_pct}% below the listed fee land here.</p>}</section>
-
-      <section id="fees" className="card mb-6 scroll-mt-6"><h2 className="mb-1 font-bold text-navy">Fees below the listed price: approve to open the course</h2>
-        <p className="muted mb-3 text-sm">The student entered the fee agreed in counselling on the enrol page and paid it. Approve to enrol them; reject if it wasn&apos;t agreed (then refund in Razorpay).</p>
-        {fees?.length ? <ul className="divide-y divide-line text-sm">{fees.map((p) => {
-          const ids = p.course_ids?.length ? p.course_ids : [p.course_id];
-          const listed = ids.reduce((a, id) => a + (courses?.find((c) => c.id === id)?.fee ?? 0) * 100, 0);
-          return <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div><p className="font-semibold">{p.profiles?.full_name} · {p.profiles?.phone}</p>
-              <p className="text-slate-500">{ids.map(title).join(", ")} · paid <b>{paise(p.amount - p.gst_amount)}</b> + GST, listed {paise(listed)} ({pct(listed - (p.amount - p.gst_amount), listed)} lower){p.credited_to ? ` · ${nameOf(p.credited_to)}'s lead` : ""}</p></div>
-            <div className="flex gap-3">{(["approve", "reject"] as const).map((d) => <form key={d} action={decideFee}><input type="hidden" name="id" value={p.id} />
-              <button name="decision" value={d} className={d === "approve" ? "btn !py-2" : "text-sm text-red-600 underline"}>{d === "approve" ? "Approve & enrol" : "Reject"}</button></form>)}</div></li>;
-        })}</ul> : <p className="muted text-sm">Nothing waiting.</p>}</section>
 
       <div className="mb-6 grid gap-6 xl:grid-cols-2">{([["Leads by source", funnel("source"), (k: string) => SRC[k] ?? k], ["Leads by course", funnel("course_id"), (k: string) => title(k || null)]] as const).map(([h, f, lab]) => (
         <section key={h} className="card overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">{h} · {label}</h2>

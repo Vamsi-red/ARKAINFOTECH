@@ -5,6 +5,8 @@ import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Empty, Flash, PageTitle, Stat, Status, inr, paise, when } from "@/components/app/ui";
 
+import { lockedCourses } from "@/lib/register";
+import LockedCourses from "./LockedCourses";
 export const metadata: Metadata = { title: "Dashboard" };
 
 const startOfToday = () => new Date(Date.now() - 3 * 3600e3).toISOString(); // include a class that started up to 3h ago
@@ -12,6 +14,7 @@ const startOfToday = () => new Date(Date.now() - 3 * 3600e3).toISOString(); // i
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ ok?: string; welcome?: string }> }) {
   const sp = await searchParams;
   const { profile } = await requireStudent();
+  const locked = await lockedCourses(profile.id);
   const sb = await createClient();
   const [{ data: enrolments }, { data: payments }, { data: courses }] = await Promise.all([
     sb.from("enrolments").select("*, courses(*)").eq("student_id", profile.id).eq("status", "active").order("created_at", { ascending: false }),
@@ -56,6 +59,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
 
       <h2 className="mb-3 text-lg font-bold text-navy">My courses</h2>
+      <LockedCourses locked={locked} />
       {enrolments?.length ? (
         <div className="mb-10 grid gap-4 md:grid-cols-2">
           {enrolments.map((e) => e.courses && (
@@ -66,7 +70,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </a>
           ))}
         </div>
-      ) : <div className="mb-10"><Empty>You are not enrolled in any course yet. <a className="font-semibold text-brand-600 underline" href="/portal/browse">Browse courses</a></Empty></div>}
+      ) : locked.length ? null : <div className="mb-10"><Empty>You are not enrolled in any course yet. <a className="font-semibold text-brand-600 underline" href="/portal/browse">Browse courses</a></Empty></div>}
 
       {suggestions.length ? <>
         <h2 className="mb-3 text-lg font-bold text-navy">Recommended for you</h2>

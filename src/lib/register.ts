@@ -2,6 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { createAdminClient } from "./supabase/admin";
 import { getAttribution } from "./attribution";
+import { sendEmail, siteUrl } from "./email";
 
 // 18% GST on top of the course fee (all amounts in paise).
 export const GST_PCT = 18;
@@ -52,8 +53,48 @@ export async function studentFor(name: string, email: string, phone: string): Pr
   const db = createAdminClient();
   const { data: existing } = await db.from("profiles").select("id").ilike("email", email.replace(/[\\%_]/g, "\\$&")).maybeSingle(); // escaped: "_" is common in emails
   if (existing) return existing.id;
-  const { data, error } = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, phone } });
+  const { data, error } = await db.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: name, phone, created_via: "enrol" } });
   if (error || !data.user) { console.error("register createUser", error); return null; }
   await db.from("profiles").update({ phone, signup_channel: (await getAttribution()).channel }).eq("id", data.user.id);
   return data.user.id;
+}
+
+// After an /enrol payment: an account made by /enrol that has never signed in gets its login details once,
+// with its own random temporary password (never one shared password, never stored anywhere).
+export async function sendLoginDetails(studentId: string) {
+  const db = createAdminClient();
+  const { data: { user } } = await db.auth.admin.getUserById(studentId);
+  const meta = (user?.user_metadata ?? {}) as { created_via?: string; login_sent?: boolean; full_name?: string };
+  if (!user?.email || meta.created_via !== "enrol" || meta.login_sent || user.last_sign_in_at) return false;
+  const pick = (set: string, n: number) => Array.from(crypto.randomBytes(n), (b) => set[b % set.length]).join("");
+  const password = `Arka-${pick("ABCDEFGHJKLMNPQRSTUVWXYZ", 3)}${pick("abcdefghjkmnpqrstuvwxyz", 3)}${pick("23456789", 4)}`;
+  const { error } = await db.auth.admin.updateUserById(studentId, { password, user_metadata: { ...meta, login_sent: true } });
+  if (error) { console.error("login details", error); return false; }
+  await sendEmail(user.email, "Your Arka Infotech student login", [
+    `Hi ${meta.full_name || "there"},`,
+    "Your student portal is ready. Use these details to sign in:",
+    `Portal: ${siteUrl()}/login`,
+    `Email (your username): ${user.email}`,
+    `Temporary password: ${password}`,
+    "Treat this like cash: don't forward this email or share your password. After you sign in, change it from Profile → Change password.",
+    "Your enrolled courses are in the portal. If part of the fee is still due, the course shows as locked with the amount left and a Pay now button.",
+  ], { label: "Open the portal", url: `${siteUrl()}/login` });
+  return true;
+}
+
+// Courses a student has part-paid (through /enrol or a counsellor's link): locked until the rest is paid.
+export async function lockedCourses(studentId: string) {
+  const db = createAdminClient();
+  const { data: pays } = await db.from("payments").select("link_code").eq("student_id", studentId).eq("status", "paid").not("link_code", "is", null);
+  const codes = [...new Set((pays ?? []).map((p) => p.link_code!))];
+  if (!codes.length) return [];
+  const { data: links } = await db.from("registration_links").select("code, fee, course_ids, due_on, payment_id, cancelled").in("code", codes).is("payment_id", null).eq("cancelled", false);
+  const out = [];
+  for (const l of links ?? []) {
+    const paid = await linkPaid(l.code);
+    if (paid >= l.fee) continue;
+    const { data: cs } = await db.from("courses").select("title, slug, image_url").in("id", l.course_ids);
+    out.push({ code: l.code, fee: l.fee, paid, balance: l.fee - paid, due: l.due_on, courses: cs ?? [] });
+  }
+  return out;
 }

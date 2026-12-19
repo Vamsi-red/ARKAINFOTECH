@@ -7,8 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
-import { enrolPayment, linkOfInstalment, settleManual } from "@/lib/payments";
+import { linkOfInstalment, settleManual } from "@/lib/payments";
 import { CALL_OUTCOMES, DEFAULT_RULES, SOURCES, isMonth, type SalesRules } from "@/lib/sales-team";
+import { linkPaid } from "@/lib/register";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -198,23 +199,24 @@ export async function setMemberFlags(form: FormData) {
   go("/admin/team", "Saved.");
 }
 
-// /enrol payments where the student typed a fee below the listed price: approve → enrolled; reject → refund in Razorpay.
-// Admin and team leads can decide any; a salesperson only for students on their own leads.
-export async function decideFee(form: FormData) {
+// Part-paid enrolment where a lower fee was agreed: count what's paid as the full fee → course unlocks now.
+// Admins and team leads for any lead; a salesperson for their own leads.
+export async function acceptPaidAsFull(form: FormData) {
   const { profile, isLead, base } = await requireLeadsWrite();
-  const id = str(form, "id"), ok = str(form, "decision") === "approve";
-  const back = str(form, "back") || (base === "/admin" ? "/admin/sales#fees" : "/sales/team#fees");
-  const safeBack = back.startsWith("/admin") || back.startsWith("/sales") ? back : "/sales";
-  if (!isId(id)) redirect(safeBack);
+  const code = str(form, "code"), id = str(form, "enquiry_id"), back = `${base}/enquiries/${id}#reg-links`;
+  if (!isId(id) || !/^[A-Z0-9]{6,12}$/.test(code)) redirect(`${base}/enquiries`);
+  const { data: lead } = await (await createClient()).from("enquiries").select("id, owner_id").eq("id", id).maybeSingle(); // RLS: leads they can see
+  if (!lead || (!isLead && lead.owner_id !== profile.id)) go(back, "Only the lead's salesperson, a team lead or an admin can do this.", "error");
   const db = createAdminClient();
-  const { data: p } = await db.from("payments").select("id, student_id, status, fee_review").eq("id", id).maybeSingle();
-  if (!p || p.fee_review !== "needed" || p.status !== "paid") go(safeBack, "Already handled.");
-  if (!isLead) {
-    const { data: mine } = await (await createClient()).from("enquiries").select("id").eq("student_id", p!.student_id).eq("owner_id", profile.id).limit(1).maybeSingle();
-    if (!mine) go(safeBack, "Only the student's salesperson, a team lead or an admin can decide this.", "error");
-  }
-  await db.from("payments").update({ fee_review: ok ? "approved" : "rejected", notes: `Fee ${ok ? "approved" : "rejected"} by ${profile.full_name || "staff"}` }).eq("id", id);
-  if (ok) await enrolPayment(id);
-  revalidatePath("/admin/sales"); revalidatePath("/sales/team"); revalidatePath("/admin/payments");
-  go(safeBack, ok ? "Fee approved: the student is enrolled and has been emailed." : "Fee rejected. Refund the payment in Razorpay and let the student know.");
+  const { data: l } = await db.from("registration_links").select("code, fee, payment_id").eq("code", code).eq("enquiry_id", id).maybeSingle();
+  const { data: last } = await db.from("payments").select("id, student_id, course_id").eq("link_code", code).eq("status", "paid").order("paid_at", { ascending: false }).limit(1).maybeSingle();
+  if (!l || l.payment_id || !last) go(back, "Nothing to accept: no part payment on this link.", "error");
+  const paid = await linkPaid(code);
+  await db.from("registration_links").update({ fee: paid }).eq("code", code);
+  await settleManual(last!.id, last!.student_id, last!.course_id, null, code); // balance 0 → enrols in every course, clears the due
+  const { data: s } = await db.from("profiles").select("full_name, email").eq("id", last!.student_id).single();
+  await sendEmail(s?.email ?? "", "Your course is unlocked 🎉", [`Hi ${s?.full_name || "there"},`, "Your fee is complete and your course is now open in your student portal. Happy learning!"],
+    { label: "Open my courses", url: `${siteUrl()}/portal/courses` });
+  revalidatePath(`${base}/enquiries/${id}`);
+  go(back, `Accepted ₹${(paid / 100).toLocaleString("en-IN")} as the full fee. The course is unlocked and the student has been emailed.`);
 }

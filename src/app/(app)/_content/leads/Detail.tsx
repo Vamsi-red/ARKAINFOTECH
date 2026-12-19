@@ -15,7 +15,7 @@ import { todayIST } from "@/lib/enquiry-query";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/email";
 import { createRegLink, cancelRegLink } from "@/app/actions/register";
-import { decideFee, decideLink, logCall } from "@/app/actions/sales";
+import { acceptPaidAsFull, decideLink, logCall } from "@/app/actions/sales";
 import { CALL_OUTCOMES, SCORE_TONE, SOURCES, leadScore } from "@/lib/sales-team";
 
 export const metadata: Metadata = { title: "Lead" };
@@ -38,7 +38,6 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
     sb.from("courses").select("id, title, fee").eq("published", true).order("sort_order"),
     createAdminClient().from("call_logs").select("outcome, note, created_at").eq("enquiry_id", e.id).order("created_at", { ascending: false }).limit(8)]);
   const score = leadScore(e);
-  const { data: feeWait } = e.student_id ? await createAdminClient().from("payments").select("id, amount, gst_amount, list_amount").eq("student_id", e.student_id).eq("fee_review", "needed").eq("status", "paid") : { data: [] };
   const rupee = (p: number) => "₹" + (p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
   const { data: linkPays } = regLinks?.length ? await createAdminClient().from("payments").select("link_code, amount, gst_amount").in("link_code", regLinks.map((l) => l.code)).eq("status", "paid") : { data: [] };
   const paidOn = (code: string) => (linkPays ?? []).filter((p) => p.link_code === code).reduce((a, p) => a + p.amount - p.gst_amount, 0);
@@ -81,10 +80,6 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
           </section> : null}
         </div>
         <div className="space-y-6">
-          {feeWait?.length ? <section className="card border-l-4 border-amber-400"><h2 className="mb-2 font-bold text-navy">Fee needs your approval</h2>
-            {feeWait.map((p) => <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 text-sm"><p>They paid <b>{rupee(p.amount - p.gst_amount)}</b> + GST on the enrol page{p.list_amount ? <> (listed {rupee(Math.round(p.list_amount / 1.18))})</> : null}. Approve if that&apos;s the fee you agreed.</p>
-              <div className="flex gap-3">{(["approve", "reject"] as const).map((d) => <form key={d} action={decideFee}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="back" value={`${base}/enquiries/${e.id}`} />
-                <button name="decision" value={d} className={d === "approve" ? "btn !py-2" : "text-sm text-red-600 underline"}>{d === "approve" ? "Approve & enrol" : "Reject"}</button></form>)}</div></div>)}</section> : null}
           <section className="card space-y-3" id="calls"><h2 className="font-bold text-navy">Log a call</h2>
             <form action={logCall} className="space-y-3"><input type="hidden" name="id" value={e.id} />
               <input className="input" name="note" maxLength={500} placeholder="Note (optional): what did they say?" />
@@ -132,7 +127,9 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
                 {state === "Open" || state === "Part paid" ? <>
                   <p className="mt-1 select-all break-all font-mono text-xs text-slate-700">{url}</p>
                   <div className="mt-2 flex flex-wrap gap-3"><a className="font-semibold text-emerald-700 underline" href={wa} target="_blank" rel="noopener">Send on WhatsApp</a>
-                    <form action={cancelRegLink}><input type="hidden" name="code" value={l.code} /><input type="hidden" name="enquiry_id" value={e.id} /><button className="text-red-600 underline">Cancel link</button></form></div>
+                    <form action={cancelRegLink}><input type="hidden" name="code" value={l.code} /><input type="hidden" name="enquiry_id" value={e.id} /><button className="text-red-600 underline">Cancel link</button></form>
+                    {state === "Part paid" && (isLead || e.owner_id === profile.id) ? <form action={acceptPaidAsFull}><input type="hidden" name="code" value={l.code} /><input type="hidden" name="enquiry_id" value={e.id} />
+                      <Confirm message={`Accept ${rupee(paid)} as the full fee and unlock the course now? (Only if you agreed this lower fee.)`} className="font-semibold text-brand-600 underline">Accept {rupee(paid)} as full fee</Confirm></form> : null}</div>
                 </> : null}
               </li>;
             })}</ul> : null}

@@ -3,11 +3,14 @@ import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Empty, PageTitle, day } from "@/components/app/ui";
 import { batchProgress } from "@/lib/progress";
+import { lockedCourses } from "@/lib/register";
+import LockedCourses from "../LockedCourses";
 
 export const metadata: Metadata = { title: "My courses" };
 
 export default async function MyCourses() {
   const { profile } = await requireStudent();
+  const locked = await lockedCourses(profile.id);
   const sb = await createClient();
   const { data } = await sb.from("enrolments").select("*, courses(*)").eq("student_id", profile.id).eq("status", "active").order("created_at", { ascending: false });
   // progress per course (only for courses in a batch: that's where classes and assignments live)
@@ -15,6 +18,7 @@ export default async function MyCourses() {
   return (
     <>
       <PageTitle title="My courses" sub="Your courses and how far along you are. Open a course for attendance, assignments and classes." />
+      <LockedCourses locked={locked} />
       {data?.length ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.map((e) => e.courses && (
           <a key={e.id} href={`/portal/courses/${e.courses.slug}`} className="card overflow-hidden p-0 transition hover:ring-brand">
@@ -29,7 +33,7 @@ export default async function MyCourses() {
               {e.completed_at ? <p className="pill mt-3 bg-emerald-50 text-emerald-700">🎓 Completed: open for your certificate</p> : null}</div>
           </a>
         ))}</div>
-      ) : <Empty>No courses yet. <a className="font-semibold text-brand-600 underline" href="/portal/browse">Browse courses</a></Empty>}
+      ) : locked.length ? null : <Empty>No courses yet. <a className="font-semibold text-brand-600 underline" href="/portal/browse">Browse courses</a></Empty>}
     </>
   );
 }

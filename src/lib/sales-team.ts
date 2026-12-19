@@ -79,7 +79,7 @@ export async function monthStats(month: string, only?: string): Promise<MonthRow
   const { from, to } = monthRange(month);
   const [team, rules, { data: pays }, { data: targets }, { data: payouts }, { data: calls }, { data: leads }] = await Promise.all([
     salesTeam(), getRules(),
-    db.from("payments").select("id, credited_to, amount, gst_amount").eq("status", "paid").not("credited_to", "is", null).gte("paid_at", from).lt("paid_at", to),
+    db.from("payments").select("id, credited_to, amount, gst_amount").eq("status", "paid").or("fee_review.is.null,fee_review.neq.rejected").not("credited_to", "is", null).gte("paid_at", from).lt("paid_at", to),
     db.from("sales_targets").select("*").eq("month", month),
     db.from("incentive_payouts").select("user_id, amount").eq("month", month),
     db.from("call_logs").select("user_id").gte("created_at", from).lt("created_at", to),

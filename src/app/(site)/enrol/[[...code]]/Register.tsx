@@ -2,7 +2,6 @@
 import { useActionState, useMemo, useState } from "react";
 import Turnstile from "@/components/Turnstile";
 import { registerDetails, registerPay, registerConfirm, type DetailsResult, type Receipt } from "@/app/actions/register";
-import { previewCode } from "@/app/actions/checkout";
 import { trackEvent as track } from "@/lib/analytics";
 
 type Course = { id: string; slug: string; title: string; track: string; fee: number; mode: string };
@@ -37,9 +36,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
   const [domain, setDomain] = useState("");
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const [code, setCode] = useState("");
-  const [coupon, setCoupon] = useState<{ code: string; final: number; label: string } | null>(null);
-  const [couponMsg, setCouponMsg] = useState<string | null>(null);
+  const [fee, setFee] = useState(""); // ₹ agreed in counselling, before GST (no link)
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -53,26 +50,22 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
   const amt = Math.round(Number(amount) * 100) || 0;
   const amountErr = link && (amt < link.min ? `Minimum ${rs(link.min)}` : amt > link.balance ? `Maximum ${rs(link.balance)} (the balance)` : "");
   const list = link ? amt : chosen.reduce((a, c) => a + c.fee * 100, 0);
-  const base = !link && coupon && chosen.length === 1 ? coupon.final * 100 : list;
+  const typed = Math.round(Number(fee) * 100) || 0;
+  const base = link ? list : typed;
+  const below = !link && typed > 0 && typed < list; // paid, but enrolled only after the counsellor confirms
   const gst = gstOn(base), total = base + gst;
   const items = link ? link.courses.map((t) => ({ item_name: t, quantity: 1 })) : chosen.map((c) => ({ item_id: c.slug, item_name: c.title, item_category: c.track, item_variant: c.mode, price: c.fee, quantity: 1 }));
 
-  const toggle = (id: string) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setCoupon(null); setCouponMsg(null); };
-
-  async function applyCode() {
-    if (!code.trim()) { setCoupon(null); setCouponMsg(null); return; }
-    if (chosen.length !== 1) { setCoupon(null); setCouponMsg("Codes work when one course is selected."); return; }
-    const r = await previewCode(chosen[0].slug, code);
-    if (r.ok) { setCoupon({ code: code.trim().toUpperCase(), final: r.final, label: r.label }); setCouponMsg(null); } else { setCoupon(null); setCouponMsg(r.error); }
-  }
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   async function pay() {
     if (!who) return setStep(1);
     if (!link && !picked.length) return setMsg("Please select at least one course.");
     if (amountErr) return setMsg(`Please enter a valid amount: ${amountErr}.`);
+    if (!link && typed < 100) return setMsg("Please enter the enrollment fee agreed with your counsellor.");
     setBusy(true); setMsg(null);
-    track("begin_checkout", { currency: "INR", value: total / 100, coupon: coupon?.code, items });
-    const [ok, res] = await Promise.all([loadScript(), registerPay({ ticket: who.ticket, name: who.name, email: who.email, phone: who.phone, courseIds: picked, link: link?.code ?? "", code: coupon?.code ?? "", amount: link ? amt / 100 : undefined })]);
+    track("begin_checkout", { currency: "INR", value: total / 100, items });
+    const [ok, res] = await Promise.all([loadScript(), registerPay({ ticket: who.ticket, name: who.name, email: who.email, phone: who.phone, courseIds: picked, link: link?.code ?? "", amount: link ? amt / 100 : undefined, fee: link ? undefined : typed / 100 })]);
     if (!res.ok) { setBusy(false); setMsg(res.error); return; }
     const Razorpay = (window as unknown as { Razorpay?: RzpCtor }).Razorpay;
     if (!ok || !Razorpay) { setBusy(false); setMsg("Could not load Razorpay. Check your connection and try again."); return; }
@@ -86,7 +79,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
         setBusy(false);
         if (!c?.ok) { setMsg(c?.error ?? "Payment received. Your receipt will appear in your portal shortly."); return; }
         setReceipt(c.receipt); setStep(3); setMsg(null); window.scrollTo({ top: 0, behavior: "smooth" });
-        track("purchase", { transaction_id: `ARKA-${c.receipt.receiptNo}`, currency: "INR", value: c.receipt.total / 100, tax: c.receipt.gst / 100, coupon: coupon?.code, items });
+        track("purchase", { transaction_id: `ARKA-${c.receipt.receiptNo}`, currency: "INR", value: c.receipt.total / 100, tax: c.receipt.gst / 100, items });
       },
       modal: { ondismiss: () => { track("checkout_cancelled", { course: "register" }); setBusy(false); setMsg("Payment cancelled. You can try again whenever you are ready."); } },
     });
@@ -147,18 +140,18 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
                   <input type="checkbox" checked={picked.includes(c.id)} onChange={() => toggle(c.id)} />
                 </label>
               )) : <p className="muted">No courses match. Try another domain or search.</p>}</div>
-              <div className="reg-code"><input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Coupon or referral code (optional)" aria-label="Coupon code" maxLength={30} />
-                <button type="button" className="btn ghost" onClick={applyCode}>Apply</button></div>
-              {coupon ? <p className="reg-good">✓ {coupon.code}: {coupon.label}</p> : null}
-              {couponMsg ? <p className="reg-bad" role="alert">{couponMsg}</p> : null}
+{chosen.length ? <label className="reg-amount">Enrollment fee (INR) *
+                <span className="muted" style={{ fontWeight: 400 }}>Enter the fee agreed during counselling. 18% GST is added on top.</span>
+                <span className="reg-phone"><b>₹</b><input type="number" inputMode="decimal" min={1} step="1" required value={fee} onChange={(e) => setFee(e.target.value)} placeholder={`e.g. ${(list / 100).toLocaleString("en-IN")}`} aria-label="Enrollment fee in rupees" /></span>
+                {below ? <small className="muted">Listed fee: {rs(list)}. Your payment is accepted; your counsellor confirms the agreed fee and then your course opens (usually the same day).</small> : null}
+              </label> : null}
             </div>
           )}
 
           <div className="reg-full reg-sum">
             <h2>3. Fee summary</h2>
             {!link && chosen.length ? chosen.map((c) => <p key={c.id}><span>{c.title}</span><span>{rs(c.fee * 100)}</span></p>) : null}
-            {base !== list ? <p className="reg-good"><span>Discount ({coupon?.code})</span><span>−{rs(list - base)}</span></p> : null}
-            <p><span>{link ? "Paying now" : "Course fee"}</span><span>{rs(base)}</span></p>
+            <p><span>{link ? "Paying now" : "Enrollment fee"}</span><span>{rs(base)}</span></p>
             <p><span>GST (18%)</span><span>{rs(gst)}</span></p>
             <p className="reg-total"><span>Total payable</span><span>{rs(total)}</span></p>
           </div>
@@ -187,6 +180,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
             <p><b>Paid so far {rs(receipt.part.paid)} of {rs(receipt.part.fee)}. Balance {rs(receipt.part.balance)}{receipt.part.due ? ` due by ${new Date(receipt.part.due + "T12:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "long" })}` : ""}.</b></p>
             <p>Your course access opens once the full fee is paid. Pay the rest any time from this same link, all at once or in parts.</p>
             <p><a className="link" href={`/enrol/${receipt.part.code}`}>Pay the balance →</a></p></div>
+          : receipt.review ? <p className="reg-full reg-test"><b>Payment received.</b> Your counsellor will confirm the agreed fee and open your course shortly. You&apos;ll get an email as soon as it&apos;s open.</p>
           : <p className="reg-full reg-good"><b>Fully paid: you&apos;re enrolled and your courses are open in your portal.</b></p>}
           <p className="reg-full muted">A confirmation has been emailed to {receipt.email}. To open your courses, sign in with Google using that email, or choose “Forgot password” to set a password.</p>
           <div className="reg-nav reg-full"><button type="button" className="btn ghost" onClick={() => window.print()}>Print receipt</button><a className="btn" href="/portal/courses">Go to my courses →</a></div>

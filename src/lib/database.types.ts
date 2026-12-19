@@ -414,15 +414,18 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
+                    "fee_review": string | null,
                     "credited_to": string | null,
                     "amount": number,"course_ids": string[] | null,"gst_amount": number,"link_code": string | null,"batch_id": string | null,"coupon_id": string | null,"course_id": string,"created_at": string,"currency": string,"error_code": string | null,"error_description": string | null,"id": string,"list_amount": number | null,"method": string | null,"notes": string | null,"paid_at": string | null,"provider": string,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"receipt_no": number | null,"recorded_by": string | null,"reference": string | null,"status": Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
+                    "fee_review"?: string | null,
                     "credited_to"?: string | null,
                     "amount": number,"course_ids"?: string[] | null,"gst_amount"?: number,"link_code"?: string | null,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id": string,"created_at"?: string,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"id"?: string,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at"?: string
                   }
                   Update: {
+                    "fee_review"?: string | null,
                     "credited_to"?: string | null,
                     "amount"?: number,"course_ids"?: string[] | null,"gst_amount"?: number,"link_code"?: string | null,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id"?: string,"created_at"?: string,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"id"?: string,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id"?: string,"updated_at"?: string
                   }

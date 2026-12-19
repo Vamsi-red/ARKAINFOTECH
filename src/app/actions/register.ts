@@ -7,7 +7,6 @@ import { createClient } from "@/lib/supabase/server";
 import { requireLeadsWrite } from "@/lib/auth";
 import { createOrder, paymentsOpenFor, publicKeyId, verifyPaymentSignature } from "@/lib/razorpay";
 import { markOrderPaid } from "@/lib/payments";
-import { quote } from "@/lib/sales";
 import { mergeRepeat } from "@/lib/hot-lead";
 import { pickOwner } from "@/lib/assign";
 import { getAttribution } from "@/lib/attribution";
@@ -48,7 +47,7 @@ export type PayResult =
   | { ok: false; error: string };
 
 // Step 2: price is worked out here only (link fee, or course fees + coupon), never taken from the browser.
-export async function registerPay(input: { ticket: string; name: string; email: string; phone: string; courseIds: string[]; link: string; code: string; amount?: number }): Promise<PayResult> {
+export async function registerPay(input: { ticket: string; name: string; email: string; phone: string; courseIds: string[]; link: string; code?: string; amount?: number; fee?: number }): Promise<PayResult> {
   const f = new FormData();
   for (const k of ["name", "email", "phone"] as const) f.set(k, input[k]);
   const p = read(f);
@@ -72,7 +71,7 @@ export async function registerPay(input: { ticket: string; name: string; email: 
   const { data: had } = await db.from("enrolments").select("course_id").eq("student_id", studentId).eq("status", "active").in("course_id", ids);
   if (had?.length) return { ok: false, error: `You are already enrolled in ${picked.filter((c) => had.some((h) => h.course_id === c.id)).map((c) => c.title).join(", ")}. Untick it to continue.` };
 
-  let base = 0, list = 0, couponId: string | null = null;
+  let base = 0, list = 0, review: "needed" | null = null;
   if (link) {
     // part payments: any amount from the link's minimum up to what's left (rupees in, paise here)
     const amt = Math.round(Number(input.amount ?? link.balance / 100) * 100);
@@ -81,19 +80,18 @@ export async function registerPay(input: { ticket: string; name: string; email: 
     base = list = amt;
   }
   else {
+    // the fee agreed in counselling, typed by the student (before GST). Below the listed fee it's paid
+    // but only enrols once admin / a team lead / their salesperson approves it.
     list = picked.reduce((a, c) => a + c.fee * 100, 0);
-    base = list;
-    if (input.code?.trim()) {
-      if (picked.length > 1) return { ok: false, error: "Coupon and referral codes work when one course is selected." };
-      const q = await quote(picked[0], input.code, studentId);
-      if (!q.ok) return { ok: false, error: q.error };
-      base = q.finalPaise; couponId = q.coupon?.id ?? null;
-    }
+    base = Math.round(Number(input.fee ?? list / 100) * 100);
+    if (!(base >= 100)) return { ok: false, error: "Please enter the enrollment fee agreed with your counsellor." };
+    if (base > 10_000_000_00) return { ok: false, error: "That amount looks too large. Please check the fee." };
+    if (base < list) review = "needed";
   }
   const gst = gstOn(base), amount = base + gst;
   const { data: pay, error } = await db.from("payments").insert({
-    student_id: studentId, course_id: ids[0], course_ids: ids, amount, list_amount: list + gstOn(list), // before the coupon, incl. GST (reports: discount = list_amount - amount)
-    gst_amount: gst, coupon_id: couponId, link_code: link?.code ?? null, currency: "INR", status: "created",
+    student_id: studentId, course_id: ids[0], course_ids: ids, amount, list_amount: Math.max(base, list) + gstOn(Math.max(base, list)), // listed fee incl. GST (reports: discount = list_amount - amount)
+    gst_amount: gst, fee_review: review, link_code: link?.code ?? null, currency: "INR", status: "created",
   }).select("id").single();
   if (error || !pay) { console.error("register payment", error); return { ok: false, error: "Could not start the payment. Please try again." }; }
   const description = picked.map((c) => c.title).join(", ").slice(0, 250);
@@ -109,7 +107,7 @@ export async function registerPay(input: { ticket: string; name: string; email: 
 }
 
 export type Receipt = { receiptNo: number; paidAt: string; name: string; email: string; phone: string; courses: string[]; base: number; gst: number; total: number; discount: number; ref: string;
-  part: { paid: number; fee: number; balance: number; due: string | null; code: string } | null }; // part = link not fully paid yet
+  part: { paid: number; fee: number; balance: number; due: string | null; code: string } | null; review: boolean }; // review = fee below listed, waiting for approval // part = link not fully paid yet
 
 // Step 3: Razorpay's signature proves this browser made the payment, so it may see the receipt without signing in.
 export async function registerConfirm(orderId: string, paymentId: string, signature: string): Promise<{ ok: true; receipt: Receipt } | { ok: false; error: string }> {
@@ -124,7 +122,7 @@ export async function registerConfirm(orderId: string, paymentId: string, signat
   const link = p.link_code ? (await db.from("registration_links").select("code, fee, due_on").eq("code", p.link_code).maybeSingle()).data : null;
   const paid = link ? await linkPaid(link.code) : 0;
   const part = link && paid < link.fee ? { paid, fee: link.fee, balance: link.fee - paid, due: link.due_on, code: link.code } : null;
-  return { ok: true, receipt: { part,
+  return { ok: true, receipt: { part, review: p.fee_review === "needed",
     receiptNo: p.receipt_no ?? 0, paidAt: p.paid_at ?? p.created_at, name: p.profiles?.full_name ?? "", email: p.profiles?.email ?? "", phone: p.profiles?.phone ?? "",
     courses: ids.map((id) => cs?.find((c) => c.id === id)?.title ?? "Course"), base, gst: p.gst_amount, total: p.amount,
     discount: p.list_amount && p.list_amount > p.amount ? p.list_amount - p.amount : 0, ref: p.razorpay_payment_id ?? "",

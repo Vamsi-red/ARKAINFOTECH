@@ -28,6 +28,12 @@ export async function markOrderPaid(orderId: string, paymentId: string, method?:
   const link = pay.link_code ? (await db.from("registration_links").select("code, fee, due_on, payment_id").eq("code", pay.link_code).maybeSingle()).data : null;
   const paid = link ? await linkPaid(link.code) : 0;
   const part = link && paid < link.fee ? { paid, fee: link.fee, balance: link.fee - paid, due: link.due_on, code: link.code } : null;
+  // /enrol fee typed below the listed fee: keep the money, enrol only after someone approves it (approveFee)
+  if (pay.fee_review === "needed" || pay.fee_review === "rejected") {
+    if (firstTime) await feeReviewEmails(pay.id);
+    await creditReferral(pay.id);
+    return pay.id;
+  }
   if (link && firstTime) await syncBalance(pay.student_id, courses[0], link.code, part?.balance ?? 0, link.due_on, pay.id);
   if (!part) {
     await db.from("enrolments").upsert(
@@ -72,6 +78,32 @@ export async function settleManual(payId: string, studentId: string, courseId: s
   await db.from("enrolments").upsert(l.course_ids.map((course_id) => ({ student_id: studentId, course_id, payment_id: payId, source: "payment", status: "active" })), { onConflict: "student_id,course_id" });
   for (const c of l.course_ids) await markLeadsWon(studentId, c);
   await db.from("registration_links").update({ payment_id: payId }).eq("code", linkCode).is("payment_id", null);
+}
+
+// Approving a below-listed fee: enrol in every course of that payment.
+export async function enrolPayment(payId: string) {
+  const db = createAdminClient();
+  const { data: pay } = await db.from("payments").select("id, student_id, course_id, course_ids, batch_id").eq("id", payId).single();
+  if (!pay) return;
+  const courses = pay.course_ids?.length ? pay.course_ids : [pay.course_id];
+  await db.from("enrolments").upsert(courses.map((course_id) => ({ student_id: pay.student_id, course_id, payment_id: pay.id, batch_id: course_id === pay.course_id ? pay.batch_id : null, source: "payment", status: "active" })), { onConflict: "student_id,course_id" });
+  for (const c of courses) await markLeadsWon(pay.student_id, c);
+  await purchaseEmails(pay.id);
+}
+
+async function feeReviewEmails(paymentId: string) {
+  const db = createAdminClient();
+  const { data: p } = await db.from("payments").select("amount, list_amount, course_ids, courses(title), profiles!payments_student_id_fkey(full_name, email, phone)").eq("id", paymentId).single();
+  if (!p) return;
+  const rs = (n: number) => "₹" + (n / 100).toLocaleString("en-IN");
+  await sendEmail(p.profiles?.email ?? "", `Payment received: ${p.courses?.title}`, [
+    `Hi ${p.profiles?.full_name || "there"},`, `We've received your payment of ${rs(p.amount)} (incl. GST). Thank you!`,
+    "Your counsellor will confirm the agreed fee and open your course shortly. You'll get another email as soon as it's open.",
+  ], { label: "My payments", url: `${siteUrl()}/portal/payments` });
+  await sendEmail(adminInbox(), `Approve fee: ${p.profiles?.full_name} paid ${rs(p.amount)} (listed ${rs(p.list_amount ?? 0)})`, [
+    `${p.profiles?.full_name} (${p.profiles?.phone ?? "no phone"}) entered a fee below the listed price for ${p.courses?.title} and paid ${rs(p.amount)} incl. GST.`,
+    "Approve it to open their course, or reject it and refund in Razorpay.",
+  ], { label: "Review", url: `${siteUrl()}/admin/sales#fees` });
 }
 
 export async function markOrderFailed(orderId: string, paymentId: string | null, code?: string | null, description?: string | null) {

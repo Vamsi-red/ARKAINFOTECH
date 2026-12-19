@@ -15,7 +15,7 @@ export default async function Incentives({ searchParams }: { searchParams: Promi
   const db = createAdminClient();
   const [[me], r, { data: pays }] = await Promise.all([
     monthStats(month, profile.id), getRules(),
-    db.from("payments").select("id, amount, gst_amount, paid_at, provider, profiles!payments_student_id_fkey(full_name), courses(title)").eq("credited_to", profile.id).eq("status", "paid").gte("paid_at", from).lt("paid_at", to).order("paid_at", { ascending: false }),
+    db.from("payments").select("id, amount, gst_amount, paid_at, provider, profiles!payments_student_id_fkey(full_name), courses(title)").eq("credited_to", profile.id).eq("status", "paid").or("fee_review.is.null,fee_review.neq.rejected").gte("paid_at", from).lt("paid_at", to).order("paid_at", { ascending: false }),
   ]);
   const c = me?.collected ?? 0, t = me?.targetRevenue ?? 0;
   const upTo = t ? Math.min(c, t) : c, above = t ? Math.max(0, c - t) : 0, extraEnrols = Math.max(0, (me?.enrols ?? 0) - r.per_enrol_after);

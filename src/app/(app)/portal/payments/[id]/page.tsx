@@ -22,7 +22,7 @@ export default async function PaymentStatus({ params }: { params: Promise<{ id: 
         <div className={`mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full text-3xl ${paid ? "bg-emerald-50 text-emerald-600" : failed ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"}`} aria-hidden="true">{paid ? "✓" : failed ? "✕" : "…"}</div>
         <h1 className="h1">{paid ? "Payment successful" : failed ? "Payment failed" : "Confirming your payment"}</h1>
         <p className="muted mt-2">
-          {paid ? `You are now enrolled in ${p.courses?.title}.` : failed ? (p.error_description || "The payment did not go through. No money was taken, or it will be refunded automatically by your bank.")
+          {paid && p.fee_review === "needed" ? "Payment received. Your counsellor will confirm the agreed fee and open your course shortly." : paid && p.fee_review === "rejected" ? "This fee wasn't approved. Arka will contact you about a refund." : paid ? `You are now enrolled in ${p.courses?.title}.` : failed ? (p.error_description || "The payment did not go through. No money was taken, or it will be refunded automatically by your bank.")
             : "We are waiting for confirmation from Razorpay. This page updates by itself."}
         </p>
         <dl className="mt-6 grid grid-cols-2 gap-y-2 text-left text-sm">
@@ -35,7 +35,7 @@ export default async function PaymentStatus({ params }: { params: Promise<{ id: 
         </dl>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {paid && p.receipt_no ? <a className="btn-ghost" href={`/receipt/${p.id}`} target="_blank" rel="noopener">Download receipt</a> : null}
-          {paid ? <a className="btn" href={`/portal/courses/${p.courses?.slug}`}>Start learning</a> : failed ? <a className="btn" href={`/checkout/${p.courses?.slug}`}>Try again</a> : null}
+          {paid && !p.fee_review?.match(/needed|rejected/) ? <a className="btn" href={`/portal/courses/${p.courses?.slug}`}>Start learning</a> : failed ? <a className="btn" href={`/checkout/${p.courses?.slug}`}>Try again</a> : null}
           <a className="btn-ghost" href="/portal/payments">All payments</a>
         </div>
       </div>

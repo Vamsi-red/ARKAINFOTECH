@@ -907,3 +907,4 @@ form>label,form>.full{min-width:0}
   .burger,.hdr .icon-btn{min-width:40px;min-height:40px;justify-content:center}
   .hdr .tools{gap:2px}.hdr .left,.hdr .right{gap:6px}
 }
+.reg-card label .muted,.reg-card label small{text-transform:none;letter-spacing:0;font-weight:400;font-size:13px;line-height:1.45}

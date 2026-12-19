@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
-import { linkOfInstalment, settleManual } from "@/lib/payments";
+import { enrolPayment, linkOfInstalment, settleManual } from "@/lib/payments";
 import { CALL_OUTCOMES, DEFAULT_RULES, SOURCES, isMonth, type SalesRules } from "@/lib/sales-team";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -196,4 +196,25 @@ export async function setMemberFlags(form: FormData) {
   await createAdminClient().from("profiles").update({ is_team_lead: form.get("team_lead") === "on", on_leave: form.get("on_leave") === "on" }).eq("id", id).eq("role", "counsellor");
   revalidatePath("/admin/team");
   go("/admin/team", "Saved.");
+}
+
+// /enrol payments where the student typed a fee below the listed price: approve → enrolled; reject → refund in Razorpay.
+// Admin and team leads can decide any; a salesperson only for students on their own leads.
+export async function decideFee(form: FormData) {
+  const { profile, isLead, base } = await requireLeadsWrite();
+  const id = str(form, "id"), ok = str(form, "decision") === "approve";
+  const back = str(form, "back") || (base === "/admin" ? "/admin/sales#fees" : "/sales/team#fees");
+  const safeBack = back.startsWith("/admin") || back.startsWith("/sales") ? back : "/sales";
+  if (!isId(id)) redirect(safeBack);
+  const db = createAdminClient();
+  const { data: p } = await db.from("payments").select("id, student_id, status, fee_review").eq("id", id).maybeSingle();
+  if (!p || p.fee_review !== "needed" || p.status !== "paid") go(safeBack, "Already handled.");
+  if (!isLead) {
+    const { data: mine } = await (await createClient()).from("enquiries").select("id").eq("student_id", p!.student_id).eq("owner_id", profile.id).limit(1).maybeSingle();
+    if (!mine) go(safeBack, "Only the student's salesperson, a team lead or an admin can decide this.", "error");
+  }
+  await db.from("payments").update({ fee_review: ok ? "approved" : "rejected", notes: `Fee ${ok ? "approved" : "rejected"} by ${profile.full_name || "staff"}` }).eq("id", id);
+  if (ok) await enrolPayment(id);
+  revalidatePath("/admin/sales"); revalidatePath("/sales/team"); revalidatePath("/admin/payments");
+  go(safeBack, ok ? "Fee approved: the student is enrolled and has been emailed." : "Fee rejected. Refund the payment in Razorpay and let the student know.");
 }

@@ -635,7 +635,7 @@ body{color:var(--ink)}
 .foot-wrap{background:var(--navy)}
 @media (min-width:901px){.fgrid{grid-template-columns:2fr 1fr 1fr 1.3fr}}
 .fcol a{overflow-wrap:anywhere}
-.social a{color:var(--navy)}.social svg{fill:currentColor}
+.social a{color:var(--navy)}.social svg{fill:currentColor}.social .wa{color:#25d366}.social .ig svg{fill:none}
 .mrail{background:rgba(244,247,252,.95)}
 .icon-btn{color:var(--navy)}.icon-btn svg{fill:none}
 .icon-btn svg use{fill:currentColor}
@@ -791,8 +791,17 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .placed-people .placed-initials{display:grid;place-items:center;font-size:16px;font-weight:700;color:var(--navy,#0b1f73)}
 
 /* Ask Arka helper */
-.ask-fab{position:fixed;right:20px;bottom:22px;z-index:40;display:flex;align-items:center;gap:8px;background:var(--navy,#0b1f73);color:#fff;border:0;border-radius:999px;padding:12px 18px;font:700 14px/1 inherit;box-shadow:0 8px 24px rgba(11,31,115,.25);cursor:pointer}
-.ask-fab svg{width:18px;height:18px}
+.ask-fab{position:fixed;right:20px;bottom:22px;z-index:40;width:70px;height:70px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:linear-gradient(145deg,#1e8ff0,var(--navy,#0b1f73));box-shadow:0 10px 28px rgba(11,31,115,.35);cursor:pointer;animation:bot-bob 2.6s ease-in-out infinite}
+.ask-fab .bot{width:54px;height:54px;overflow:visible}
+.bot-arm{transform-box:view-box;transform-origin:43px 49px;animation:bot-wave 2.6s ease-in-out infinite}
+.bot-eye{transform-box:fill-box;transform-origin:center;animation:bot-blink 4s infinite}
+.bot-light{animation:bot-glow 1.6s ease-in-out infinite}
+.ask-hi{position:absolute;right:82px;bottom:18px;white-space:nowrap;background:#fff;color:var(--navy,#0b1f73);font:700 14px/1.2 inherit;padding:10px 14px;border-radius:14px 14px 4px 14px;box-shadow:0 8px 24px rgba(0,0,0,.14);animation:bot-pop .5s .6s both}
+@keyframes bot-bob{0%,100%{translate:0 0}50%{translate:0 -7px}}
+@keyframes bot-wave{0%,55%,100%{rotate:0deg}65%{rotate:-28deg}75%{rotate:8deg}85%{rotate:-24deg}}
+@keyframes bot-blink{0%,93%,100%{scale:1 1}96%{scale:1 .1}}
+@keyframes bot-glow{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes bot-pop{from{opacity:0;scale:.6;translate:10px 0}to{opacity:1;scale:1;translate:0 0}}
 .ask-box{position:fixed;right:20px;bottom:80px;z-index:52;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100dvh - 170px));display:flex;flex-direction:column;background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.18);overflow:hidden}
 .ask-box header{display:grid;grid-template-columns:1fr auto;padding:14px 16px;background:var(--navy,#0b1f73);color:#fff}
 .ask-box header span{grid-column:1;font-size:12px;opacity:.8}.ask-box header button{grid-row:1/3;grid-column:2;background:none;border:0;color:#fff;font-size:18px;cursor:pointer}
@@ -805,7 +814,7 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .ask-box form{display:flex !important;gap:8px;padding:10px 12px;border-top:1px solid #eef1f7}
 .ask-box input{flex:1;min-width:0;border:1px solid #dbe2f3;border-radius:10px;padding:10px 12px;font:inherit;font-size:14px}
 .ask-box form button{border:0;background:var(--navy,#0b1f73);color:#fff;border-radius:10px;padding:0 14px;cursor:pointer}
-@media (max-width:560px){.ask-fab{right:12px;bottom:84px;padding:12px}.ask-fab{font-size:0;gap:0}.ask-fab svg{width:22px;height:22px}.ask-box{right:12px;bottom:140px;height:min(520px,calc(100dvh - 230px))}}
+@media (max-width:560px){.ask-fab{right:12px;bottom:84px;width:60px;height:60px}.ask-fab .bot{width:46px;height:46px}.ask-hi{right:70px;bottom:14px;font-size:13px;padding:8px 12px;max-width:calc(100vw - 100px);white-space:normal}.ask-box{right:12px;bottom:140px;height:min(520px,calc(100dvh - 230px))}}
 
 /* ---- tidy-ups (Dec 2026) ---- */
 /* feature cards: the tall desktop layout leaves a big empty gap on phones */
@@ -874,7 +883,7 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .reg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
 .reg-head em{font-style:normal;font-size:13px;font-weight:600;color:var(--blue);background:#e8f2fe;border-radius:99px;padding:6px 12px;white-space:nowrap}
 .reg-head em.paid{color:#047857;background:#d1fae5}
-.reg-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.reg-filters{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px}
 .reg-list{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:420px;overflow:auto;padding:2px}
 .reg-card label.reg-course{flex-direction:row;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;font-weight:400}
 .reg-course.on{border-color:var(--blue);background:#f1f6fe}

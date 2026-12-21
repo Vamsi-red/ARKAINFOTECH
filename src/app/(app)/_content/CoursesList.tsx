@@ -8,6 +8,7 @@ import { requireEditor } from "@/lib/auth";
 import type { Area } from "./area";
 import { createClient } from "@/lib/supabase/server";
 import { deleteTrack, saveTrack, setPublished } from "@/app/actions/admin";
+import { BRANCHES, branchOf } from "@/lib/branches";
 import { Flash, PageTitle, Status, inr } from "@/components/app/ui";
 
 export const metadata: Metadata = { title: "Courses" };
@@ -54,6 +55,8 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
             <p className="font-semibold text-navy sm:col-span-2">{t ? t.name : "Add a track"}</p>
             <input className="input" name="name" defaultValue={t?.name} placeholder="Name" required aria-label="Track name" />
             <input className="input" name="slug" defaultValue={t?.slug} placeholder="slug (auto)" readOnly={!!t} aria-label="Track slug" />
+            <label className="sm:col-span-2 text-sm">Branch (groups domains on the registration form)
+              <select className="input mt-1" name="branch" defaultValue={branchOf(t?.branch)}>{BRANCHES.map((b) => <option key={b}>{b}</option>)}</select></label>
             <textarea className="input sm:col-span-2" name="lede" defaultValue={t?.lede} placeholder="One-line description" aria-label="Description" />
             <span className="sm:col-span-2">{t?.image_url ? <img src={t.image_url} alt="" className="mb-2 h-16 w-28 rounded-lg object-cover ring-1 ring-line" /> : null}<Uploader bucket="public-media" folder="tracks" name="image_url" accept="image/png,image/jpeg,image/webp,image/avif" label={t?.image_url ? "Replace image" : "Image"} current={t?.image_url} link /></span>
             <input type="hidden" name="sort_order" value={t?.sort_order ?? i + 1} />

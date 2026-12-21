@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { openLink } from "@/lib/register";
 import { paymentsOpenFor, razorpayTestMode } from "@/lib/razorpay";
 import { Crumbs, PageHead } from "@/components/site/ui";
+import { branchOf } from "@/lib/branches";
 import Register from "./Register";
 
 export async function generateMetadata({ params }: { params: Promise<{ code?: string[] }> }): Promise<Metadata> {
@@ -36,7 +37,7 @@ export default async function Page({ params }: { params: Promise<{ code?: string
         ) : (
           <Register
             prefill={prefill}
-            tracks={tracks.map((t) => ({ slug: t.slug, name: t.name }))}
+            tracks={tracks.map((t) => ({ slug: t.slug, name: t.name, branch: branchOf(t.branch) }))}
             courses={courses.filter((c) => c.fee > 0).map((c) => ({ id: c.id, slug: c.slug, title: c.title, track: c.track ?? "", fee: c.fee, mode: c.mode }))}
             link={link ? { code: link.code, fee: link.fee, paid: link.paid, balance: link.balance, min: link.min, due: link.due_on, courses: link.course_ids.map((id) => linkCourses.find((c) => c.id === id)?.title ?? "Course") } : null}
             enabled={paymentsOpenFor()} testMode={razorpayTestMode()}

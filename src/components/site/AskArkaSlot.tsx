@@ -1,11 +1,12 @@
 import { getContent } from "@/lib/content";
 import { getCourses, getPlacements, getTracks, inr } from "@/lib/catalog";
 import { allUpcomingBatches } from "@/lib/sales";
+import { getSession } from "@/lib/auth";
 import AskArka, { type Kb } from "./AskArka";
 
 // Server side of the "Ask Arka" helper: everything it can answer from, read live from the site's own data.
 export default async function AskArkaSlot() {
-  const [{ faqs, contact }, courses, tracks, batches, placed] = await Promise.all([getContent(), getCourses(), getTracks(), allUpcomingBatches(12), getPlacements()]);
+  const [{ faqs, contact }, courses, tracks, batches, placed, { profile }] = await Promise.all([getContent(), getCourses(), getTracks(), allUpcomingBatches(12), getPlacements(), getSession()]);
   const trackName = new Map(tracks.map((t) => [t.slug, t.name]));
   const kb: Kb = {
     courses: courses.map((c) => ({ title: c.title, href: `/courses/${c.slug}`, fee: inr(c.fee), was: c.original_fee ? inr(c.original_fee) : "", mode: c.mode, duration: c.duration ?? "", track: trackName.get(c.track ?? "") ?? "", summary: c.summary ?? "" })),
@@ -15,5 +16,5 @@ export default async function AskArkaSlot() {
     placements: { count: placed.length, companies: [...new Set(placed.map((p) => p.company.trim()))].slice(0, 6) },
     contact: { phone: contact.phone, whatsapp: contact.whatsapp, email: contact.email, location: contact.location },
   };
-  return <AskArka kb={kb} />;
+  return <AskArka kb={kb} name={profile?.full_name?.trim().split(/\s+/)[0] ?? ""} />;
 }

@@ -3,6 +3,7 @@ import { useActionState, useMemo, useState } from "react";
 import Turnstile from "@/components/Turnstile";
 import { registerDetails, registerPay, registerConfirm, type DetailsResult, type Receipt } from "@/app/actions/register";
 import { trackEvent as track } from "@/lib/analytics";
+import { BRANCHES } from "@/lib/branches";
 
 type Course = { id: string; slug: string; title: string; track: string; fee: number; mode: string };
 type RzpResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
@@ -22,7 +23,7 @@ const gstOn = (p: number) => Math.round((p * 18) / 100); // same as lib/register
 const STEPS = ["Details", "Course & Pay", "Receipt"];
 
 export default function Register({ prefill, tracks, courses, link, enabled, testMode, whatsapp }: {
-  prefill: { name: string; email: string; phone: string }; tracks: { slug: string; name: string }[]; courses: Course[];
+  prefill: { name: string; email: string; phone: string }; tracks: { slug: string; name: string; branch: string }[]; courses: Course[];
   link: { code: string; fee: number; paid: number; balance: number; min: number; due: string | null; courses: string[] } | null; enabled: boolean; testMode: boolean; whatsapp: string;
 }) {
   const [step, setStep] = useState(1);
@@ -33,6 +34,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
     return r;
   }, null);
 
+  const [branch, setBranch] = useState("");
   const [domain, setDomain] = useState("");
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
@@ -44,8 +46,11 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
 
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return courses.filter((c) => (!domain || c.track === domain) && words.every((w) => `${c.title} ${c.mode}`.toLowerCase().includes(w)));
-  }, [courses, domain, q]);
+    if (!branch && !words.length) return []; // pick a branch first (or search everything)
+    const inBranch = new Set(tracks.filter((t) => !branch || t.branch === branch).map((t) => t.slug));
+    return courses.filter((c) => inBranch.has(c.track) && (!domain || c.track === domain) && words.every((w) => `${c.title} ${c.mode}`.toLowerCase().includes(w)));
+  }, [courses, tracks, branch, domain, q]);
+  const domains = tracks.filter((t) => (!branch || t.branch === branch) && courses.some((c) => c.track === t.slug));
   const chosen = courses.filter((c) => picked.includes(c.id));
   const amt = Math.round(Number(amount) * 100) || 0;
   const amountErr = link && (amt < link.min ? `Minimum ${rs(link.min)}` : amt > link.balance ? `Maximum ${rs(link.balance)} (the balance)` : "");
@@ -129,9 +134,11 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
             </div>
           ) : (
             <div className="reg-full">
-              <div className="reg-head"><div><h2>2. Select course</h2><p className="muted">Choose a domain and pick one or more courses.</p></div><em>Selected: {picked.length}</em></div>
+              <div className="reg-head"><div><h2>2. Select course</h2><p className="muted">Choose your branch and the domain you&apos;re interested in, then pick one or more courses.</p></div><em>Selected: {picked.length}</em></div>
               <div className="reg-filters">
-                <select aria-label="Domain" value={domain} onChange={(e) => setDomain(e.target.value)}><option value="">All domains</option>{tracks.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}</select>
+                <select aria-label="Branch" value={branch} onChange={(e) => { setBranch(e.target.value); setDomain(""); }}><option value="">Choose your branch…</option>{BRANCHES.map((b) => <option key={b}>{b}</option>)}</select>
+                <select aria-label="Interested domain" value={domain} onChange={(e) => setDomain(e.target.value)} disabled={!domains.length}><option value="">{branch ? "All domains" : "Interested domain…"}</option>
+                  {BRANCHES.filter((b) => domains.some((t) => t.branch === b)).map((b) => <optgroup key={b} label={b}>{domains.filter((t) => t.branch === b).map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}</optgroup>)}</select>
                 <input type="search" aria-label="Search courses" placeholder="Search all courses…" value={q} onChange={(e) => setQ(e.target.value)} />
               </div>
               <div className="reg-list">{shown.length ? shown.map((c) => (
@@ -139,12 +146,14 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
                   <span><b>{c.title}</b><small>{tracks.find((t) => t.slug === c.track)?.name ?? ""}{c.mode ? ` · ${c.mode}` : ""} · {rs(c.fee * 100)}</small></span>
                   <input type="checkbox" checked={picked.includes(c.id)} onChange={() => toggle(c.id)} />
                 </label>
-              )) : <p className="muted">No courses match. Try another domain or search.</p>}</div>
-{chosen.length ? <label className="reg-amount">Enrollment fee (INR) *
+              )) : <p className="muted">{!branch && !q.trim() ? "Choose your branch to see its courses."
+                : branch && !domains.length ? <>Courses for {branch} are coming soon. {whatsapp ? <a className="link" href={whatsapp} target="_blank" rel="noopener">Talk to a counsellor</a> : "Talk to a counsellor"} about what&apos;s available.</>
+                : "No courses match. Try another domain or search."}</p>}</div>
+<label className="reg-amount">Enrollment fee (INR) *
                 <span className="muted" style={{ fontWeight: 400 }}>Enter the fee agreed during counselling. 18% GST is added on top.</span>
-                <span className="reg-phone"><b>₹</b><input type="number" inputMode="decimal" min={1} step="1" required value={fee} onChange={(e) => setFee(e.target.value)} placeholder={`e.g. ${(list / 100).toLocaleString("en-IN")}`} aria-label="Enrollment fee in rupees" /></span>
+                <span className="reg-phone"><b>₹</b><input type="number" inputMode="decimal" min={1} step="1" required value={fee} onChange={(e) => setFee(e.target.value)} placeholder={list ? `e.g. ${(list / 100).toLocaleString("en-IN")}` : "Fee agreed with your counsellor"} aria-label="Enrollment fee in rupees" /></span>
                 {below ? <small className="muted">Full course fee: {rs(list)}. You can pay part now: you&apos;re enrolled and get your login straight away, and the course unlocks once the remaining {rs(list - typed)} is paid.</small> : null}
-              </label> : null}
+              </label>
             </div>
           )}
 

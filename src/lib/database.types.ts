@@ -701,14 +701,14 @@ isOneToOne: false
                   ]
                 },"tracks": {
                   Row: {
-                    "image_url": string | null,"lede": string,"name": string,"slug": string,"sort_order": number
+                    "branch": string,"image_url": string | null,"lede": string,"name": string,"slug": string,"sort_order": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "image_url"?: string | null,"lede"?: string,"name": string,"slug": string,"sort_order"?: number
+                    "branch"?: string,"image_url"?: string | null,"lede"?: string,"name": string,"slug": string,"sort_order"?: number
                   }
                   Update: {
-                    "image_url"?: string | null,"lede"?: string,"name"?: string,"slug"?: string,"sort_order"?: number
+                    "branch"?: string,"image_url"?: string | null,"lede"?: string,"name"?: string,"slug"?: string,"sort_order"?: number
                   }
                   Relationships: [
                     

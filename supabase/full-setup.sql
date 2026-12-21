@@ -464,3 +464,8 @@ alter function public.touch_updated_at() set search_path = '';
 -- Note: is_admin / is_staff / is_editor / is_content_reader / is_enrolled / seats_taken stay
 -- executable on purpose: RLS policies call them as the visitor, and they only reveal facts
 -- about the caller (or public seat counts).
+
+-- ===== 20270101000000_track_branch.sql =====
+-- Each track (domain) belongs to a branch, used to group domains on the registration form.
+-- Existing tracks (Data Science, DevOps, …) are CSE / IT. Allowed values: src/lib/branches.ts.
+alter table public.tracks add column if not exists branch text not null default 'CSE / IT';

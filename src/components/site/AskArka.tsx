@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { trackEvent as track } from "@/lib/analytics";
 
 export type Kb = {
@@ -68,18 +68,51 @@ function answer(q: string, kb: Kb): Msg {
   return { from: "bot", text: "I'm not sure about that one. Our team can answer it quickly on WhatsApp, or you can search the site.", links: [wa, { label: "Search the site", href: `/search?q=${encodeURIComponent(q)}` }] };
 }
 
-export default function AskArka({ kb }: { kb: Kb }) {
+// A typed reply that looks like a name ("Priya", "my name is Rahul Kumar"), when we don't know the visitor's name yet.
+const nameIn = (t: string) => {
+  const n = t.replace(/^(hi|hello|hey)?[,! ]*(my name is|my name's|i am|i'm|this is|name)\s*[:-]?\s*/i, "").trim();
+  if (!/^[a-z][a-z.' -]{1,40}$/i.test(n) || n.split(/\s+/).length > 3 || n.toLowerCase().split(/\s+/).some((w) => STOP.has(w)) || has(n, "hi", "hello", "hey", "namaste", "fee", "batch", "course", "placement", "thank", "ok", "yes", "no")) return "";
+  const first = n.split(/\s+/)[0];
+  return first[0].toUpperCase() + first.slice(1).toLowerCase();
+};
+const KEY = "arka_name"; // ponytail: the visitor's first name stays in their own browser only, never sent anywhere
+const noop = () => () => {};
+const hello = (n: string) => `Hello ${n}! 👋 I'm Arka Bot. Ask me anything about our courses, fees, batches or placements.`;
+
+function Robot() {
+  return (
+    <svg className="bot" viewBox="0 0 64 64" aria-hidden="true">
+      <line x1="32" y1="5" x2="32" y2="13" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" /><circle className="bot-light" cx="32" cy="5" r="3.5" fill="#ffd23f" />
+      <rect x="8" y="22" width="5" height="11" rx="2.5" fill="#cfe0ff" /><rect x="51" y="22" width="5" height="11" rx="2.5" fill="#cfe0ff" />
+      <rect x="12" y="12" width="40" height="31" rx="11" fill="#fff" />
+      <rect x="17" y="18" width="30" height="19" rx="8" fill="#0b1f73" />
+      <circle className="bot-eye" cx="26" cy="26.5" r="3.4" fill="#5ee0ff" /><circle className="bot-eye" cx="38" cy="26.5" r="3.4" fill="#5ee0ff" />
+      <path d="M27 31.5q5 4 10 0" fill="none" stroke="#5ee0ff" strokeWidth="2" strokeLinecap="round" />
+      <rect x="21" y="45" width="22" height="15" rx="6" fill="#fff" /><circle cx="32" cy="52.5" r="3" fill="#ff5a7a" />
+      <path className="bot-arm" d="M43 49l9-8" stroke="#fff" strokeWidth="4" strokeLinecap="round" /><path d="M21 49l-7 6" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export default function AskArka({ kb, name: signedIn }: { kb: Kb; name: string }) {
   const [open, setOpen] = useState(false);
-  const [msgs, setMsgs] = useState<Msg[]>([{ from: "bot", text: "Hi! I'm the Arka helper. Ask me anything about our courses, fees, batches or placements." }]);
+  const saved = useSyncExternalStore(noop, () => localStorage.getItem(KEY) ?? "", () => "");
+  const [typed, setTyped] = useState("");
+  const name = signedIn || typed || saved;
+  const known = signedIn || (!typed && saved); // known before this chat: greet by name, else ask for it
+  const [later, setMsgs] = useState<Msg[]>([]);
+  const msgs: Msg[] = [{ from: "bot", text: known ? hello(known) : "Hello! 👋 I'm Arka Bot. What's your name?" }, ...later];
   const [q, setQ] = useState("");
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs, open]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [later, open]);
   const sent = useRef(0);
   const toggle = (to: boolean) => setOpen((o) => { if (o !== to) track(to ? "chat_open" : "chat_close", { message_count: sent.current }); return to; });
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && toggle(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
   const ask = (text: string, chip = false) => {
     const t = text.trim().slice(0, 300); if (!t) return;
-    const a = answer(t, kb);
+    const n = !name && !chip ? nameIn(t) : "";
+    if (n) { localStorage.setItem(KEY, n); setTyped(n); }
+    const a = n ? { from: "bot" as const, text: hello(n) } : answer(t, kb);
     // the question itself is not sent (it may hold a name or number); only whether it was a button and whether we could answer
     sent.current++;
     track("chat_message_sent", { message_count: sent.current, via: chip ? "button" : "typed", answered: !a.text.startsWith("I'm not sure"), topic: chip ? t : "" });
@@ -89,12 +122,12 @@ export default function AskArka({ kb }: { kb: Kb }) {
 
   return (
     <>
-      <button className="ask-fab" onClick={() => toggle(!open)} aria-expanded={open} aria-controls="ask-arka">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>{open ? "Close" : "Ask Arka"}
+      <button className="ask-fab" onClick={() => toggle(!open)} aria-expanded={open} aria-controls="ask-arka" aria-label={open ? "Close Arka Bot" : "Ask Arka Bot"}>
+        <Robot />{open ? null : <span className="ask-hi" aria-hidden="true">Hello {name || "there"}! 👋</span>}
       </button>
       {open ? (
-        <section id="ask-arka" className="ask-box" role="dialog" aria-label="Ask Arka helper">
-          <header><b>Ask Arka</b><span>Instant answers from our website</span><button onClick={() => toggle(false)} aria-label="Close helper">✕</button></header>
+        <section id="ask-arka" className="ask-box" role="dialog" aria-label="Arka Bot helper">
+          <header><b>🤖 Arka Bot</b><span>{name ? `Hi ${name}, instant answers from our website` : "Instant answers from our website"}</span><button onClick={() => toggle(false)} aria-label="Close helper">✕</button></header>
           <div className="ask-log" aria-live="polite">
             {msgs.map((m, i) => (
               <div key={i} className={`ask-msg ${m.from}`}><p>{m.text}</p>

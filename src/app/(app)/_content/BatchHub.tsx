@@ -9,6 +9,7 @@ import { Flash, PageTitle, paise } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import { firstName, waLink, waNumber } from "@/lib/templates";
 import { requestReviews } from "@/app/actions/reviews";
+import { allocateBatch } from "@/app/actions/admin";
 import { signId } from "@/lib/signed";
 import { siteUrl } from "@/lib/email";
 
@@ -44,6 +45,8 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
     const phones = active.map((r) => r.profiles?.phone).filter(Boolean).join(", ");
     const { data: reviewed } = isAdmin && ids.length ? await sb.from("testimonials").select("student_id, rating").eq("course_id", b.course_id).in("student_id", ids) : { data: [] };
     const reviewLink = (enrolmentId: string) => `${siteUrl()}/review/${signId("review", enrolmentId)}`;
+    // Students of this course not in this batch yet (no batch, or another batch): admins can allocate them here.
+    const { data: others } = isAdmin ? await sb.from("enrolments").select("id, batch_id, profiles(full_name, email, phone), batches(name)").eq("course_id", b.course_id).eq("status", "active").or(`batch_id.is.null,batch_id.neq.${id}`).order("created_at", { ascending: false }).limit(200) : { data: [] };
     body = (
       <>
         <section className="card mb-6 overflow-x-auto p-0">
@@ -73,6 +76,16 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
             })}</tbody></table>
           {!rows?.length ? <p className="muted p-5">No students in this batch yet. Pick this batch when you enrol a student or record their payment.</p> : null}
         </section>
+        {isAdmin && others?.length ? (
+          <form action={allocateBatch} className="card mb-6 text-sm">{bid}<input type="hidden" name="back" value={link("students")} />
+            <h2 className="font-bold text-navy">Allocate students to this batch</h2>
+            <p className="muted mb-3">{b.courses?.title} students who are not in this batch. Students without a batch are listed first.</p>
+            <ul className="mb-3 grid max-h-72 gap-1 overflow-y-auto sm:grid-cols-2">{[...others].sort((x, y) => Number(!!x.batch_id) - Number(!!y.batch_id)).map((e) => (
+              <li key={e.id}><label className="flex items-center gap-2"><input type="checkbox" name="enrolment_id" value={e.id} />
+                <span><b className="text-navy">{e.profiles?.full_name || e.profiles?.email}</b> <span className="muted">{e.batches ? `· now in ${e.batches.name}` : "· no batch"}</span></span></label></li>))}</ul>
+            <button className="btn">Allocate to {b.name}</button>
+          </form>
+        ) : null}
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="card text-sm"><h2 className="mb-2 font-bold text-navy">Certificates</h2>
             <p className="muted mb-3">Rule: at least <b>{minAttendance}%</b> attendance{held ? "" : " (no classes held yet)"} and every assignment approved. {b.ends_on ? <>Certificates are issued automatically the day after the batch ends ({b.ends_on}).</> : "Set an end date on the batch to issue them automatically."}</p>

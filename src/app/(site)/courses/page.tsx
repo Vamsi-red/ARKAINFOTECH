@@ -5,6 +5,7 @@ import { getCourses, getTracks, inr } from "@/lib/catalog";
 import { getContent } from "@/lib/content";
 import { Crumbs, Faqs, PhotoHead, SearchIcon, SecHead, TextTable } from "@/components/site/ui";
 import { CompareTable, Enquiry } from "@/components/site/sections";
+import { byBranch } from "@/lib/branches";
 
 export const metadata: Metadata = { title: "Courses", description: "Pick Data Science or DevOps, and learn self-paced or live with a mentor." };
 
@@ -21,10 +22,11 @@ export default async function Courses({ searchParams }: { searchParams: Promise<
       </PhotoHead>
       <TrackOnMount event="view_item_list" params={{ item_list_name: "all_courses", items: courses.map((c) => courseItem(c, trackName(c.track))) }} />
       <section className="pad wrap" id="programs">
-        <SecHead eyebrow="Special offer" title="Choose your track" />
+        <SecHead eyebrow="Special offer" title="Choose your domain" />
         <div className="cpd-layout">
           <aside className="cpd-side">
-            <div><h4>Track</h4>{tracks.map((t) => <label className="check" key={t.slug}><input type="checkbox" name="area" value={t.slug} /> {t.name}</label>)}</div>
+            {byBranch(tracks, courses).filter((b) => b.tracks.length).map((b) => (
+              <div key={b.slug}><h4>{b.name}</h4>{b.tracks.map((t) => <label className="check" key={t.slug}><input type="checkbox" name="area" value={t.slug} data-branch={b.slug} /> {t.name}</label>)}</div>))}
             <div><h4>Mode</h4>{modes.map((m) => <label className="check" key={m}><input type="checkbox" name="type" value={m} /> {m}</label>)}</div>
           </aside>
           <div>

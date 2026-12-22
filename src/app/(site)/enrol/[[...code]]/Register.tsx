@@ -136,9 +136,11 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
             <div className="reg-full">
               <div className="reg-head"><div><h2>2. Select course</h2><p className="muted">Choose your branch and the domain you&apos;re interested in, then pick one or more courses.</p></div><em>Selected: {picked.length}</em></div>
               <div className="reg-filters">
-                <select aria-label="Branch" value={branch} onChange={(e) => { setBranch(e.target.value); setDomain(""); }}><option value="">Choose your branch…</option>{BRANCHES.map((b) => <option key={b}>{b}</option>)}</select>
-                <select aria-label="Interested domain" value={domain} onChange={(e) => setDomain(e.target.value)} disabled={!domains.length}><option value="">{branch ? "All domains" : "Interested domain…"}</option>
-                  {BRANCHES.filter((b) => domains.some((t) => t.branch === b)).map((b) => <optgroup key={b} label={b}>{domains.filter((t) => t.branch === b).map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}</optgroup>)}</select>
+                <div className="reg-pills" role="group" aria-label="Your branch">{BRANCHES.map((b) => (
+                  <button type="button" key={b} aria-pressed={branch === b} className={branch === b ? "on" : ""} onClick={() => { setBranch(branch === b ? "" : b); setDomain(""); }}>{b}</button>))}</div>
+                {branch && domains.length ? <div className="reg-pills reg-chips" role="group" aria-label={`${branch} domains`}>
+                  <button type="button" aria-pressed={!domain} className={!domain ? "on" : ""} onClick={() => setDomain("")}>All {branch} domains</button>
+                  {domains.map((t) => <button type="button" key={t.slug} aria-pressed={domain === t.slug} className={domain === t.slug ? "on" : ""} onClick={() => setDomain(t.slug)}>{t.name}</button>)}</div> : null}
                 <input type="search" aria-label="Search courses" placeholder="Search all courses…" value={q} onChange={(e) => setQ(e.target.value)} />
               </div>
               <div className="reg-list">{shown.length ? shown.map((c) => (

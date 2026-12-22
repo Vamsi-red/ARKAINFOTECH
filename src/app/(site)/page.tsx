@@ -1,7 +1,9 @@
 import { getContent, waHello } from "@/lib/content";
-import { getCourses, getTracks, getTrainers, inr } from "@/lib/catalog";
+import { getCourses, getTracks, getTrainers } from "@/lib/catalog";
+import { byBranch } from "@/lib/branches";
+import { BranchIcon } from "@/components/site/Chrome";
 import { Features, Tiles, U, WaBtn, acc } from "@/components/site/ui";
-import { Placed, CourseCards, Cta, Enquiry, Partners, Recognitions, Stats, Testimonials, Trainers, UpcomingBatches } from "@/components/site/sections";
+import { Placed, Cta, Enquiry, Partners, Recognitions, Stats, Testimonials, Trainers, UpcomingBatches } from "@/components/site/sections";
 import { getPosts } from "@/lib/blog";
 import PostCard from "@/components/site/PostCard";
 
@@ -10,33 +12,36 @@ const ACCENTS = ["var(--plt)", "var(--cpd)", "var(--psc)", "var(--yellow)"];
 export default async function Home() {
   const [{ home, why, skills, contact }, tracks, courses, posts] = await Promise.all([getContent(), getTracks(), getCourses(), getPosts(3)]);
   const trainers = await getTrainers();
-  const slides = [
-    ...tracks.map((t) => ({ tab: t.name, label: t.name.includes(" ") ? t.name.split(" ").map((w) => w[0]).join("") : t.name, title: t.name, text: t.lede, href: `/${t.slug}`, cta: `Explore ${t.name}`, img: t.image_url || home.hero_image })),
-    { tab: "Mentor-Led", label: "Mentor", title: home.mentor_title, text: home.mentor_text, href: "/courses?mode=Mentor-Led", cta: "See mentor-led courses", img: "/images/mentor-led.webp" },
-    { tab: "Infotech", label: "Arka", title: home.hero_title, text: home.hero_text, href: "/courses", cta: "Explore courses", img: home.hero_image },
-  ];
-  const last = slides.length - 1;
-  const minFee = (mode: string) => Math.min(...courses.filter((c) => c.mode === mode).map((c) => c.fee));
+  const branches = byBranch(tracks, courses);
+  const domains = (b: (typeof branches)[number]) => {
+    const n = b.tracks.map((t) => t.name);
+    return n.length > 4 ? `${n.slice(0, 4).join(", ")} and ${n.length - 4} more` : n.join(", ").replace(/, ([^,]*)$/, " and $1");
+  };
+  // The intro slide shows first and has no tab; then one slide + tab per branch (CSE / IT, ECE, …).
+  const intro = { label: "Arka", title: home.hero_title, text: home.hero_text, href: "/courses", cta: "Explore courses", img: home.hero_image };
+  const slides = [intro, ...branches.map((b) => b.tracks.length
+    ? { label: b.name, title: b.full, text: `${domains(b)}: ${b.courses} course${b.courses === 1 ? "" : "s"}, self-paced or mentor-led.`, href: `/courses?branch=${b.slug}`, cta: `Explore ${b.name} courses`, img: b.tracks.find((t) => t.image_url)?.image_url || home.hero_image }
+    : { label: b.name, title: b.full, text: "Courses are coming soon. Talk to a counsellor about what's available for your branch.", href: waHello(contact), cta: "Ask a counsellor", img: home.hero_image })];
 
   return (
     <>
-      <h1 className="slide-label">{`Arka Infotech: ${tracks.length ? tracks.map((t) => t.name).join(", ").replace(/, ([^,]*)$/, " and $1") : "IT"} courses with live projects and internships`}</h1>
+      <h1 className="slide-label">{`Arka Infotech: ${branches.filter((b) => b.tracks.length).map((b) => b.name).join(", ").replace(/, ([^,]*)$/, " and $1") || "IT"} courses with live projects and internships`}</h1>
       <section className="hero">
         {slides.map((s, i) => (
-          <div className={`slide${i === last ? " on" : ""}`} key={i}>
+          <div className={`slide${i === 0 ? " on" : ""}`} key={i}>
             <img src={U(s.img, 2000)} alt="" />
             <div className="copy">
               <p className="slide-label">{s.label} ({i + 1} of {slides.length})</p>
               <h2>{s.title}</h2>
               <p>{s.text}</p>
-              <div className="btn-row"><a href={s.href} className="btn">{s.cta}</a>{i === last ? <WaBtn href={waHello(contact)} cls="white" /> : null}</div>
+              <div className="btn-row"><a href={s.href} className="btn">{s.cta}</a>{i === 0 ? <WaBtn href={waHello(contact)} cls="white" /> : null}</div>
             </div>
           </div>
         ))}
         <div className="tabs" role="radiogroup" aria-label="Hero slides">
-          {slides.map((s, i) => (
-            <button className={`tab${i === last ? " on" : ""}`} role="radio" aria-checked={i === last} key={i} style={acc(ACCENTS[i % 4])}>
-              <b>{s.label.toUpperCase()}</b><span>{s.tab}</span><i />
+          {branches.map((b, i) => (
+            <button className="tab" role="radio" aria-checked={false} key={b.slug} style={acc(ACCENTS[i % 4])}>
+              <b>{b.name.toUpperCase()}</b><span>{b.full}</span><i />
             </button>
           ))}
         </div>
@@ -46,30 +51,18 @@ export default async function Home() {
 
       <Features eyebrow="Why Arka" title="Practical skills, built for work." items={why} />
 
-      <section className="programs wrap">
-        {tracks.map((t) => (
-          <div className="prog" key={t.slug}>
-            <div className="pimg"><img data-par src={U(t.image_url || home.hero_image, 1400)} alt="" /></div>
-            <div className="rise"><p className="eyebrow">{t.name}</p><h3>{t.name}</h3><p>{t.lede}</p>
-              <ul>{courses.filter((c) => c.track === t.slug).map((c) => <li key={c.id}><a href={`/courses/${c.slug}`}>{c.title} · {inr(c.fee)}</a></li>)}</ul>
-              <a href={`/${t.slug}`} className="btn">Explore {t.name}</a></div>
-          </div>
-        ))}
-        {courses.length ? (
-          <div className="prog">
-            <div className="pimg"><img data-par src={U("/images/mentor-led.webp", 1400)} alt="" /></div>
-            <div className="rise"><p className="eyebrow">Special offer</p><h3>Self-Paced or Mentor-Led</h3>
-              <p>Both cover the same practical syllabus, live projects, and certificate. Self-Paced is flexible; Mentor-Led adds live classes and direct doubt clearing.</p>
-              <ul>
-                {["Self-Paced", "Mentor-Led"].filter((m) => courses.some((c) => c.mode === m)).map((m) => <li key={m}><a href={`/courses?mode=${m}`}>{m} · from {inr(minFee(m))}</a></li>)}
-                <li><a href="/courses#compare">Compare the two</a></li>
-              </ul>
-              <a href="/courses" className="btn">View all courses</a></div>
-          </div>
-        ) : null}
+      <section className="pad wrap branches">
+        <div className="sec-head"><p className="eyebrow">Programs</p><h2 className="h-sec reveal">Choose your branch</h2>
+          <p className="lede">Courses grouped by your branch of study. Pick yours to see its domains, then learn self-paced or live with a mentor.</p></div>
+        <div className="br-grid">{branches.map((b) => (
+          <article className="br-card rise" key={b.slug}>
+            <div className="br-top"><i><BranchIcon d={b.icon} /></i><div><h3>{b.name}</h3><p>{b.full}</p></div></div>
+            {b.tracks.length ? <>
+              <ul>{b.tracks.slice(0, 8).map((t) => <li key={t.slug}><a href={`/${t.slug}`}>{t.name}</a></li>)}{b.tracks.length > 8 ? <li><a href={`/courses?branch=${b.slug}`}>+{b.tracks.length - 8} more</a></li> : null}</ul>
+              <a className="link" href={`/courses?branch=${b.slug}`}>{b.courses} course{b.courses === 1 ? "" : "s"} →</a></>
+              : <><p className="muted">Courses coming soon.</p><a className="link" href={waHello(contact)} target="_blank" rel="noopener">Ask a counsellor →</a></>}
+          </article>))}</div>
       </section>
-
-      <CourseCards />
 
       <UpcomingBatches />
 

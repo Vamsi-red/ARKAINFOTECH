@@ -1,7 +1,8 @@
 import { getContent, waHello } from "@/lib/content";
-import { getPlacements, getCourses, getTracks, getTrainers, inr } from "@/lib/catalog";
+import { getPlacements, getCourses, getTracks, getTrainers, inr, type Track } from "@/lib/catalog";
 import { getSession } from "@/lib/auth";
-import { Arr, SearchIcon, acc } from "./ui";
+import { Arr, SearchIcon, U, acc } from "./ui";
+import { byBranch } from "@/lib/branches";
 
 const chev = <svg className="chev-r" width="16" height="16" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>;
 const ACCENTS = ["var(--plt)", "var(--cpd)", "var(--psc)"];
@@ -36,9 +37,29 @@ function Panel({ id, title, sub, cols, featured, cta }: { id: string; title: str
   );
 }
 
+export const BranchIcon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+
+// One branch (CSE / IT, ECE, …): its domains as cards, each linking to the domain page.
+function BranchPanel({ b, wa }: { b: ReturnType<typeof byBranch<Track>>[number]; wa: string }) {
+  return (
+    <section className="mpanel bpanel" id={`p-${b.slug}`} aria-label={`${b.name} programs`}>
+      <button className="back" type="button">← Back</button>
+      <div className="bp-head"><h3>{b.name} programs</h3>{b.courses ? <a href={`/courses?branch=${b.slug}`}>{b.courses} course{b.courses === 1 ? "" : "s"}</a> : null}</div>
+      {b.tracks.length ? (
+        <div className="bp-list">{b.tracks.map((t) => (
+          <a key={t.slug} href={`/${t.slug}`} className="bp-card">
+            {t.image_url ? <img src={U(t.image_url, 120)} alt="" loading="lazy" /> : <span className="bp-ini">{t.name.slice(0, 2)}</span>}
+            <span><b>{t.name}</b><small>{t.lede}</small></span>{chev}
+          </a>))}</div>
+      ) : <div className="bp-empty"><p>{b.full} courses are coming soon.</p><a className="mp-cta" href={wa} target="_blank" rel="noopener">Ask a counsellor <Arr /></a></div>}
+    </section>
+  );
+}
+
 export async function Header() {
   const [{ contact }, tracks, courses, { user, profile }, placed, trainers] = await Promise.all([getContent(), getTracks(), getCourses(), getSession(), getPlacements(), getTrainers()]);
   const modes = [...new Set(courses.map((c) => c.mode))];
+  const branches = byBranch(tracks, courses);
   const account = user ? (profile?.role === "admin" ? ["/admin", "Admin"] : profile?.role === "manager" ? ["/manager", "Manager"] : profile?.role === "counsellor" ? ["/sales", "Sales"] : profile?.role === "trainer" ? ["/trainer", "Trainer"] : ["/portal", "My account"]) : ["/login", "Login"];
   return (
     <>
@@ -73,23 +94,15 @@ export async function Header() {
       <div className="menu" role="dialog" aria-label="Main menu">
         <nav className="mrail" aria-label="Main navigation">
           <div className="rail-list">
-            {tracks.map((t, i) => <button type="button" className="ri" key={t.slug} data-panel={`p-${t.slug}`} style={acc(ACCENTS[i % 3])}>{t.name} {chev}</button>)}
-            <button type="button" className="ri" data-panel="p-modes" style={acc(ACCENTS[tracks.length % 3])}>Learning modes {chev}</button>
+            {branches.map((b) => <button type="button" className="ri rb" key={b.slug} data-panel={`p-${b.slug}`} style={acc("#eaf1ff")}><i><BranchIcon d={b.icon} /></i><span><b>{b.name}</b><small>{b.full}</small></span>{chev}</button>)}
+            <button type="button" className="ri" data-panel="p-modes" style={acc(ACCENTS[0])}>Learning modes {chev}</button>
             <a href="/courses">All courses</a>{placed.length ? <a href="/placements">Placements</a> : null}{trainers.length ? <a href="/trainers">Trainers</a> : null}<a href="/about">About us</a><a href="/blog">Blog</a><a href="/careers">Careers</a><a href="/contact">Contact</a><a href="/faqs">FAQs</a>
             <a href={account[0]}>{account[1]}</a>
           </div>
           <a className="hub-card" href="/courses"><img src="/images/menu-card.webp" alt="" /><b>Explore courses <Arr /></b></a>
         </nav>
         <div className="mpanels" style={acc("var(--plt)")}>
-          {tracks.map((t) => {
-            const list = courses.filter((c) => c.track === t.slug);
-            const skills = [...new Set(list.flatMap((c) => c.skills))];
-            return (
-              <Panel key={t.slug} id={`p-${t.slug}`} title={t.name} sub={t.lede}
-                cols={[["Courses", list.map((c) => [`/courses/${c.slug}`, `${c.title} · ${inr(c.fee)}`])], ["Skills you learn", skills.map((s) => [`/${t.slug}`, s])]]}
-                featured={[["/courses#compare", "Self-Paced vs Mentor-Led"], ["/faqs", "Quick answers"]]} cta={[`/${t.slug}`, `Explore ${t.name}`]} />
-            );
-          })}
+          {branches.map((b) => <BranchPanel key={b.slug} b={b} wa={waHello(contact)} />)}
           <Panel id="p-modes" title="Learning modes" sub="Same syllabus, projects and certificate. Pick the pace that suits you."
             cols={modes.map((m) => {
               const list = courses.filter((c) => c.mode === m);
@@ -103,7 +116,8 @@ export async function Header() {
 }
 
 export async function Footer() {
-  const [{ brand, contact }, tracks, placed, trainers] = await Promise.all([getContent(), getTracks(), getPlacements(), getTrainers()]);
+  const [{ brand, contact }, tracks, courses, placed, trainers] = await Promise.all([getContent(), getTracks(), getCourses(), getPlacements(), getTrainers()]);
+  const branches = byBranch(tracks, courses).filter((b) => b.tracks.length);
   return (
     <>
       <div className="foot-wrap">
@@ -117,7 +131,7 @@ export async function Footer() {
                 <rect width="24" height="24" rx="6" fill="url(#ig-g)" /><rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="#fff" strokeWidth="1.8" /><circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" strokeWidth="1.8" /><circle cx="16.3" cy="7.7" r="1.1" fill="#fff" /></svg></a> : null}
               <a href={waHello(contact)} target="_blank" rel="noopener" aria-label="WhatsApp" className="wa"><svg><use href="#wa" /></svg></a>
             </div></div>
-          <div className="fcol"><h5>LINKS</h5><a href="/">Home</a><a href="/courses">Courses</a>{tracks.map((t) => <a key={t.slug} href={`/${t.slug}`}>{t.name}</a>)}{placed.length ? <a href="/placements">Placements</a> : null}{trainers.length ? <a href="/trainers">Trainers</a> : null}<a href="/about">About us</a><a href="/blog">Blog</a><a href="/careers">Careers</a><a href="/contact">Contact</a><a href="/faqs">FAQs</a></div>
+          <div className="fcol"><h5>LINKS</h5><a href="/">Home</a><a href="/courses">Courses</a>{branches.map((b) => <a key={b.slug} href={`/courses?branch=${b.slug}`}>{b.name} courses</a>)}{placed.length ? <a href="/placements">Placements</a> : null}{trainers.length ? <a href="/trainers">Trainers</a> : null}<a href="/about">About us</a><a href="/blog">Blog</a><a href="/careers">Careers</a><a href="/contact">Contact</a><a href="/faqs">FAQs</a></div>
           <div className="fcol"><h5>STUDENTS</h5><a href="/login">Student login</a><a href="/register">Create account</a><a href="/portal">My courses</a><a href="/login?next=/admin">Admin login</a><a href="/privacy">Privacy Policy</a><a href="/disclaimer">Disclaimer</a></div>
           <div className="fcol"><h5>CONTACT</h5><a href={`mailto:${contact.email}`}>{contact.email}</a><a href={`tel:+91${contact.phone}`}>{contact.phone}</a><a>{contact.location}</a></div>
         </div><div className="legal">
@@ -125,10 +139,6 @@ export async function Footer() {
           <p>{brand.tagline}</p>
         </div></footer>
       </div>
-      <nav className="quick" aria-label="Quick links">
-        {tracks.map((t) => <a key={t.slug} href={`/${t.slug}`}>{t.name.toUpperCase()} <Arr /></a>)}
-        <a href="/courses">BUY A COURSE <Arr /></a>
-      </nav>
     </>
   );
 }

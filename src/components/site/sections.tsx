@@ -29,7 +29,7 @@ export async function Placed() {
     <section className="pad-s wrap placed">
       <div className="sec-head"><p className="eyebrow">Outcomes</p><h2 className="h-sec reveal">Where our students work</h2>
         <p className="lede">{data.length} student{data.length === 1 ? "" : "s"} placed in jobs and internships at {companies.length} compan{companies.length === 1 ? "y" : "ies"}.</p></div>
-      <CompanyChips list={companies} />
+      <CompanyChips list={companies} slide />
       <PlacedCards list={data.slice(0, 8)} />
       <p style={{ marginTop: 24 }}><a className="link" href="/placements">See all placements →</a></p>
     </section>
@@ -43,8 +43,11 @@ export const companyList = (list: Placement[]) => {
   for (const p of list) { const k = p.company.trim().toLowerCase(), c = m.get(k); if (!c) m.set(k, { name: p.company.trim(), logo: p.company_logo_url }); else if (!c.logo) c.logo = p.company_logo_url; }
   return [...m.values()];
 };
-export function CompanyChips({ list }: { list: ReturnType<typeof companyList> }) {
-  return <ul className="placed-companies">{list.map((c) => <li key={c.name} title={c.name}>{c.logo ? <img src={c.logo} alt={c.name} loading="lazy" /> : c.name}</li>)}</ul>;
+// slide: an endless sliding row (pauses on hover) once there are 4+ companies.
+export function CompanyChips({ list, slide }: { list: ReturnType<typeof companyList>; slide?: boolean }) {
+  const chips = (copy?: boolean) => list.map((c) => <li key={c.name + (copy ? "-copy" : "")} title={c.name} aria-hidden={copy || undefined}>{c.logo ? <img src={c.logo} alt={copy ? "" : c.name} loading="lazy" /> : c.name}</li>);
+  if (!slide || list.length < 4) return <ul className="placed-companies">{chips()}</ul>;
+  return <div className="mq co-mq" aria-label="Companies our students work at"><ul className="mq-track placed-companies" style={{ ["--mq-time" as string]: `${Math.max(24, list.length * 4)}s` }}>{chips()}{chips(true)}</ul></div>;
 }
 
 export function PlacedCards({ list }: { list: Awaited<ReturnType<typeof getPlacements>> }) {
@@ -141,11 +144,13 @@ export async function Recognitions() {
         <p className="recog-pill"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5zm-1.2 14-3.6-3.6 1.4-1.4 2.2 2.2 5-5 1.4 1.4z" /></svg>Recognised by</p>
         <h2 className="recog-title reveal">{parts.length > 1 ? parts.map((p, i) => <span key={i} className={i === 1 ? "hl" : undefined}>{p}{i < parts.length - 1 ? " " : ""}</span>) : title}</h2>
         <div className="recog-row">
-          {recognitions.map((r) => {
+          {recognitions.map((r, i) => {
             const card = <><img src={U(r.logo, 400)} alt={r.name} loading="lazy" /><span className="sr">{r.name}</span></>;
+            const k = i - (recognitions.length - 1) / 2; // 0 = middle card, negative = left of it, positive = right
+            const style = { ["--k" as string]: k, zIndex: 10 - Math.ceil(Math.abs(k)) };
             return r.link
-              ? <a key={r.name + r.logo} className="recog-card rise" href={r.link} target="_blank" rel="noopener" title={`Verify ${r.name}`}>{card}</a>
-              : <div key={r.name + r.logo} className="recog-card rise" title={r.name}>{card}</div>;
+              ? <a key={r.name + r.logo} className="recog-card" style={style} href={r.link} target="_blank" rel="noopener" title={`Verify ${r.name}`}>{card}</a>
+              : <div key={r.name + r.logo} className="recog-card" style={style} title={r.name}>{card}</div>;
           })}
         </div>
       </div>
@@ -154,7 +159,7 @@ export async function Recognitions() {
 }
 
 // "Our partners" logo strip near the bottom of the home page (Website content → Partners). Hidden until partners are added.
-// More than 5 logos scroll slowly (pauses on hover); fewer sit in a centred row.
+// More than 3 logos scroll slowly (pauses on hover); fewer sit in a centred row.
 export async function Partners() {
   const { partners, home } = await getContent();
   if (!partners.length) return null;
@@ -164,7 +169,7 @@ export async function Partners() {
       ? <a key={k} className="partner" href={p.link} target="_blank" rel="noopener" title={p.name}>{inner}</a>
       : <div key={k} className="partner" title={p.name}>{inner}</div>;
   };
-  const scroll = partners.length > 5;
+  const scroll = partners.length > 3;
   return (
     <section className="partners pad-s">
       <div className="wrap sec-head"><p className="eyebrow">Partners</p><h2 className="h-sec reveal">{home.partners_title || "Our partners"}</h2>

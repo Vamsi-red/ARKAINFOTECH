@@ -265,6 +265,25 @@ export async function enrolStudent(form: FormData) {
   if (error) back(here, error.message, "error");
   back(here, "Student enrolled.");
 }
+// Put enrolments into a batch (or take them out with an empty batch). Only enrolments of the batch's own course move.
+export async function allocateBatch(form: FormData) {
+  await requireAdminWrite();
+  const here = safeNext(str(form, "back")) || "/admin/batches";
+  const ids = form.getAll("enrolment_id").map(String).filter((x) => /^[0-9a-f-]{36}$/.test(x));
+  const batch = str(form, "batch_id") || null;
+  if (!ids.length) back(here, "Tick at least one student", "error");
+  const sb = await createClient();
+  let q = sb.from("enrolments").update({ batch_id: batch }).in("id", ids);
+  if (batch) {
+    const { data: b } = await sb.from("batches").select("course_id").eq("id", batch).maybeSingle();
+    if (!b) back(here, "Batch not found", "error");
+    q = q.eq("course_id", b!.course_id);
+  }
+  const { data, error } = await q.select("id");
+  if (error) back(here, error.message, "error");
+  revalidatePath("/admin", "layout");
+  back(here, batch ? `${data?.length ?? 0} student${data?.length === 1 ? "" : "s"} allocated to the batch.` : "Removed from the batch.");
+}
 export async function setEnrolmentStatus(form: FormData) {
   await requireAdminWrite();
   const status = str(form, "status") === "active" ? "active" : "revoked";

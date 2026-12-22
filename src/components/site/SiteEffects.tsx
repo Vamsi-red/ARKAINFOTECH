@@ -100,18 +100,25 @@ function init() {
   };
   addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
+  /* ---------- "Recognised by": logos stacked in the middle spread out as the row scrolls in (CSS reads --p) ---------- */
+  const recog = $(".recog-row");
+  if (recog) {
+    const spread = () => { const top = recog.getBoundingClientRect().top; recog.style.setProperty("--p", Math.min(1, Math.max(0, (innerHeight - top) / (innerHeight * 0.6))).toFixed(3)); };
+    addEventListener("scroll", spread, { passive: true }); addEventListener("resize", spread); spread();
+  }
+
   /* ---------- home hero slider ---------- */
   const hero = $(".hero");
   if (hero) {
-    const slides = $$(".slide", hero), tabs = $$(".tab", hero);
+    const slides = $$(".slide", hero), tabs = $$(".tab", hero), off = slides.length - tabs.length; // leading slides with no tab (the intro)
     let cur = 0, timer: ReturnType<typeof setTimeout>;
     const go = (i: number) => {
       cur = (i + slides.length) % slides.length;
       slides.forEach((s, k) => s.classList.toggle("on", k === cur));
-      tabs.forEach((t, k) => { t.classList.remove("on"); void t.offsetWidth; t.classList.toggle("on", k === cur); t.setAttribute("aria-checked", String(k === cur)); });
+      tabs.forEach((t, k) => { t.classList.remove("on"); void t.offsetWidth; t.classList.toggle("on", k + off === cur); t.setAttribute("aria-checked", String(k + off === cur)); });
       clearTimeout(timer); timer = setTimeout(() => go(cur + 1), 7000);
     };
-    tabs.forEach((t, k) => (t.onclick = () => go(k)));
+    tabs.forEach((t, k) => (t.onclick = () => go(k + off)));
     go(Math.max(0, slides.findIndex((s) => s.classList.contains("on"))));
   }
 
@@ -170,6 +177,7 @@ function init() {
     const q = $<HTMLInputElement>(".search-in input", box)!, items = $$(".cpd", box), count = $(".count", box)!;
     const params = new URLSearchParams(location.search);
     for (const k of ["track", "mode"]) { const v = params.get(k); if (v) $$<HTMLInputElement>(`input[value="${CSS.escape(v)}"]`, box).forEach((c) => (c.checked = true)); }
+    const br = params.get("branch"); if (br) $$<HTMLInputElement>(`input[data-branch="${CSS.escape(br)}"]`, box).forEach((c) => (c.checked = true));
     if (params.get("q")) q.value = params.get("q")!;
     const render = () => {
       const areas = $$<HTMLInputElement>("input[name=area]:checked", box).map((c) => c.value);

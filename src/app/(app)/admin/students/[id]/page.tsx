@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { enrolStudent, setEnrolmentStatus, updateStudent } from "@/app/actions/admin";
+import { allocateBatch, enrolStudent, setEnrolmentStatus, updateStudent } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
 import RecordPayment from "./RecordPayment";
 import Confirm from "@/components/app/Confirm";
@@ -52,7 +52,12 @@ export default async function Student({ params, searchParams }: { params: Promis
             <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
               <div><p className="font-medium">{e.courses?.title}{e.batches ? <span className="muted"> · {e.batches.name}</span> : null}</p><p className="muted">{e.source === "manual" ? "Added manually" : "Paid online"} · {when(e.created_at)}</p>
                 {progressFor.get(e.id) ? (() => { const p = progressFor.get(e.id)!; return <p className="mt-1 text-xs text-slate-600"><a className="underline" href={`/admin/batches/${e.batch_id}`}>Progress {p.completion}%</a> · attendance {p.attendance === null ? "-" : `${p.attendance}%`} · assignments {p.approved}/{p.total}{p.missedTwo ? <b className="ml-1 text-red-600">· missed last 2 classes</b> : null}</p>; })() : null}</div>
-              <div className="flex items-center gap-3"><Status s={e.status} />
+              <div className="flex flex-wrap items-center gap-3">
+                {(() => { const bs = (courses ?? []).find((c) => c.id === e.course_id)?.batches ?? []; return bs.length ? (
+                  <form action={allocateBatch} className="flex items-center gap-1"><input type="hidden" name="enrolment_id" value={e.id} /><input type="hidden" name="back" value={`/admin/students/${s.id}`} />
+                    <select className="input py-1 text-sm" name="batch_id" defaultValue={e.batch_id ?? ""} aria-label={`Batch for ${e.courses?.title}`}><option value="">No batch</option>{bs.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.starts_on})</option>)}</select>
+                    <button className="text-sm underline">Allocate</button></form>) : null; })()}
+                <Status s={e.status} />
                 <form action={setEnrolmentStatus}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="student_id" value={s.id} />
                   <input type="hidden" name="status" value={e.status === "active" ? "revoked" : "active"} />
                   <button className="text-sm underline">{e.status === "active" ? "Remove access" : "Restore access"}</button></form></div>

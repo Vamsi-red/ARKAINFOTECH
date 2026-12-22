@@ -16,12 +16,15 @@ export async function markOrderPaid(orderId: string, paymentId: string, method?:
     console.error(`payment ${pay.id}: amount mismatch (${amountPaise} vs ${pay.amount}), not enrolling`);
     return null;
   }
-  const firstTime = pay.status !== "paid";
-  if (firstTime) {
-    await db.from("payments").update({
+  // Only the call whose update flips the status counts as first: the checkout callback and the webhook often
+  // arrive together, and both reading "not paid" used to send every email (and two different login passwords) twice.
+  let firstTime = false;
+  if (pay.status !== "paid") {
+    const { data: flipped } = await db.from("payments").update({
       status: "paid", razorpay_payment_id: paymentId, method: method ?? pay.method, credited_to: await creditFor(pay.student_id, pay.link_code),
       paid_at: new Date().toISOString(), error_code: null, error_description: null,
-    }).eq("id", pay.id);
+    }).eq("id", pay.id).neq("status", "paid").select("id");
+    firstTime = !!flipped?.length;
   }
   const courses = pay.course_ids?.length ? pay.course_ids : [pay.course_id]; // /enrol can pay for several at once
   // Link payments can be part payments: enrol only once the link's whole fee is paid.

@@ -80,8 +80,7 @@ export async function registerPay(input: { ticket: string; name: string; email: 
     base = list = amt;
   }
   else {
-    // the fee agreed in counselling, typed by the student (before GST). Below the listed fee it's paid
-    // but only enrols once admin / a team lead / their salesperson approves it.
+    // the fee agreed in counselling, typed by the student (before GST)
     list = picked.reduce((a, c) => a + c.fee * 100, 0);
     base = Math.round(Number(input.fee ?? list / 100) * 100);
     if (!(base >= 100)) return { ok: false, error: "Please enter the enrollment fee agreed with your counsellor." };

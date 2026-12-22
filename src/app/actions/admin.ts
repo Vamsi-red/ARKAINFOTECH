@@ -72,16 +72,10 @@ export async function deleteMedia(form: FormData) {
 
 /* ---------------- courses ---------------- */
 // A course can only go live with these. Existing published courses aren't touched; this guards the switch to published.
-async function publishBlockers(sb: Awaited<ReturnType<typeof createClient>>, id: string | null, f?: { duration: string; modules: number; trainers: number }) {
-  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
-  const [{ data: c }, { data: batches }, { count: linked }] = id ? await Promise.all([
-    sb.from("courses").select("duration, syllabus").eq("id", id).maybeSingle(),
-    sb.from("batches").select("trainer_id").eq("course_id", id).eq("published", true).gte("starts_on", today),
-    sb.from("course_trainers").select("trainer_id", { count: "exact", head: true }).eq("course_id", id),
-  ]) : [{ data: null }, { data: [] }, { count: 0 }];
+async function publishBlockers(sb: Awaited<ReturnType<typeof createClient>>, id: string | null, f?: { duration: string; modules: number }) {
+  const { data: c } = id && !f ? await sb.from("courses").select("duration, syllabus").eq("id", id).maybeSingle() : { data: null };
   const duration = f ? f.duration : c?.duration ?? "", modules = f ? f.modules : Array.isArray(c?.syllabus) ? c.syllabus.length : 0;
-  const trainers = (f ? f.trainers : linked ?? 0) + (batches ?? []).filter((b) => b.trainer_id).length;
-  return ([!duration && "duration", !modules && "syllabus", !trainers && "trainer", !batches?.length && "batch"].filter(Boolean)) as PublishKey[];
+  return ([!duration && "duration", !modules && "syllabus"].filter(Boolean)) as PublishKey[];
 }
 // Blocked publish → page shows the checklist pop-up (see _content/PublishBlocked.tsx).
 const blockedUrl = (path: string, id: string, missing: PublishKey[], extra = "") => `${path.split("#")[0]}${path.includes("?") ? "&" : "?"}blocked=${id}&missing=${missing.join(",")}${extra}`;
@@ -135,7 +129,7 @@ export async function saveCourse(form: FormData) {
   if (row.published) {
     const was = id ? (await sb.from("courses").select("published").eq("id", id).maybeSingle()).data?.published : false;
     if (!was) {
-      blocked = await publishBlockers(sb, id || null, { duration: v.duration, modules: (row.syllabus as unknown[]).length, trainers: form.getAll("trainers").length });
+      blocked = await publishBlockers(sb, id || null, { duration: v.duration, modules: (row.syllabus as unknown[]).length });
       if (blocked.length) row.published = false;
     }
   }

@@ -25,7 +25,6 @@ export default function PublishBlocked({ base, course, missing, closeHref, saved
             </li>
           );
         })}</ul>
-        {missing.includes("trainer") ? <p className="muted mt-3 text-xs">Trainer profiles live on the <a className="underline" href={`${base}/trainers`}>Trainers</a> page; trainer accounts are picked on each batch.</p> : null}
         <div className="mt-5 flex justify-end"><a className="btn-ghost" href={closeHref}>Close</a></div>
       </div>
     </div>

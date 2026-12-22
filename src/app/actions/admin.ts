@@ -11,7 +11,6 @@ import { mediaUsage, usedBy } from "@/lib/media";
 import { markLeadsWon, notifyWaitlist } from "@/lib/hot-lead";
 import { uniqueSlug } from "@/lib/slug";
 import { branchOf } from "@/lib/branches";
-import type { PublishKey } from "@/lib/publish-check";
 import type { TablesInsert } from "@/lib/database.types";
 
 // Redirect back with a flash message; the query goes before any #anchor.
@@ -71,14 +70,6 @@ export async function deleteMedia(form: FormData) {
 }
 
 /* ---------------- courses ---------------- */
-// A course can only go live with these. Existing published courses aren't touched; this guards the switch to published.
-async function publishBlockers(sb: Awaited<ReturnType<typeof createClient>>, id: string | null, f?: { duration: string; modules: number }) {
-  const { data: c } = id && !f ? await sb.from("courses").select("duration, syllabus").eq("id", id).maybeSingle() : { data: null };
-  const duration = f ? f.duration : c?.duration ?? "", modules = f ? f.modules : Array.isArray(c?.syllabus) ? c.syllabus.length : 0;
-  return ([!duration && "duration", !modules && "syllabus"].filter(Boolean)) as PublishKey[];
-}
-// Blocked publish → page shows the checklist pop-up (see _content/PublishBlocked.tsx).
-const blockedUrl = (path: string, id: string, missing: PublishKey[], extra = "") => `${path.split("#")[0]}${path.includes("?") ? "&" : "?"}blocked=${id}&missing=${missing.join(",")}${extra}`;
 
 const courseSchema = z.object({
   title: z.string().min(2, "Title is required").max(160),
@@ -124,15 +115,7 @@ export async function saveCourse(form: FormData) {
   const pdf = str(form, "syllabus_pdf_url");
   if (!isOurPublicFile(pdf)) back(here, "Upload the syllabus PDF with the upload button", "error");
   row.syllabus_pdf_url = form.get("remove_pdf") === "on" ? null : pdf || null;
-  // publish gate: only when switching a draft (or a new course) to published; edits are saved as a draft instead of lost
-  let blocked: PublishKey[] = [];
-  if (row.published) {
-    const was = id ? (await sb.from("courses").select("published").eq("id", id).maybeSingle()).data?.published : false;
-    if (!was) {
-      blocked = await publishBlockers(sb, id || null, { duration: v.duration, modules: (row.syllabus as unknown[]).length });
-      if (blocked.length) row.published = false;
-    }
-  }
+  // ponytail: no publish rules for now (any course can go live); the old checklist is in git history (publish-check.ts) if wanted back
 
   const { data, error } = id
     ? await sb.from("courses").update(row).eq("id", id).select("id").single()
@@ -143,7 +126,6 @@ export async function saveCourse(form: FormData) {
   await sb.from("course_trainers").delete().eq("course_id", data!.id);
   if (trainerIds.length) await sb.from("course_trainers").insert(trainerIds.map((t) => ({ course_id: data!.id, trainer_id: t })));
   revalidatePath("/", "layout");
-  if (blocked.length) redirect(blockedUrl(`${area(form)}/courses/${data!.id}`, data!.id, blocked, "&saved=1"));
   back(`${area(form)}/courses/${data!.id}`, (id ? "Course saved." : "Course created.") + (v.slug !== wantedSlug ? ` The address /courses/${wantedSlug} was taken, so it's /courses/${v.slug}.` : ""));
 }
 
@@ -151,10 +133,6 @@ export async function setPublished(form: FormData) {
   await requireEditorWrite();
   const sb = await createClient();
   const published = form.get("published") === "true";
-  if (published) {
-    const blocked = await publishBlockers(sb, str(form, "id"));
-    if (blocked.length) redirect(blockedUrl(safeNext(str(form, "back"), `${area(form)}/courses`), str(form, "id"), blocked));
-  }
   await sb.from("courses").update({ published }).eq("id", str(form, "id"));
   revalidatePath("/", "layout");
   back(safeNext(str(form, "back"), `${area(form)}/courses`), published ? "Course published." : "Course unpublished.");

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { addManager, removeManager, saveAssignment } from "@/app/actions/admin";
+import Link from "next/link";
+import { addManager, deleteDepartment, removeManager, saveAssignment, saveDepartment } from "@/app/actions/admin";
 import { setMemberFlags } from "@/app/actions/sales";
 import { getAssignment } from "@/lib/assign";
 import { Flash, PageTitle, Status, day } from "@/components/app/ui";
@@ -15,11 +16,13 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
   await requireAdmin();
   const sp = await searchParams;
   const sb = await createClient();
-  const [{ data: staff }, { data: courses }, assign] = await Promise.all([
-    sb.from("profiles").select("id, full_name, email, role, created_at, sales_level, reports_to, on_leave").in("role", ["admin", "manager", "counsellor", "trainer"]).order("role").order("created_at"),
+  const [{ data: staff }, { data: courses }, assign, { data: depts }] = await Promise.all([
+    sb.from("profiles").select("id, full_name, email, role, created_at, sales_level, reports_to, on_leave, employee_code, department_id, designation, joined_on").in("role", ["admin", "manager", "counsellor", "trainer"]).order("role").order("created_at"),
     sb.from("courses").select("id, title").eq("published", true).order("sort_order"),
     getAssignment(true),
+    sb.from("departments").select("id, name, head_id").order("sort_order").order("name"),
   ]);
+  const deptName = (id: string | null) => depts?.find((d) => d.id === id)?.name;
   const receivers = (staff ?? []).filter((s) => s.role === "admin" || s.role === "counsellor");
   const sales = (staff ?? []).filter((s) => s.role === "counsellor");
   const nameOf = (id: string | null) => { const p = sales.find((x) => x.id === id); return p ? p.full_name || p.email : "Admin"; };
@@ -34,13 +37,32 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
         <p className="muted w-full">They need an account first: send them <b>/register</b> (or they can sign in with Google once), then add their email here.</p>
       </form>
       <div className="card mb-8 overflow-x-auto p-0"><table className="table">
-        <thead><tr><th>Name</th><th>Role</th><th>Since</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>ID</th><th>Department</th><th>Role</th><th>Joined</th><th></th></tr></thead>
         <tbody>{(staff ?? []).map((s) => (
-          <tr key={s.id}><td><p className="font-semibold">{s.full_name || "-"}</p><p className="muted">{s.email}</p></td>
+          <tr key={s.id}><td><Link href={`/admin/team/${s.id}`} className="font-semibold text-navy hover:underline">{s.full_name || "-"}</Link><p className="muted">{s.email}</p></td>
+            <td className="whitespace-nowrap text-sm">{s.employee_code ?? "-"}</td>
+            <td className="text-sm">{deptName(s.department_id) ?? "-"}{s.designation ? <p className="text-xs text-slate-500">{s.designation}</p> : null}</td>
             <td><Status s={ROLE_TONE[s.role] ?? "new"} label={s.role === "counsellor" ? "sales" : s.role} />
-              {s.role === "counsellor" ? <p className="mt-1 text-xs text-slate-500">{LEVELS[levelOf(s.sales_level)]} · reports to {nameOf(s.reports_to)}{s.on_leave ? " · On leave" : ""}</p> : null}</td><td>{day(s.created_at)}</td>
-            <td>{s.role !== "admin" ? <form action={removeManager}><input type="hidden" name="id" value={s.id} /><Confirm message={`Remove ${s.email} from the team? They become a normal student account.`} className="text-sm text-red-600 underline">Remove</Confirm></form> : null}</td></tr>
+              {s.role === "counsellor" ? <p className="mt-1 text-xs text-slate-500">{LEVELS[levelOf(s.sales_level)]} · reports to {nameOf(s.reports_to)}{s.on_leave ? " · On leave" : ""}</p> : null}</td><td className="whitespace-nowrap">{day(s.joined_on ?? s.created_at)}</td>
+            <td className="space-y-1 text-sm"><Link href={`/admin/team/${s.id}`} className="block text-brand-600 underline">Details</Link>{s.role !== "admin" ? <form action={removeManager}><input type="hidden" name="id" value={s.id} /><Confirm message={`Remove ${s.email} from the team? They become a normal student account.`} className="text-sm text-red-600 underline">Remove</Confirm></form> : null}</td></tr>
         ))}</tbody></table></div>
+
+      <section id="departments" className="card mb-8 scroll-mt-6 space-y-3">
+        <div><h2 className="font-bold text-navy">Departments</h2><p className="muted text-sm">Pick each person&apos;s department on their Details page. The head is shown on the org chart.</p></div>
+        <div className="divide-y divide-line">{(depts ?? []).map((d) => {
+          const n = (staff ?? []).filter((s) => s.department_id === d.id).length;
+          return <div key={d.id} className="flex flex-wrap items-end gap-3 py-3">
+            <form action={saveDepartment} className="flex flex-1 flex-wrap items-end gap-3"><input type="hidden" name="id" value={d.id} />
+              <label className="block min-w-40 flex-1"><span className="label">Name · {n} {n === 1 ? "person" : "people"}</span><input className="input !h-10" name="name" defaultValue={d.name} required maxLength={60} /></label>
+              <label className="block"><span className="label">Head</span><select className="input !h-10 max-w-56" name="head_id" defaultValue={d.head_id ?? ""}><option value="">No head yet</option>{(staff ?? []).map((s) => <option key={s.id} value={s.id}>{s.full_name || s.email}</option>)}</select></label>
+              <button className="btn-ghost !h-10">Save</button></form>
+            <form action={deleteDepartment}><input type="hidden" name="id" value={d.id} /><Confirm message={`Delete ${d.name}?${n ? ` Its ${n} ${n === 1 ? "person" : "people"} will have no department.` : ""}`} className="h-10 text-sm text-red-600 underline">Delete</Confirm></form>
+          </div>;
+        })}</div>
+        <form action={saveDepartment} className="flex flex-wrap items-end gap-3 border-t border-line pt-3">
+          <label className="block min-w-40 flex-1"><span className="label">New department</span><input className="input !h-10" name="name" required maxLength={60} placeholder="e.g. Admissions" /></label>
+          <button className="btn !h-10">Add</button></form>
+      </section>
 
       {sales.length ? <section id="sales" className="card mb-8 scroll-mt-6 space-y-3">
         <div><h2 className="font-bold text-navy">Sales hierarchy</h2><p className="muted text-sm">BDA → Team Leader → Senior Team Leader → Sales Manager → Admin. Each person reports to someone at a higher level and sees their own leads plus everyone below them. A Sales Manager reports to Admin.</p></div>

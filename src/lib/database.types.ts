@@ -578,18 +578,23 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"departments": {
+                  Row: { "created_at": string,"head_id": string | null,"id": string,"name": string,"sort_order": number }
+                  Insert: { "created_at"?: string,"head_id"?: string | null,"id"?: string,"name": string,"sort_order"?: number }
+                  Update: { "created_at"?: string,"head_id"?: string | null,"id"?: string,"name"?: string,"sort_order"?: number }
+                  Relationships: []
                 },"profiles": {
                   Row: {
-                    "is_team_lead": boolean,"on_leave": boolean,"sales_level": string,"reports_to": string | null,
+                    "is_team_lead": boolean,"on_leave": boolean,"sales_level": string,"reports_to": string | null,"employee_code": string | null,"department_id": string | null,"designation": string | null,"joined_on": string | null,"employment_type": string,"employment_status": string,
                     "created_at": string,"email": string | null,"full_name": string,"id": string,"is_demo": boolean,"phone": string | null,"role": Database["public"]['Enums']["app_role"],"signup_channel": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "is_team_lead"?: boolean,"on_leave"?: boolean,"sales_level"?: string,"reports_to"?: string | null,
+                    "is_team_lead"?: boolean,"on_leave"?: boolean,"sales_level"?: string,"reports_to"?: string | null,"employee_code"?: string | null,"department_id"?: string | null,"designation"?: string | null,"joined_on"?: string | null,"employment_type"?: string,"employment_status"?: string,
                     "created_at"?: string,"email"?: string | null,"full_name"?: string,"id": string,"is_demo"?: boolean,"phone"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"signup_channel"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "is_team_lead"?: boolean,"on_leave"?: boolean,"sales_level"?: string,"reports_to"?: string | null,
+                    "is_team_lead"?: boolean,"on_leave"?: boolean,"sales_level"?: string,"reports_to"?: string | null,"employee_code"?: string | null,"department_id"?: string | null,"designation"?: string | null,"joined_on"?: string | null,"employment_type"?: string,"employment_status"?: string,
                     "created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"is_demo"?: boolean,"phone"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"signup_channel"?: string | null,"updated_at"?: string
                   }
                   Relationships: [

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireLeads, type LeadsBase } from "@/lib/auth";
+import { myTree, requireLeads, type LeadsBase } from "@/lib/auth";
 import { lostLabel } from "@/lib/lost";
 import { createClient } from "@/lib/supabase/server";
 import { findEnquiries, todayIST, type EnquiryFilters } from "@/lib/enquiry-query";
@@ -31,7 +31,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
     sb.from("courses").select("id, title").order("sort_order"),
   ]);
   const [{ data: admins }, { data: templates }] = await Promise.all([
-    sb.from("profiles").select("id, full_name, email").in("role", isAdmin ? ["admin", "manager", "counsellor"] : ["counsellor"]).order("full_name"),
+    (isAdmin ? sb.from("profiles").select("id, full_name, email").in("role", ["admin", "manager", "counsellor"]) : sb.from("profiles").select("id, full_name, email").in("id", (await myTree(false)) ?? [])).order("full_name"), // salespeople: their own tree
     sb.from("message_templates").select("id, name").order("sort_order"),
   ]);
   const today = todayIST(), dayAgo = msAgo(864e5);

@@ -580,16 +580,16 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "is_team_lead": boolean,"on_leave": boolean,
+                    "is_team_lead": boolean,"on_leave": boolean,"sales_level": string,"reports_to": string | null,
                     "created_at": string,"email": string | null,"full_name": string,"id": string,"is_demo": boolean,"phone": string | null,"role": Database["public"]['Enums']["app_role"],"signup_channel": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "is_team_lead"?: boolean,"on_leave"?: boolean,
+                    "is_team_lead"?: boolean,"on_leave"?: boolean,"sales_level"?: string,"reports_to"?: string | null,
                     "created_at"?: string,"email"?: string | null,"full_name"?: string,"id": string,"is_demo"?: boolean,"phone"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"signup_channel"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "is_team_lead"?: boolean,"on_leave"?: boolean,
+                    "is_team_lead"?: boolean,"on_leave"?: boolean,"sales_level"?: string,"reports_to"?: string | null,
                     "created_at"?: string,"email"?: string | null,"full_name"?: string,"id"?: string,"is_demo"?: boolean,"phone"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"signup_channel"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
@@ -747,7 +747,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "in_batch":
+            "my_sales_tree":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"in_batch":
 { Args: { "b": string }; Returns: boolean
                            },
 "is_admin":

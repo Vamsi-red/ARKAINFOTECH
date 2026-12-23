@@ -2,13 +2,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
-import { requireAdminWrite, requireLeadsWrite } from "@/lib/auth";
+import { myTree, requireAdminWrite, requireLeadsWrite } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { linkOfInstalment, settleManual } from "@/lib/payments";
-import { CALL_OUTCOMES, DEFAULT_RULES, SOURCES, isMonth, type SalesRules } from "@/lib/sales-team";
+import { below, CALL_OUTCOMES, DEFAULT_RULES, LEVELS, levelOf, rank, salesTeam, SOURCES, isMonth, type SalesRules } from "@/lib/sales-team";
 import { linkPaid } from "@/lib/register";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -59,7 +59,7 @@ const leadSchema = z.object({
 
 // Walk-ins, phone calls, college visits, referrals: assigned to whoever adds them. Duplicate phones are caught.
 export async function quickAdd(form: FormData) {
-  const { profile, base, isLead } = await requireLeadsWrite();
+  const { profile, base, isLead, isAdmin } = await requireLeadsWrite();
   const here = `${base === "/admin" ? "/admin/enquiries" : "/sales/add"}`;
   const p = leadSchema.safeParse(Object.fromEntries(["name", "phone", "email", "course_id", "source", "college", "note"].map((k) => [k, str(form, k)])));
   if (!p.success) go(here, p.error.issues[0].message, "error");
@@ -68,8 +68,8 @@ export async function quickAdd(form: FormData) {
   const db = createAdminClient();
   const { data: dup } = await db.from("enquiries").select("id, owner_id, profiles!enquiries_owner_id_fkey(full_name)").ilike("phone", `%${digits.slice(0, 5)}%${digits.slice(5)}`).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (dup) {
-    if (isLead || !dup.owner_id || dup.owner_id === profile.id) go(`${base}/enquiries/${dup.id}`, "This phone number is already a lead, so we opened it instead.");
-    go(here, `This phone number is already a lead of ${dup.profiles?.full_name || "another team member"}. Ask them or your team lead.`, "error");
+    if (isAdmin || !dup.owner_id || dup.owner_id === profile.id || (isLead && ((await myTree(false)) ?? []).includes(dup.owner_id))) go(`${base}/enquiries/${dup.id}`, "This phone number is already a lead, so we opened it instead.");
+    go(here, `This phone number is already a lead of ${dup.profiles?.full_name || "another team member"}. Ask them or your team leader.`, "error");
   }
   const { data: c } = v.course_id ? await db.from("courses").select("title").eq("id", v.course_id).maybeSingle() : { data: null };
   const { data: e, error } = await db.from("enquiries").insert({
@@ -147,11 +147,16 @@ export async function decideCash(form: FormData) {
 /* ---------- Phase 3: team control ---------- */
 
 export async function decideLink(form: FormData) {
-  const { profile, isLead, base } = await requireLeadsWrite();
+  const { profile, isLead, isAdmin, base } = await requireLeadsWrite();
   const code = str(form, "code"), id = str(form, "enquiry_id"), ok = str(form, "decision") === "approve";
   const back = str(form, "back") === "team" ? `${base === "/admin" ? "/admin/sales" : "/sales/team"}#approvals` : `${base}/enquiries/${id}#reg-links`;
-  if (!isLead) go(back, "Only a team lead or admin can approve discounts.", "error");
-  await createAdminClient().from("registration_links").update({ approval: ok ? "approved" : "rejected", approved_by: profile.id }).eq("code", code).eq("approval", "needed");
+  if (!isLead) go(back, "Only a team leader or admin can approve discounts.", "error");
+  const db = createAdminClient();
+  if (!isAdmin) { // leaders decide only for links made by their own team
+    const { data: l } = await db.from("registration_links").select("created_by").eq("code", code).maybeSingle();
+    if (!l?.created_by || !((await myTree(false)) ?? []).includes(l.created_by)) go(back, "This link was made outside your team.", "error");
+  }
+  await db.from("registration_links").update({ approval: ok ? "approved" : "rejected", approved_by: profile.id }).eq("code", code).eq("approval", "needed");
   revalidatePath(`${base}/enquiries/${id}`);
   go(back, ok ? "Discount approved: the link works now." : "Discount rejected: the link won't accept payment.");
 }
@@ -190,13 +195,28 @@ export async function markPayout(form: FormData) {
   go(back, str(form, "undo") === "1" ? "Payout undone." : "Incentive marked as paid.");
 }
 
+// Sales hierarchy: level and who they report to (someone of a higher level; a Sales Manager reports to Admin), plus leave.
 export async function setMemberFlags(form: FormData) {
   await requireAdminWrite();
-  const id = str(form, "id");
+  const id = str(form, "id"), back = "/admin/team#sales";
   if (!isId(id)) redirect("/admin/team");
-  await createAdminClient().from("profiles").update({ is_team_lead: form.get("team_lead") === "on", on_leave: form.get("on_leave") === "on" }).eq("id", id).eq("role", "counsellor");
-  revalidatePath("/admin/team");
-  go("/admin/team", "Saved.");
+  const level = levelOf(str(form, "level")), boss = str(form, "reports_to");
+  const team = await salesTeam();
+  if (level === "sm" && boss) go(back, "A Sales Manager reports to Admin.", "error");
+  if (level !== "sm" && boss) {
+    const b = team.find((m) => m.id === boss);
+    if (!b || b.id === id) go(back, "Pick who they report to.", "error");
+    if (rank(b!.level) <= rank(level)) go(back, `${b!.name} must be at a higher level than ${LEVELS[level]}.`, "error");
+    if (below(team, id).includes(boss)) go(back, `${b!.name} already reports to this person.`, "error");
+  }
+  // people who reported to them must stay below them: anyone now at the same level or higher moves up a line
+  const under = team.filter((m) => m.reportsTo === id && rank(m.level) >= rank(level));
+  const db = createAdminClient();
+  const { error } = await db.from("profiles").update({ sales_level: level, is_team_lead: level !== "bda", reports_to: level === "sm" ? null : boss || null, on_leave: form.get("on_leave") === "on" }).eq("id", id).eq("role", "counsellor");
+  if (error) go(back, error.message, "error");
+  if (under.length) await db.from("profiles").update({ reports_to: level === "sm" ? null : boss || null }).in("id", under.map((m) => m.id));
+  revalidatePath("/admin/team"); revalidatePath("/admin/sales");
+  go(back, under.length ? `Saved. Moved up a line, as they're now at the same level or higher: ${under.map((m) => m.name).join(", ")}.` : "Saved.");
 }
 
 // Part-paid enrolment where a lower fee was agreed: count what's paid as the full fee → course unlocks now.

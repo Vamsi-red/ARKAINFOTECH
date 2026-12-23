@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireLeads } from "@/lib/auth";
+import { myTree, requireLeads } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
@@ -10,12 +10,12 @@ import { Flash, PageTitle, Stat, paise, when } from "@/components/app/ui";
 export const metadata: Metadata = { title: "Collections" };
 const BUCKETS = [["Overdue 30+ days", 31, 1e9], ["Overdue 8–30 days", 8, 30], ["Overdue up to 7 days", 1, 7], ["Due in the next 7 days", -7, 0], ["Later", -1e9, -8]] as const;
 
-// Balances owed by my students (team leads: everyone's), oldest first, with reminders, pay links and cash logging.
+// Balances owed by my students (leaders: their whole team's), oldest first, with reminders, pay links and cash logging.
 export default async function Collections({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { profile, isLead } = await requireLeads("/sales");
   const sp = await searchParams;
   let q = (await createClient()).from("enquiries").select("student_id, owner_id").not("student_id", "is", null);
-  if (!isLead) q = q.eq("owner_id", profile.id);
+  q = isLead ? q.in("owner_id", (await myTree(false)) ?? []) : q.eq("owner_id", profile.id);
   const { data: mine } = await q.limit(2000);
   const ids = [...new Set((mine ?? []).map((m) => m.student_id!))];
   const db = createAdminClient();
@@ -30,7 +30,7 @@ export default async function Collections({ searchParams }: { searchParams: Prom
   const total = (dues ?? []).reduce((a, d) => a + d.amount, 0), overdue = (dues ?? []).filter((d) => late(d.due_on) > 0);
   return (
     <>
-      <PageTitle title="Collections" sub={isLead ? "Balances owed by the whole team's students." : "Balances owed by your students. Cash or UPI you collect counts once an admin confirms it."} />
+      <PageTitle title="Collections" sub={isLead ? "Balances owed by your team's students." : "Balances owed by your students. Cash or UPI you collect counts once an admin confirms it."} />
       <Flash ok={sp.ok} error={sp.error} />
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <Stat label="Still to collect" value={paise(total)} hint={`${dues?.length ?? 0} due${dues?.length === 1 ? "" : "s"}`} />

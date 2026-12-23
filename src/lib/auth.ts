@@ -46,15 +46,23 @@ export async function requireLeads(base: LeadsBase) {
   if (!s.user || !s.profile) redirect(`/login?next=${base}`);
   const want = base === "/admin" ? "admin" : "counsellor";
   if (s.profile.role !== want) redirect(homeFor(s.profile.role));
-  return { user: s.user, profile: s.profile, isAdmin: want === "admin", isLead: want === "admin" || !!s.profile.is_team_lead };
+  return { user: s.user, profile: s.profile, isAdmin: want === "admin", isLead: want === "admin" || s.profile.sales_level !== "bda" };
 }
 export async function requireLeadsWrite() {
   const s = await getSession();
   if (!s.user || !s.profile || (s.profile.role !== "admin" && s.profile.role !== "counsellor")) redirect("/login");
-  return { user: s.user, profile: s.profile, isAdmin: s.profile.role === "admin", isLead: s.profile.role === "admin" || !!s.profile.is_team_lead, base: (s.profile.role === "admin" ? "/admin" : "/sales") as LeadsBase };
+  return { user: s.user, profile: s.profile, isAdmin: s.profile.role === "admin", isLead: s.profile.role === "admin" || s.profile.sales_level !== "bda", base: (s.profile.role === "admin" ? "/admin" : "/sales") as LeadsBase };
 }
 
 // Only allow same-site relative redirects after login (blocks open redirects like //evil.com).
+// Salespeople whose leads and numbers the signed-in user may see: themselves and everyone below them
+// in the sales hierarchy (the same rule RLS applies to leads). null = admin, who sees everyone.
+export async function myTree(isAdmin: boolean): Promise<string[] | null> {
+  if (isAdmin) return null;
+  const { data } = await (await createClient()).rpc("my_sales_tree");
+  return data ?? [];
+}
+
 export const safeNext = (n: unknown, fallback = "/portal") =>
   typeof n === "string" && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : fallback;
 

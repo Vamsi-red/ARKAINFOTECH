@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { requireLeads, type LeadsBase } from "@/lib/auth";
+import { myTree, requireLeads, type LeadsBase } from "@/lib/auth";
 import { LOST_REASONS, lostNote } from "@/lib/lost";
 import { createClient } from "@/lib/supabase/server";
 import { saveLead } from "@/app/actions/leads";
@@ -28,7 +28,7 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
   const sb = await createClient();
   const [{ data: e }, { data: admins }] = await Promise.all([
     sb.from("enquiries").select("*, courses(title, slug, fee)").eq("id", id).maybeSingle(),
-    isLead ? sb.from("profiles").select("id, full_name, email").in("role", isAdmin ? ["admin", "manager", "counsellor"] : ["counsellor"]).order("full_name")
+    isLead ? (isAdmin ? sb.from("profiles").select("id, full_name, email").in("role", ["admin", "manager", "counsellor"]) : sb.from("profiles").select("id, full_name, email").in("id", (await myTree(false)) ?? [])).order("full_name")
       : Promise.resolve({ data: [{ id: profile.id, full_name: profile.full_name, email: profile.email }] }),
   ]);
   if (!e) notFound();

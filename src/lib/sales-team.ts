@@ -64,10 +64,22 @@ export async function creditFor(studentId: string, linkCode?: string | null): Pr
   return m.owner_id;
 }
 
-export type Member = { id: string; name: string; email: string; lead: boolean; onLeave: boolean };
+// Sales hierarchy, lowest first. Each person reports to someone of a higher level; a Sales Manager reports to Admin.
+export const LEVELS = { bda: "BDA", tl: "Team Leader", stl: "Senior Team Leader", sm: "Sales Manager" } as const;
+export type Level = keyof typeof LEVELS;
+export const LEVEL_ORDER = Object.keys(LEVELS) as Level[];
+export const levelOf = (l?: string | null): Level => (l && l in LEVELS ? (l as Level) : "bda");
+export const rank = (l?: string | null) => LEVEL_ORDER.indexOf(levelOf(l));
+
+export type Member = { id: string; name: string; email: string; lead: boolean; level: Level; reportsTo: string | null; onLeave: boolean };
 export async function salesTeam(): Promise<Member[]> {
-  const { data } = await createAdminClient().from("profiles").select("id, full_name, email, is_team_lead, on_leave").eq("role", "counsellor").eq("is_demo", false).order("full_name");
-  return (data ?? []).map((p) => ({ id: p.id, name: p.full_name || p.email || "-", email: p.email ?? "", lead: p.is_team_lead, onLeave: p.on_leave }));
+  const { data } = await createAdminClient().from("profiles").select("id, full_name, email, sales_level, reports_to, on_leave").eq("role", "counsellor").eq("is_demo", false).order("full_name");
+  return (data ?? []).map((p) => ({ id: p.id, name: p.full_name || p.email || "-", email: p.email ?? "", lead: levelOf(p.sales_level) !== "bda", level: levelOf(p.sales_level), reportsTo: p.reports_to, onLeave: p.on_leave }));
+}
+
+// Everyone below `id` in the reporting lines (not including `id`); `seen` stops on a loop.
+export function below(team: Pick<Member, "id" | "reportsTo">[], id: string, seen = new Set<string>([id])): string[] {
+  return team.filter((m) => m.reportsTo === id && !seen.has(m.id)).flatMap((m) => (seen.add(m.id), [m.id, ...below(team, m.id, seen)]));
 }
 
 export type MonthRow = Member & {

@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getRules, isMonth, monthOf, monthRange, monthStats, SOURCES } from "@/lib/sales-team";
+import { below, getRules, isMonth, LEVELS, monthOf, monthRange, monthStats, rank, SOURCES } from "@/lib/sales-team";
 import { decideLink, markPayout, saveRules, saveTargets } from "@/app/actions/sales";
 import { Flash, PageTitle, paise } from "@/components/app/ui";
 
@@ -7,24 +7,32 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-"
 const mins = (m: number | null) => (m == null ? "-" : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`);
 const SRC: Record<string, string> = { website: "Enquiry form", syllabus: "Brochure", offer: "Popup offer", checkout: "Checkout", register: "Enrol form", import: "Imported", waitlist: "Waitlist", ...SOURCES };
 
-// Team results for a month. Team leads (/sales/team) see it read-only plus approvals; admins also set targets, rules and payouts.
-// Callers check access first: this reads with the service client.
-export default async function SalesReport({ admin, sp }: { admin: boolean; sp: { month?: string; ok?: string; error?: string } }) {
+// Team results for a month. Leaders (/sales/team) see their own tree read-only plus its approvals; admins see everyone
+// and also set targets, rules and payouts. Callers check access and pass `tree` (null = everyone): this reads with the service client.
+export default async function SalesReport({ admin, sp, tree = null }: { admin: boolean; sp: { month?: string; ok?: string; error?: string }; tree?: string[] | null }) {
   const month = isMonth(sp.month) ? sp.month : monthOf();
   const { from, to, label } = monthRange(month);
   const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i + 1); return monthOf(d); });
   const db = createAdminClient();
-  const [rows, rules, { data: pending }, { data: leads }, { data: courses }] = await Promise.all([
+  const mine = (id: string | null) => !tree || (!!id && tree.includes(id));
+  const [all, rules, { data: pending0 }, { data: leads0 }, { data: courses }] = await Promise.all([
     monthStats(month), getRules(),
     db.from("registration_links").select("code, enquiry_id, name, fee, course_ids, created_by, created_at").eq("approval", "needed").eq("cancelled", false).order("created_at"),
-    db.from("enquiries").select("source, course_id, status").gte("created_at", from).lt("created_at", to).limit(5000),
+    db.from("enquiries").select("source, course_id, status, owner_id").gte("created_at", from).lt("created_at", to).limit(5000),
     db.from("courses").select("id, title, fee").order("sort_order"),
   ]);
+  const rows = all.filter((r) => mine(r.id)), pending = pending0?.filter((l) => mine(l.created_by)), leads = leads0?.filter((l) => mine(l.owner_id));
+  // each leader's whole team (them + everyone below), added up
+  const rollup = rows.filter((r) => r.lead).sort((a, b) => rank(b.level) - rank(a.level) || b.collected - a.collected).map((r) => {
+    const team = [r, ...below(all, r.id).map((id) => rows.find((x) => x.id === id)).filter((x) => !!x)];
+    const sum = (k: "collected" | "enrols" | "targetRevenue" | "leads" | "won") => team.reduce((a, x) => a + x[k], 0);
+    return { ...r, size: team.length - 1, collected: sum("collected"), enrols: sum("enrols"), targetRevenue: sum("targetRevenue"), leads: sum("leads"), won: sum("won") };
+  });
   const title = (id: string | null) => courses?.find((c) => c.id === id)?.title ?? "No course";
   const funnel = (key: "source" | "course_id") => Object.entries((leads ?? []).reduce<Record<string, { n: number; won: number }>>((a, l) => {
     const k = String(l[key] ?? ""); a[k] ??= { n: 0, won: 0 }; a[k].n++; if (l.status === "enrolled") a[k].won++; return a;
   }, {})).sort((a, b) => b[1].n - a[1].n);
-  const nameOf = (id: string | null) => rows.find((r) => r.id === id)?.name ?? "Admin";
+  const nameOf = (id: string | null) => all.find((r) => r.id === id)?.name ?? "Admin";
   const tot = rows.reduce((a, r) => ({ collected: a.collected + r.collected, enrols: a.enrols + r.enrols, incentive: a.incentive + r.incentive }), { collected: 0, enrols: 0, incentive: 0 });
   return (
     <>
@@ -38,7 +46,7 @@ export default async function SalesReport({ admin, sp }: { admin: boolean; sp: {
         <thead><tr><th>Salesperson</th><th>Leads</th><th>Contacted</th><th>First contact</th><th>Calls</th><th>Won</th><th>Collected</th><th>Enrolments</th><th>Incentive</th>{admin ? <th>Payout</th> : null}</tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={r.id}>
-            <td><p className="font-semibold">{r.name}</p><p className="text-xs text-slate-500">{[r.lead ? "Team lead" : "", r.onLeave ? "On leave" : ""].filter(Boolean).join(" · ")}</p></td>
+            <td><p className="font-semibold">{r.name}</p><p className="text-xs text-slate-500">{[LEVELS[r.level], `reports to ${nameOf(r.reportsTo)}`, r.onLeave ? "On leave" : ""].filter(Boolean).join(" · ")}</p></td>
             <td>{r.leads}</td><td>{pct(r.contacted, r.leads)}</td><td>{mins(r.firstContactMins)}</td><td>{r.calls}</td><td>{r.won} <span className="text-xs text-slate-500">({pct(r.won, r.leads)})</span></td>
             <td>{paise(r.collected)}{r.targetRevenue ? <p className={`text-xs ${r.collected >= r.targetRevenue ? "text-emerald-700" : "text-slate-500"}`}>{pct(r.collected, r.targetRevenue)} of {paise(r.targetRevenue)}</p> : null}</td>
             <td>{r.enrols}{r.targetEnrols ? <span className="text-xs text-slate-500"> / {r.targetEnrols}</span> : null}</td>
@@ -47,6 +55,12 @@ export default async function SalesReport({ admin, sp }: { admin: boolean; sp: {
               : r.incentive ? <form action={markPayout}><input type="hidden" name="user_id" value={r.id} /><input type="hidden" name="month" value={month} /><input type="hidden" name="amount" value={r.incentive} /><button className="text-sm font-semibold text-brand-600 underline">Mark paid</button></form> : "-"}</td> : null}
           </tr>))}</tbody></table>
         {!rows.length ? <p className="muted p-6 text-center">No salespeople yet. Add one on the Team page with the Counsellor (sales) role.</p> : null}</section>
+
+      {rollup.length ? <section id="teams" className="card mb-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Teams · {label}</h2>
+        <table className="table"><thead><tr><th>Leader</th><th>People below</th><th>Leads</th><th>Won</th><th>Collected</th><th>Enrolments</th></tr></thead>
+          <tbody>{rollup.map((r) => <tr key={r.id}><td><p className="font-semibold">{r.name}</p><p className="text-xs text-slate-500">{LEVELS[r.level]}</p></td><td>{r.size}</td><td>{r.leads}</td><td>{r.won} <span className="text-xs text-slate-500">({pct(r.won, r.leads)})</span></td>
+            <td>{paise(r.collected)}{r.targetRevenue ? <p className={`text-xs ${r.collected >= r.targetRevenue ? "text-emerald-700" : "text-slate-500"}`}>{pct(r.collected, r.targetRevenue)} of {paise(r.targetRevenue)}</p> : null}</td><td>{r.enrols}</td></tr>)}</tbody></table>
+        <p className="muted px-5 pb-5 text-xs">Each leader&apos;s own numbers plus everyone who reports to them, directly or through their team leaders.</p></section> : null}
 
       <section id="approvals" className="card mb-6 scroll-mt-6"><h2 className="mb-3 font-bold text-navy">Discounts waiting for approval</h2>
         {pending?.length ? <ul className="divide-y divide-line text-sm">{pending.map((l) => {

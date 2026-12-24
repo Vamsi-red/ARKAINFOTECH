@@ -6,12 +6,22 @@ import { OPEN_STAGES } from "./stages";
 export type Assignment = { mode: "off" | "balanced" | "by_course"; members: string[]; courses: Record<string, string> };
 export const NO_ASSIGN: Assignment = { mode: "off", members: [], courses: {} };
 
+// Who is away today: the "I'm on leave" switch (until: null) or approved leave covering today (until its last day),
+// and who works from home today (approved WFH). WFH isn't away.
+export async function awayToday() {
+  const db = createAdminClient(), today = todayIST();
+  const [{ data: flag }, { data: leave }] = await Promise.all([db.from("profiles").select("id").eq("on_leave", true),
+    db.from("leave_requests").select("user_id, kind, to_day").eq("status", "approved").lte("from_day", today).gte("to_day", today)]);
+  const away = new Map<string, string | null>((flag ?? []).map((p) => [p.id, null]));
+  for (const l of leave ?? []) if (l.kind !== "wfh" && !away.has(l.user_id)) away.set(l.user_id, l.to_day);
+  return { away, wfh: new Set((leave ?? []).filter((l) => l.kind === "wfh" && !away.has(l.user_id)).map((l) => l.user_id)) };
+}
+
 export async function getAssignment(includeAway = false): Promise<Assignment> { // Team page edits the full list
   const db = createAdminClient();
-  const [{ data }, { data: away }, { data: onLeave }] = await Promise.all([db.from("admin_settings").select("value").eq("key", "lead_assignment").maybeSingle(), db.from("profiles").select("id").eq("on_leave", true),
-    db.from("leave_requests").select("user_id").eq("status", "approved").neq("kind", "wfh").lte("from_day", todayIST()).gte("to_day", todayIST())]);
+  const [{ data }, { away: off }] = await Promise.all([db.from("admin_settings").select("value").eq("key", "lead_assignment").maybeSingle(), awayToday()]);
   const v = (data?.value ?? {}) as Partial<Assignment>;
-  const off = new Set([...(away ?? []).map((p) => p.id), ...(onLeave ?? []).map((l) => l.user_id)]); // people on leave (flag or approved leave today) get no new leads
+  // people on leave (switch or approved leave today) get no new leads
   return { mode: v.mode === "balanced" || v.mode === "by_course" ? v.mode : "off", members: Array.isArray(v.members) ? v.members.filter((m) => includeAway || !off.has(m)) : [], courses: v.courses && typeof v.courses === "object" ? v.courses : {} };
 }
 

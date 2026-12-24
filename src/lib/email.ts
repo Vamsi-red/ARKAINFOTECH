@@ -7,7 +7,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 export const emailConfigured = () => !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
 export const adminInbox = () => process.env.ADMIN_NOTIFY_EMAIL ?? "";
 
-export async function sendEmail(to: string | string[], subject: string, lines: string[], cta?: { label: string; url: string }) {
+export async function sendEmail(to: string | string[], subject: string, lines: string[], cta?: { label: string; url: string }, replyTo?: string) {
   const list = (Array.isArray(to) ? to : [to]).filter(Boolean);
   if (!emailConfigured() || !list.length) return false;
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#0b1640">
@@ -19,7 +19,7 @@ export async function sendEmail(to: string | string[], subject: string, lines: s
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: list, subject, html }),
+      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: list, subject, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
     });
     if (!res.ok) console.error("email failed", res.status, await res.text());
     return res.ok;

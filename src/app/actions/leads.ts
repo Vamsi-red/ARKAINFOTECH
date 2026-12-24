@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireLeadsWrite } from "@/lib/auth";
 import { cleanLostNote, isLostReason, LOST_NOTE } from "@/lib/lost";
 import { createClient } from "@/lib/supabase/server";
+import { emailConfigured, sendEmail } from "@/lib/email";
 import { isStage, STAGE_LABEL as L, type Stage as S } from "@/lib/stages";
 import { PRIORITY, type Priority } from "@/lib/work";
 
@@ -11,6 +12,26 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
 const stamp = (who: string, text: string) =>
   `[${new Date().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} · ${who}] ${text}`;
+
+// Lead page: email the lead from Arka's address, with replies going to whoever sent it. Logged in the lead's notes.
+// The address is the lead's own (read through RLS, so only someone who can see the lead can email it).
+export async function emailLead(form: FormData) {
+  const { profile, base } = await requireLeadsWrite();
+  const id = str(form, "id"), here = `${base}/enquiries/${id}`;
+  if (!isId(id)) redirect(`${base}/enquiries`);
+  const subject = str(form, "subject").slice(0, 150), body = str(form, "body").slice(0, 5000);
+  const sb = await createClient();
+  const { data: e } = await sb.from("enquiries").select("email, notes").eq("id", id).maybeSingle();
+  if (!e) redirect(`${base}/enquiries`);
+  const fail = (m: string) => redirect(`${here}?error=${encodeURIComponent(m)}#message`);
+  if (!e.email) fail("This lead has no email address.");
+  if (!subject || !body) fail("Write a subject and a message.");
+  if (!emailConfigured()) fail("Email isn't set up on this server.");
+  if (!(await sendEmail(e.email!, subject, body.split(/\n+/).map((l) => l.trim()).filter(Boolean), undefined, profile.email ?? undefined))) fail("The email couldn't be sent. Try again in a minute.");
+  await sb.from("enquiries").update({ notes: [stamp(profile.full_name || "Admin", `Emailed “${subject}” to ${e.email}`), e.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", id);
+  revalidatePath(here);
+  redirect(`${here}?ok=${encodeURIComponent(`Email sent to ${e.email}.`)}#message`);
+}
 
 // Board drag-and-drop: move a lead to another stage (closing needs a reason).
 export async function moveLead(id: string, status: string, reason?: string, other?: string) {

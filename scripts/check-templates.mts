@@ -55,3 +55,7 @@ eq(spread(15, 4, 1).join(), "3,4,4,4", "odd enrolments go to later months");
 eq(spread(1000000, 3, 100).join(), "333300,333300,333400", "whole rupees");
 eq(spread(0, 2, 100).join(), "0,0", "nothing to spread");
 console.log("periods check ok");
+
+import { smsLink } from "../src/lib/templates.ts";
+eq(smsLink("98765 43210", "Hi Ravi & co"), "sms:+919876543210?&body=Hi%20Ravi%20%26%20co", "sms link");
+console.log("sms check ok");

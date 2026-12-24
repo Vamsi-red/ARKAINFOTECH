@@ -508,3 +508,23 @@ export async function saveAssignment(form: FormData) {
   if (error) back("/admin/team#assign", error.message, "error");
   back("/admin/team#assign", mode === "off" ? "Auto-assign is off." : "Auto-assign saved. New leads will be assigned automatically.");
 }
+
+// Org chart: a vacant position, shown under the person it will report to (or in its department).
+export async function addVacancy(form: FormData) {
+  await requireAdminWrite();
+  const title = str(form, "title").slice(0, 80), dept = str(form, "department_id"), to = str(form, "reports_to"), level = str(form, "sales_level"), note = str(form, "note").slice(0, 300) || null;
+  if (!title) back("/admin/org#vacancies", "Give the position a title, e.g. BDA.", "error");
+  if ((dept && !isUuid(dept)) || (to && !isUuid(to)) || (level && !["bda", "tl", "stl", "sm"].includes(level))) back("/admin/org#vacancies", "Something went wrong. Reload and try again.", "error");
+  const { error } = await (await createClient()).from("vacancies").insert({ title, department_id: dept || null, reports_to: to || null, sales_level: level || null, note });
+  if (error) back("/admin/org#vacancies", error.message, "error");
+  revalidatePath("/admin/org"); revalidatePath("/sales/org");
+  back("/admin/org#vacancies", `Vacant position added: ${title}.`);
+}
+
+export async function removeVacancy(form: FormData) {
+  await requireAdminWrite();
+  const id = str(form, "id");
+  if (isUuid(id)) await (await createClient()).from("vacancies").delete().eq("id", id);
+  revalidatePath("/admin/org"); revalidatePath("/sales/org");
+  back("/admin/org#vacancies", str(form, "filled") ? "Marked as filled." : "Vacant position removed.");
+}

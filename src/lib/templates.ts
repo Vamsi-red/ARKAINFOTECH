@@ -1,4 +1,4 @@
-// WhatsApp message templates: {name} {course} {fee} {batch} {link} {due_amount} {due_date}. Pure, used on server and client.
+// Message templates (WhatsApp, SMS and email): {name} {course} {fee} {batch} {link} {due_amount} {due_date}. Pure, used on server and client.
 export type TemplateVars = Partial<Record<"name" | "course" | "fee" | "batch" | "link" | "due_amount" | "due_date", string>>;
 export const TEMPLATE_FIELDS = ["name", "course", "fee", "batch", "link", "due_amount", "due_date"] as const;
 
@@ -10,6 +10,8 @@ export const fillTemplate = (body: string, v: TemplateVars) =>
 // wa.me needs digits with country code; Indian 10-digit numbers get 91.
 export const waNumber = (phone: string) => phone.replace(/\D/g, "").replace(/^0(\d{10})$/, "$1").replace(/^(\d{10})$/, "91$1");
 export const waLink = (phone: string, text: string) => `https://wa.me/${waNumber(phone)}?text=${encodeURIComponent(text)}`;
+// Opens the phone's messages app with the text filled in ("?&body=" works on both Android and iPhone).
+export const smsLink = (phone: string, text: string) => `sms:+${waNumber(phone)}?&body=${encodeURIComponent(text)}`;
 export const firstName = (n?: string | null) => (n ?? "").trim().split(/\s+/)[0] ?? "";
 
 // "Send receipt on WhatsApp": opens WhatsApp to the student with receipt no., amount and the portal link (they sign in to view/print it).

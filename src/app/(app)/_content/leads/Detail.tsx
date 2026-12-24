@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { myTree, requireLeads, type LeadsBase } from "@/lib/auth";
 import { LOST_REASONS, lostNote } from "@/lib/lost";
 import { createClient } from "@/lib/supabase/server";
-import { saveLead } from "@/app/actions/leads";
+import { emailLead, saveLead } from "@/app/actions/leads";
 import { convertLead } from "@/app/actions/payments-admin";
 import { deleteEnquiry } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, when } from "@/components/app/ui";
@@ -100,9 +100,10 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
             </form>
             {calls?.length ? <ul className="space-y-1 text-sm">{calls.map((c, i) => <li key={i} className="flex justify-between gap-3"><span><b>{CALL_OUTCOMES[c.outcome] ?? c.outcome}</b>{c.note ? ` · ${c.note}` : ""}</span><span className="shrink-0 text-xs text-slate-400">{when(c.created_at)}</span></li>)}</ul> : <p className="muted text-sm">No calls logged yet.</p>}
           </section>
-          <section className="card"><h2 className="mb-3 font-bold text-navy">Message on WhatsApp</h2>
+          <section id="message" className="card scroll-mt-6"><h2 className="mb-3 font-bold text-navy">Send a message</h2>
             <WhatsAppPicker phone={e.phone} templates={templates} preferred={e.status === "new" ? "First reply" : "Fee details"}
-              vars={vars({ name: e.name, courseId: e.course_id, courseLabel: e.course_label })} /></section>
+              vars={vars({ name: e.name, courseId: e.course_id, courseLabel: e.course_label })} email={e.email ? { to: e.email, action: emailLead, fields: { id: e.id } } : undefined} />
+            <p className="muted mt-2 text-xs">WhatsApp and SMS open on your phone with the message filled in. {e.email ? "Email goes from Arka's address; replies come to you." : "There's no email address for them, so email isn't available."}</p></section>
           <section className="card space-y-4" id="reg-links">
             <h2 className="font-bold text-navy">Registration link (fee locked)</h2>
             <p className="muted">Fix the course and the total fee you agreed, then send the link. They pay online, the full fee or any amount at a time (GST 18% added on each payment), until it&apos;s cleared. Course access opens once the full fee is paid.</p>

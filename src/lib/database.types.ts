@@ -829,14 +829,14 @@ isOneToOne: false
                   ]
                 },"message_templates": {
                   Row: {
-                    "body": string,"created_at": string,"id": string,"name": string,"sort_order": number,"updated_at": string
+                    "body": string,"created_at": string,"id": string,"name": string,"sort_order": number,"subject": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"created_at"?: string,"id"?: string,"name": string,"sort_order"?: number,"updated_at"?: string
+                    "body": string,"created_at"?: string,"id"?: string,"name": string,"sort_order"?: number,"subject"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"id"?: string,"name"?: string,"sort_order"?: number,"updated_at"?: string
+                    "body"?: string,"created_at"?: string,"id"?: string,"name"?: string,"sort_order"?: number,"subject"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -1392,6 +1392,38 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"vacancies": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"department_id": string | null,"id": string,"note": string | null,"reports_to": string | null,"sales_level": string | null,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"id"?: string,"note"?: string | null,"reports_to"?: string | null,"sales_level"?: string | null,"title": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"id"?: string,"note"?: string | null,"reports_to"?: string | null,"sales_level"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vacancies_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "vacancies_department_id_fkey"
+      columns: ["department_id"]
+isOneToOne: false
+      referencedRelation: "departments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "vacancies_reports_to_fkey"
+      columns: ["reports_to"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 }
           }

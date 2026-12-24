@@ -10,12 +10,12 @@ const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
 
 export async function saveTemplate(form: FormData) {
   await requireAdminWrite();
-  const id = str(form, "id"), name = str(form, "name").slice(0, 80), body = str(form, "body").slice(0, 1000);
+  const id = str(form, "id"), name = str(form, "name").slice(0, 80), body = str(form, "body").slice(0, 1000), subject = str(form, "subject").slice(0, 150) || null;
   if (!name || !body) back("Give the template a name and a message.", "error");
   const sb = await createClient();
   const { error } = id && isId(id)
-    ? await sb.from("message_templates").update({ name, body }).eq("id", id)
-    : await sb.from("message_templates").insert({ name, body, sort_order: 999 });
+    ? await sb.from("message_templates").update({ name, body, subject }).eq("id", id)
+    : await sb.from("message_templates").insert({ name, body, subject, sort_order: 999 });
   if (error) back(error.message, "error");
   revalidatePath("/admin", "layout");
   back(id ? "Template saved." : "Template added.");

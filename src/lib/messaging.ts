@@ -8,11 +8,11 @@ import type { Tpl } from "@/components/app/WhatsAppPicker";
 
 const day = (d: string) => new Date(d + "T00:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 
-// Templates + per-course facts ({fee}, {batch}, {link}) for filling WhatsApp messages on admin screens.
+// Templates + per-course facts ({fee}, {batch}, {link}) for filling WhatsApp, SMS and email messages on staff screens.
 export async function messageContext() {
   const sb = await createClient();
   const [{ data: t }, { data: courses }, { data: batches }] = await Promise.all([
-    sb.from("message_templates").select("id, name, body").order("sort_order").order("created_at"),
+    sb.from("message_templates").select("id, name, body, subject").order("sort_order").order("created_at"),
     sb.from("courses").select("id, title, fee, slug"),
     sb.from("batches").select("course_id, starts_on").eq("published", true).gte("starts_on", todayIST()).order("starts_on"),
   ]);

@@ -252,7 +252,7 @@ export async function setMemberFlags(form: FormData) {
   }
   // people who reported to them must stay below them: anyone now at the same level or higher moves up a line
   const under = team.filter((m) => m.reportsTo === id && rank(m.level) >= rank(level));
-  const db = createAdminClient();
+  const db = await createClient(); // the admin's own client (RLS lets admins edit profiles), so Reporting changes shows who did it
   const { error } = await db.from("profiles").update({ sales_level: level, is_team_lead: level !== "bda", reports_to: level === "sm" ? null : boss || null, on_leave: form.get("on_leave") === "on" }).eq("id", id).eq("role", "counsellor");
   if (error) go(back, error.message, "error");
   if (under.length) await db.from("profiles").update({ reports_to: level === "sm" ? null : boss || null }).in("id", under.map((m) => m.id));

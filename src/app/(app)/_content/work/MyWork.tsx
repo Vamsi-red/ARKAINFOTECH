@@ -49,13 +49,14 @@ export default async function MyWork({ sp }: { sp: Sp }) {
 
 async function Tasks({ c, project }: { c: Ctx; project?: string }) {
   const { me, profile, role, isAdmin, reports, team, name, here, today, sb, db } = c;
-  const isHr = isAdmin || role === "hr", isSalesLead = role === "counsellor" && profile.sales_level !== "bda";
-  const [{ data: tasks }, { data: myLeave }, hrLeave, links, cash, s, hols, { data: att }, { data: projects }] = await Promise.all([
+  const isHr = isAdmin || role === "hr", isFinance = isAdmin || role === "accounts", isSalesLead = role === "counsellor" && profile.sales_level !== "bda";
+  const [{ data: tasks }, { data: myLeave }, hrLeave, links, cash, claims, s, hols, { data: att }, { data: projects }] = await Promise.all([
     sb.from("tasks").select("*").or(`status.neq.done,done_at.gte.${addDays(today, -7)}`).order("due_on", { ascending: true, nullsFirst: false }).order("created_at"),
     sb.from("leave_requests").select("*").eq("manager_id", me).eq("status", "manager").order("from_day"),
     isHr ? sb.from("leave_requests").select("id", { count: "exact", head: true }).eq("status", "hr").neq("user_id", me) : Promise.resolve({ count: 0 }),
     isAdmin || isSalesLead ? db.from("registration_links").select("created_by").eq("approval", "needed").eq("cancelled", false) : Promise.resolve({ data: [] }),
-    isAdmin ? db.from("cash_logs").select("id", { count: "exact", head: true }).eq("status", "pending") : Promise.resolve({ count: 0 }),
+    isFinance ? db.from("cash_logs").select("id", { count: "exact", head: true }).eq("status", "pending") : Promise.resolve({ count: 0 }),
+    isFinance ? db.from("expenses").select("id", { count: "exact", head: true }).eq("status", "submitted").neq("claimed_by", me) : Promise.resolve({ count: 0 }),
     hrSettings(), holidaySet(today, today),
     sb.from("staff_attendance").select("check_in").eq("user_id", me).eq("day", today).maybeSingle(),
     sb.from("projects").select("id, name, status").order("name"),
@@ -84,7 +85,8 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
   const inbox: [number, ReactNode][] = [
     [hrLeave.count ?? 0, <Link key="hr" href="/hr/leave" className="text-brand-600 underline">leave request{hrLeave.count === 1 ? "" : "s"} waiting for HR</Link>],
     [discounts, <Link key="d" href={isAdmin ? "/admin/sales#approvals" : "/sales/team#approvals"} className="text-brand-600 underline">discount{discounts === 1 ? "" : "s"} to approve</Link>],
-    [cash.count ?? 0, <Link key="c" href="/admin/dues#cash" className="text-brand-600 underline">cash payment{cash.count === 1 ? "" : "s"} to confirm</Link>],
+    [cash.count ?? 0, <Link key="c" href={isAdmin ? "/admin/dues#cash" : "/accounts/dues#cash"} className="text-brand-600 underline">cash payment{cash.count === 1 ? "" : "s"} to confirm</Link>],
+    [claims.count ?? 0, <Link key="e" href="/accounts/expenses#claims" className="text-brand-600 underline">expense claim{claims.count === 1 ? "" : "s"} to approve</Link>],
   ];
   const waiting = (myLeave?.length ?? 0) + inbox.reduce((a, [n]) => a + n, 0);
   const back = proj ? `${here}?project=${proj.id}` : here;

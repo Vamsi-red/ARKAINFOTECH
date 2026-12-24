@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
-import { myTree, requireAdminWrite, requireLeadsWrite } from "@/lib/auth";
+import { myTree, requireAdminWrite, requireFinance, requireLeadsWrite } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
@@ -117,15 +117,15 @@ export async function logCash(form: FormData) {
 }
 
 export async function decideCash(form: FormData) {
-  const { profile } = await requireAdminWrite();
-  const id = str(form, "id"), ok = str(form, "decision") === "confirm", back = "/admin/dues#cash";
+  const { profile } = await requireFinance(); // admins and Accounts
+  const id = str(form, "id"), ok = str(form, "decision") === "confirm", back = profile.role === "admin" ? "/admin/dues#cash" : "/accounts/dues#cash";
   if (!isId(id)) redirect(back);
   const db = createAdminClient();
   const { data: c } = await db.from("cash_logs").select("*").eq("id", id).eq("status", "pending").maybeSingle();
   if (!c) go(back, "Already handled.");
   if (!ok) {
     await db.from("cash_logs").update({ status: "rejected", decided_by: profile.id, decided_at: new Date().toISOString() }).eq("id", id);
-    revalidatePath("/admin/dues");
+    revalidatePath("/admin/dues"); revalidatePath("/accounts/dues");
     go(back, "Marked as not received.");
   }
   const linkCode = await linkOfInstalment(c!.instalment_id);
@@ -140,7 +140,7 @@ export async function decideCash(form: FormData) {
   await sendEmail(s?.email ?? "", `Payment received, receipt ARKA-${pay!.receipt_no}`, [
     `Hi ${s?.full_name || "there"},`, `We've received your payment of ₹${(c!.amount / 100).toLocaleString("en-IN")}. Thank you!`, "Your receipt is in your student portal.",
   ], { label: "View receipt", url: `${siteUrl()}/receipt/${pay!.id}` });
-  revalidatePath("/admin/dues");
+  revalidatePath("/admin/dues"); revalidatePath("/accounts/dues");
   go(back, `Confirmed. Receipt ARKA-${pay!.receipt_no} sent.`);
 }
 

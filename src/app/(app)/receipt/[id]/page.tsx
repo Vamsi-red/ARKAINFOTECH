@@ -2,22 +2,24 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { accountsSettings, refundedOn } from "@/lib/accounts";
 import { getContent } from "@/lib/content";
 import PrintButton, { BackButton } from "./PrintButton";
 
 export const metadata: Metadata = { title: "Payment receipt", robots: { index: false } };
 const METHOD: Record<string, string> = { upi: "UPI", cash: "Cash", bank: "Bank transfer", card: "Card", other: "Other" };
 
-// Printable receipt. RLS lets students open only their own; staff can open any.
+// Printable receipt. RLS lets students open only their own and admins any; Accounts can open any too.
 export default async function Receipt({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { user } = await getSession();
+  const { user, profile } = await getSession();
   if (!user) redirect(`/login?next=/receipt/${id}`);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const sb = await createClient();
+  const sb = profile?.role === "accounts" ? createAdminClient() : await createClient();
   const { data: p } = await sb.from("payments").select("*, courses(title), batches(name, starts_on), profiles!payments_student_id_fkey(full_name, email, phone)").eq("id", id).maybeSingle();
-  if (!p || p.status !== "paid" || !p.receipt_no) notFound();
-  const { brand, contact } = await getContent();
+  if (!p || (p.status !== "paid" && p.status !== "refunded") || !p.receipt_no) notFound();
+  const [{ brand, contact }, acc, back] = await Promise.all([getContent(), accountsSettings(), refundedOn(p.id)]);
   const rupees = (n: number) => "₹" + (n / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
   const date = new Date(p.paid_at ?? p.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   const discount = p.list_amount && p.list_amount > p.amount ? p.list_amount - p.amount : 0;
@@ -30,7 +32,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
       <article className="card p-8 print:shadow-none print:ring-0">
         <header className="flex items-start justify-between border-b border-line pb-6">
           <div><img src="/assets/arka-logo.png" alt="ARKA" className="h-8 w-auto" /><p className="mt-2 text-sm font-semibold">{brand.legal_name}</p>
-            <p className="text-xs text-slate-500">{contact.email} · {contact.phone} · {contact.location}</p></div>
+            <p className="text-xs text-slate-500">{contact.email} · {contact.phone} · {contact.location}</p>{acc.gstin ? <p className="text-xs font-semibold text-slate-600">GSTIN {acc.gstin}</p> : null}</div>
           <div className="text-right"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Payment receipt</p>
             <p className="text-lg font-bold text-navy">ARKA-{p.receipt_no}</p><p className="text-sm text-slate-500">{date}</p></div>
         </header>
@@ -44,15 +46,17 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
           <tbody>
             {p.gst_amount ? <>
               <tr><td>{titles.map((t) => <p key={t} className="font-semibold">{t}</p>)}{discount ? <p className="text-xs text-emerald-700">Includes a discount of {rupees(discount)}</p> : null}</td><td className="text-right">{rupees(p.amount - p.gst_amount)}</td></tr>
-              <tr><td>GST (18%)</td><td className="text-right">{rupees(p.gst_amount)}</td></tr>
+              <tr><td>GST (18%){acc.sac ? <span className="text-xs text-slate-500"> · SAC {acc.sac}</span> : null}</td><td className="text-right">{rupees(p.gst_amount)}</td></tr>
             </> : <>
               <tr><td><p className="font-semibold">{p.courses?.title}</p>{p.batches ? <p className="text-xs text-slate-500">{p.batches.name} · starts {p.batches.starts_on}</p> : null}</td><td className="text-right">{rupees(p.list_amount ?? p.amount)}</td></tr>
               {discount ? <tr><td>Discount</td><td className="text-right text-emerald-700">−{rupees(discount)}</td></tr> : null}
             </>}
             <tr><td className="font-bold">Total paid</td><td className="text-right text-lg font-bold text-navy">{rupees(p.amount)}</td></tr>
+            {back.paid ? <tr><td>Refunded</td><td className="text-right">−{rupees(back.paid)}</td></tr> : null}
           </tbody>
         </table>
-        <p className="mt-6 inline-block rounded-lg border-2 border-emerald-600 px-3 py-1 text-sm font-bold uppercase tracking-widest text-emerald-700">Paid</p>
+        {p.status === "refunded" ? <p className="mt-6 inline-block rounded-lg border-2 border-slate-500 px-3 py-1 text-sm font-bold uppercase tracking-widest text-slate-600">Refunded</p>
+          : <p className="mt-6 inline-block rounded-lg border-2 border-emerald-600 px-3 py-1 text-sm font-bold uppercase tracking-widest text-emerald-700">Paid</p>}
         <p className="mt-6 text-xs text-slate-500">This is a computer-generated receipt from {brand.legal_name}. For questions, contact {contact.email}.</p>
       </article>
     </div>

@@ -6,10 +6,11 @@ import { balances, fmtHours, hoursBetween, hrSettings, isLate, istTime, LEAVE_KI
 import { Flash, PageTitle, Status } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import LeaveRequest from "./LeaveRequest";
+import Claims from "./Claims";
 
 // Every team member's own HR page: check in/out, leave balances, apply for leave, their requests,
 // leave waiting for their approval (people who report to them), this month's attendance and coming holidays.
-export default async function MyHr({ sp }: { sp: { ok?: string; error?: string } }) {
+export default async function MyHr({ sp }: { sp: { ok?: string; error?: string; claim?: string } }) {
   const { user, profile } = await requireStaff();
   const sb = await createClient();
   const today = todayIST(), here = meFor(profile.role);
@@ -30,7 +31,7 @@ export default async function MyHr({ sp }: { sp: { ok?: string; error?: string }
   return (
     <>
       <PageTitle title="My HR" sub={`Check in when you start and check out when you leave. Leave goes to ${approver ? `${approver} (your manager), then HR` : "HR"} for approval.`} />
-      <Flash ok={sp.ok} error={sp.error} />
+      {sp.claim ? null : <Flash ok={sp.ok} error={sp.error} />}
 
       <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <section className="card">
@@ -100,6 +101,7 @@ export default async function MyHr({ sp }: { sp: { ok?: string; error?: string }
             : <p className="muted mt-2 text-sm">HR hasn&apos;t added any yet.</p>}
         </section>
       </div>
+      <Claims me={user.id} flash={sp.claim ? <Flash ok={sp.ok} error={sp.error} /> : null} />
     </>
   );
 }

@@ -1,8 +1,8 @@
 import { receiptWhatsApp } from "@/lib/templates";
 import { siteUrl } from "@/lib/email";
 import type { Metadata } from "next";
-import { requireAdmin } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { requireFinance } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { PageTitle, Stat, Status, paise, when } from "@/components/app/ui";
 import WhatsAppPicker from "@/components/app/WhatsAppPicker";
 import { messageContext } from "@/lib/messaging";
@@ -14,9 +14,9 @@ const STATUSES = ["created", "paid", "failed", "refunded"] as const;
 type S = (typeof STATUSES)[number];
 
 export default async function AdminPayments({ searchParams }: { searchParams: Promise<{ status?: string; from?: string; to?: string; q?: string }> }) {
-  await requireAdmin();
+  const { isAdmin } = await requireFinance(); // also /accounts/payments
   const sp = await searchParams;
-  const sb = await createClient();
+  const sb = createAdminClient(); // Accounts reads payments too; the role is checked above
   let q = sb.from("payments").select("*, courses(title), profiles!payments_student_id_fkey(full_name, email, phone), coupons(code), batches(name)").order("created_at", { ascending: false }).limit(1000);
   if (sp.status && STATUSES.includes(sp.status as S)) q = q.eq("status", sp.status as S);
   if (sp.from && /^\d{4}-\d{2}-\d{2}$/.test(sp.from)) q = q.gte("created_at", `${sp.from}T00:00:00+05:30`);
@@ -29,7 +29,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
   const qs = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
   // warmest leads: tried to pay (failed, or opened checkout 30+ min ago) and haven't paid for that course since
   const cutoff = minsAgo(30);
-  const { data: tried } = await sb.from("payments").select("id, student_id, course_id, amount, status, created_at, error_description, courses(title, slug), profiles!payments_student_id_fkey(full_name, phone, email)")
+  const { data: tried } = !isAdmin ? { data: [] } : await sb.from("payments").select("id, student_id, course_id, amount, status, created_at, error_description, courses(title, slug), profiles!payments_student_id_fkey(full_name, phone, email)")
     .in("status", ["failed", "created"]).lt("created_at", cutoff).gte("created_at", minsAgo(30 * 24 * 60)).order("created_at", { ascending: false }).limit(200);
   const { data: paidPairs } = tried?.length ? await sb.from("payments").select("student_id, course_id").eq("status", "paid").in("student_id", tried.map((t) => t.student_id)) : { data: [] };
   const followUp = [...new Map((tried ?? []).filter((t) => !(paidPairs ?? []).some((p) => p.student_id === t.student_id && p.course_id === t.course_id)).map((t) => [`${t.student_id}:${t.course_id}`, t])).values()];
@@ -64,8 +64,8 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
         <thead><tr><th>Date</th><th>Student</th><th>Course</th><th>Amount</th><th>Status</th><th>Method</th><th>Razorpay IDs</th></tr></thead>
         <tbody>{rows.map((p) => (
           <tr key={p.id}><td className="whitespace-nowrap">{when(p.created_at)}</td>
-            <td><a className="font-medium underline-offset-4 hover:underline" href={`/admin/students/${p.student_id}`}>{p.profiles?.full_name || p.profiles?.email}</a><p className="muted">{p.profiles?.phone}</p></td>
-            <td>{p.courses?.title}{p.course_ids && p.course_ids.length > 1 ? <span className="muted"> +{p.course_ids.length - 1} more</span> : null}{p.batches ? <p className="muted">{p.batches.name}</p> : null}</td><td>{paise(p.amount)}{p.gst_amount ? <p className="text-xs text-slate-500">incl. GST {paise(p.gst_amount)}</p> : null}{p.coupons ? <p className="text-xs text-emerald-700">{p.coupons.code} · −{paise((p.list_amount ?? p.amount) - p.amount)}</p> : null}</td><td><Status s={p.status} />{p.error_description ? <p className="mt-1 max-w-48 text-xs text-red-700">{p.error_description}</p> : null}</td>
+            <td>{isAdmin ? <a className="font-medium underline-offset-4 hover:underline" href={`/admin/students/${p.student_id}`}>{p.profiles?.full_name || p.profiles?.email}</a> : <span className="font-medium">{p.profiles?.full_name || p.profiles?.email}</span>}<p className="muted">{p.profiles?.phone}</p></td>
+            <td>{p.courses?.title}{p.course_ids && p.course_ids.length > 1 ? <span className="muted"> +{p.course_ids.length - 1} more</span> : null}{p.batches ? <p className="muted">{p.batches.name}</p> : null}</td><td>{paise(p.amount)}{p.gst_amount ? <p className="text-xs text-slate-500">incl. GST {paise(p.gst_amount)}</p> : null}{p.coupons ? <p className="text-xs text-emerald-700">{p.coupons.code} · −{paise((p.list_amount ?? p.amount) - p.amount)}</p> : null}</td><td><Status s={p.status} />{p.status === "paid" ? <a className="mt-1 block text-xs text-slate-500 underline" href={`/accounts/refunds?payment=${p.id}`}>Refund</a> : null}{p.error_description ? <p className="mt-1 max-w-48 text-xs text-red-700">{p.error_description}</p> : null}</td>
             <td>{p.provider === "manual" ? `Manual · ${p.method ?? ""}` : p.method ?? "-"}</td><td className="font-mono text-xs">{p.provider === "manual" ? <p>{p.reference ?? "-"}</p> : <><p>{p.razorpay_order_id}</p><p className="text-slate-500">{p.razorpay_payment_id}</p></>}{p.receipt_no ? <><a className="mt-1 block font-sans text-brand-600 underline" href={`/receipt/${p.id}`} target="_blank" rel="noopener">ARKA-{p.receipt_no}</a>{p.status === "paid" && p.profiles?.phone ? <a className="mt-1 flex w-fit items-center gap-1 font-sans text-xs font-semibold text-emerald-700 underline" target="_blank" rel="noopener"
                 href={receiptWhatsApp({ phone: p.profiles.phone, name: p.profiles.full_name, receiptNo: p.receipt_no, amountPaise: p.amount, course: p.courses?.title, site: siteUrl() })}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2"/></svg> Send on WhatsApp</a> : null}</> : null}</td></tr>
         ))}</tbody></table>

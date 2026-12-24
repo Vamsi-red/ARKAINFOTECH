@@ -623,6 +623,16 @@ isOneToOne: false
                   Insert: { "created_at"?: string,"created_by"?: string | null,"details"?: string | null,"due_on"?: string | null,"id"?: string,"name": string,"owner_id"?: string | null,"status"?: string,"updated_at"?: string }
                   Update: { "created_at"?: string,"created_by"?: string | null,"details"?: string | null,"due_on"?: string | null,"id"?: string,"name"?: string,"owner_id"?: string | null,"status"?: string,"updated_at"?: string }
                   Relationships: []
+                },"expenses": {
+                  Row: { "id": string,"spent_on": string,"category": string,"payee": string | null,"description": string,"amount": number,"gst_amount": number,"status": string,"paid_via": string | null,"reference": string | null,"paid_on": string | null,"bill_path": string | null,"claimed_by": string | null,"created_by": string | null,"decided_by": string | null,"decided_at": string | null,"note": string | null,"created_at": string }
+                  Insert: { "id"?: string,"spent_on": string,"category": string,"payee"?: string | null,"description": string,"amount": number,"gst_amount"?: number,"status"?: string,"paid_via"?: string | null,"reference"?: string | null,"paid_on"?: string | null,"bill_path"?: string | null,"claimed_by"?: string | null,"created_by"?: string | null,"decided_by"?: string | null,"decided_at"?: string | null,"note"?: string | null,"created_at"?: string }
+                  Update: { "id"?: string,"spent_on"?: string,"category"?: string,"payee"?: string | null,"description"?: string,"amount"?: number,"gst_amount"?: number,"status"?: string,"paid_via"?: string | null,"reference"?: string | null,"paid_on"?: string | null,"bill_path"?: string | null,"claimed_by"?: string | null,"created_by"?: string | null,"decided_by"?: string | null,"decided_at"?: string | null,"note"?: string | null,"created_at"?: string }
+                  Relationships: []
+                },"refunds": {
+                  Row: { "id": string,"payment_id": string,"amount": number,"reason": string,"status": string,"method": string | null,"reference": string | null,"paid_on": string | null,"requested_by": string | null,"decided_by": string | null,"decided_at": string | null,"created_at": string }
+                  Insert: { "id"?: string,"payment_id": string,"amount": number,"reason": string,"status"?: string,"method"?: string | null,"reference"?: string | null,"paid_on"?: string | null,"requested_by"?: string | null,"decided_by"?: string | null,"decided_at"?: string | null,"created_at"?: string }
+                  Update: { "id"?: string,"payment_id"?: string,"amount"?: number,"reason"?: string,"status"?: string,"method"?: string | null,"reference"?: string | null,"paid_on"?: string | null,"requested_by"?: string | null,"decided_by"?: string | null,"decided_at"?: string | null,"created_at"?: string }
+                  Relationships: []
                 },"notifications": {
                   Row: { "body": string | null,"created_at": string,"id": string,"key": string | null,"read_at": string | null,"title": string,"url": string | null,"user_id": string }
                   Insert: { "body"?: string | null,"created_at"?: string,"id"?: string,"key"?: string | null,"read_at"?: string | null,"title": string,"url"?: string | null,"user_id": string }
@@ -814,6 +824,9 @@ isOneToOne: false
 "is_hr":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_finance":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "my_reports":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -846,7 +859,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "student"|"admin"|"manager"|"counsellor"|"trainer"|"hr","enquiry_status": "new"|"contacted"|"interested"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
+            "app_role": "student"|"admin"|"manager"|"counsellor"|"trainer"|"hr"|"accounts","enquiry_status": "new"|"contacted"|"interested"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -966,7 +979,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["student", "admin", "manager", "counsellor", "trainer", "hr"],"enquiry_status": ["new", "contacted", "interested", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
+            "app_role": ["student", "admin", "manager", "counsellor", "trainer", "hr", "accounts"],"enquiry_status": ["new", "contacted", "interested", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
           }
         }
 } as const

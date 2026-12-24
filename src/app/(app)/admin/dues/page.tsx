@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { requireAdmin } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { requireFinance } from "@/lib/auth";
 import { messageContext } from "@/lib/messaging";
 import { todayIST } from "@/lib/enquiry-query";
 import { Flash, PageTitle, Stat, paise, when } from "@/components/app/ui";
@@ -13,15 +12,14 @@ const plus = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISO
 
 // Every unpaid instalment: overdue, due this week, later. Remind on WhatsApp or record the payment.
 export default async function Dues({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  await requireAdmin();
+  const { isAdmin } = await requireFinance(); // also /accounts/dues
   const sp = await searchParams;
-  const sb = await createClient();
-  const db = createAdminClient();
+  const db = createAdminClient(); // Accounts reads dues too; the role is checked above
   const { data: cash } = await db.from("cash_logs").select("*").eq("status", "pending").order("created_at");
   const ppl = cash?.length ? (await db.from("profiles").select("id, full_name").in("id", [...new Set(cash.flatMap((c) => [c.student_id, c.logged_by ?? ""]).filter(Boolean))])).data ?? [] : [];
   const nm = (id: string | null) => ppl.find((p) => p.id === id)?.full_name ?? "-";
   const [{ data }, msg] = await Promise.all([
-    sb.from("instalments").select("id, amount, due_on, course_id, note, student_id, profiles!instalments_student_id_fkey(full_name, email, phone), courses(title)").is("payment_id", null).order("due_on").limit(500),
+    db.from("instalments").select("id, amount, due_on, course_id, note, student_id, profiles!instalments_student_id_fkey(full_name, email, phone), courses(title)").is("payment_id", null).order("due_on").limit(500),
     messageContext(),
   ]);
   const rows = data ?? [], today = todayIST(), week = plus(today, 7);
@@ -33,7 +31,7 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ o
   const sum = (r: typeof rows) => r.reduce((a, d) => a + d.amount, 0);
   return (
     <>
-      <PageTitle title="Fee dues" sub="Unpaid instalments. Send a reminder on WhatsApp, then record the payment on the student's page when it arrives." />
+      <PageTitle title="Fee dues" sub="Unpaid instalments. Send a reminder on WhatsApp; an admin records the payment on the student's page when it arrives." />
       <Flash ok={sp.ok} error={sp.error} />
       {cash?.length ? <section id="cash" className="card mb-8 scroll-mt-6 border-l-4 border-amber-400"><h2 className="mb-1 font-bold text-navy">Collected by sales: confirm you received it</h2>
         <p className="muted mb-3 text-sm">It counts towards the due, the salesperson&apos;s target and the receipt only after you confirm.</p>
@@ -47,11 +45,11 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ o
           <table className="table mt-2"><thead><tr><th>Due</th><th>Student</th><th>Course</th><th>Amount</th><th></th></tr></thead>
             <tbody>{g.r.map((d) => (
               <tr key={d.id}><td className="whitespace-nowrap">{d.due_on}</td>
-                <td><a className="font-semibold text-navy hover:underline" href={`/admin/students/${d.student_id}#instalments`}>{d.profiles?.full_name || d.profiles?.email}</a><p className="muted text-xs">{d.profiles?.phone ?? "no phone"}</p></td>
+                <td>{isAdmin ? <a className="font-semibold text-navy hover:underline" href={`/admin/students/${d.student_id}#instalments`}>{d.profiles?.full_name || d.profiles?.email}</a> : <span className="font-semibold text-navy">{d.profiles?.full_name || d.profiles?.email}</span>}<p className="muted text-xs">{d.profiles?.phone ?? "no phone"}</p></td>
                 <td>{d.courses?.title}{d.note ? <p className="muted text-xs">{d.note}</p> : null}</td><td className="font-semibold">{paise(d.amount)}</td>
                 <td className="whitespace-nowrap"><div className="flex items-center gap-3">
                   {d.profiles?.phone ? <WhatsAppPicker compact phone={d.profiles.phone} templates={msg.templates} preferred="Payment reminder" vars={msg.vars({ name: d.profiles.full_name, courseId: d.course_id, dueAmount: d.amount, dueOn: d.due_on })} /> : null}
-                  <a className="text-sm font-semibold text-brand-600 underline" href={`/admin/students/${d.student_id}#instalments`}>Record payment</a></div></td></tr>
+                  {isAdmin ? <a className="text-sm font-semibold text-brand-600 underline" href={`/admin/students/${d.student_id}#instalments`}>Record payment</a> : null}</div></td></tr>
             ))}</tbody></table>
         </section>
       ) : null)}

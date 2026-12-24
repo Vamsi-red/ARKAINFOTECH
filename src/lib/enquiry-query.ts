@@ -33,7 +33,7 @@ export async function findEnquiries(f: EnquiryFilters, limit = 500, me?: string)
 export function toCsv(rows: (string | number | null | undefined)[][]) {
   const cell = (v: string | number | null | undefined) => {
     let s = v == null ? "" : String(v);
-    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (typeof v !== "number" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; // text that a spreadsheet would run as a formula; numbers (negative amounts) are safe
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return "﻿" + rows.map((r) => r.map(cell).join(",")).join("\r\n");

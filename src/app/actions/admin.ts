@@ -419,10 +419,10 @@ export async function deleteCoupon(form: FormData) {
 }
 
 /* ---------------- team (managers, counsellors) ---------------- */
-const TEAM_ROLES = { manager: "a content manager. They'll land in /manager", counsellor: "a salesperson. They'll land in /sales", trainer: "a trainer. Pick them on their batches; they'll land in /trainer", hr: "on the HR team. They'll land in /hr" } as const;
+const TEAM_ROLES = { manager: "a content manager. They'll land in /manager", counsellor: "a salesperson. They'll land in /sales", trainer: "a trainer. Pick them on their batches; they'll land in /trainer", hr: "on the HR team. They'll land in /hr", accounts: "on the Accounts team. They'll land in /accounts" } as const;
 export async function addManager(form: FormData) {
   const { user } = await requireAdminWrite();
-  const email = str(form, "email").toLowerCase(), r = str(form, "role"), role = r === "counsellor" || r === "trainer" || r === "hr" ? r : "manager";
+  const email = str(form, "email").toLowerCase(), r = str(form, "role"), role = r === "counsellor" || r === "trainer" || r === "hr" || r === "accounts" ? r : "manager";
   if (!z.email().safeParse(email).success) back("/admin/team", "Enter the email they registered with", "error");
   const sb = await createClient();
   const { data: p } = await sb.from("profiles").select("id, role").ilike("email", email).maybeSingle();
@@ -435,7 +435,7 @@ export async function addManager(form: FormData) {
 export async function removeManager(form: FormData) {
   await requireAdminWrite();
   const sb = await createClient();
-  const { data } = await sb.from("profiles").update({ role: "student" }).eq("id", str(form, "id")).in("role", ["manager", "counsellor", "trainer", "hr"]).select("email").maybeSingle();
+  const { data } = await sb.from("profiles").update({ role: "student" }).eq("id", str(form, "id")).in("role", ["manager", "counsellor", "trainer", "hr", "accounts"]).select("email").maybeSingle();
   back("/admin/team", data ? `${data.email} is no longer on the team (their leads stay assigned; reassign them from Leads).` : "Nothing changed.");
 }
 

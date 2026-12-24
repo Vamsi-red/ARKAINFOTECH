@@ -3,7 +3,7 @@ import { requireHr } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/enquiry-query";
 import { saveHrSettings } from "@/app/actions/hr";
-import { addDays, hrSettings, LEAVE_KINDS, LEAVE_STATUS, niceDay, WEEKDAYS, type LeaveKind } from "@/lib/hr";
+import { addDays, hrSettings, LEAVE_KINDS, LEAVE_STATUS, niceDay, STAFF_ROLES, WEEKDAYS, type LeaveKind } from "@/lib/hr";
 import { Flash, PageTitle, Status, when } from "@/components/app/ui";
 import LeaveRequest from "@/app/(app)/_content/hr/LeaveRequest";
 
@@ -18,7 +18,7 @@ export default async function Leave({ searchParams }: { searchParams: Promise<{ 
     sb.from("leave_requests").select("*").in("status", ["hr", "manager"]).order("from_day"),
     sb.from("leave_requests").select("user_id, kind, from_day, to_day, half_day").eq("status", "approved").lte("from_day", addDays(today, 30)).gte("to_day", today).order("from_day"),
     sb.from("leave_requests").select("*").in("status", ["approved", "rejected", "cancelled"]).order("decided_at", { ascending: false, nullsFirst: false }).limit(20),
-    sb.from("profiles").select("id, full_name, email").in("role", ["admin", "manager", "counsellor", "trainer", "hr"]),
+    sb.from("profiles").select("id, full_name, email").in("role", [...STAFF_ROLES]),
   ]);
   const name = (id: string | null) => { const p = people?.find((x) => x.id === id); return p ? p.full_name || p.email || "-" : "-"; };
   const hr = (open ?? []).filter((r) => r.status === "hr"), mgr = (open ?? []).filter((r) => r.status === "manager");

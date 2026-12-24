@@ -7,7 +7,7 @@ export type LeaveKind = keyof typeof LEAVE_KINDS;
 export const LIMITED = ["casual", "sick", "earned"] as const; // kinds with a yearly allowance
 export const LEAVE_STATUS: Record<string, [string, string]> = { manager: ["Waiting for manager", "created"], hr: ["Waiting for HR", "interested"], approved: ["Approved", "active"], rejected: ["Rejected", "failed"], cancelled: ["Cancelled", "closed"] };
 export const OPEN = ["manager", "hr"] as const;
-export const STAFF_ROLES = ["admin", "manager", "counsellor", "trainer", "hr"] as const;
+export const STAFF_ROLES = ["admin", "manager", "counsellor", "trainer", "hr", "accounts"] as const;
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // Company-wide leave allowances per calendar year, office start time (late = after start + grace) and weekly off days.

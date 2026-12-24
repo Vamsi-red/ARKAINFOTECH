@@ -14,7 +14,7 @@ export default async function Announcements({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const db = createAdminClient(), today = todayIST();
   const [{ data: list }, { data: courses }, { data: batches }] = await Promise.all([
-    db.from("announcements").select("*, courses(title), batches(name), profiles(full_name)").order("created_at", { ascending: false }).limit(100),
+    db.from("announcements").select("*, courses(title), batches(name), profiles(full_name)").neq("audience", "staff").order("created_at", { ascending: false }).limit(100),
     db.from("courses").select("id, title").order("sort_order"),
     db.from("batches").select("id, name, courses(title)").or(`ends_on.is.null,ends_on.gte.${today}`).order("starts_on"),
   ]);

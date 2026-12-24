@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Reporting-line, level, role, department and designation changes, newest first, as sentences with names.
 // Leaders get only the people in their tree. change_log is admin-only, so this reads with the service client.
-async function hierarchyChanges(tree: string[] | null) {
+export async function hierarchyChanges(tree: string[] | null) {
   const db = createAdminClient();
   let q = db.from("change_log").select("id, row_id, label, actor_name, at, changed, diff").eq("table_name", "profiles").eq("action", "update").overlaps("changed", CHANGE_FIELDS).order("id", { ascending: false }).limit(30);
   if (tree) q = q.in("row_id", tree.length ? tree : ["00000000-0000-0000-0000-000000000000"]);

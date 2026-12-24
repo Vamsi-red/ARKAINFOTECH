@@ -7,7 +7,7 @@ import { toWebp } from "@/lib/to-webp";
 // then hands the stored URL/path to the surrounding form via a hidden input.
 // Photos are converted to WebP (max 1920px) in the browser first; `link` adds a "paste an image link" box.
 export default function Uploader({ bucket, folder, name, accept, label, current, link, onUploaded }: {
-  bucket: "public-media" | "course-files" | "work-files" | "accounts-files" | "student-files"; folder: string; name: string; accept: string; label: string; current?: string | null; link?: boolean;
+  bucket: "public-media" | "course-files" | "work-files" | "accounts-files" | "student-files" | "staff-files"; folder: string; name: string; accept: string; label: string; current?: string | null; link?: boolean;
   onUploaded?: (value: string) => void; // e.g. save right away instead of waiting for the form's Save button
 }) {
   const [value, setValue] = useState(current ?? "");

@@ -10,10 +10,25 @@ export const OPEN = ["manager", "hr"] as const;
 export const STAFF_ROLES = ["admin", "manager", "counsellor", "trainer", "hr", "accounts"] as const;
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-// Company-wide leave allowances per calendar year, office start time (late = after start + grace) and weekly off days.
+// Company-wide leave allowances per calendar year, office hours (late = after start + grace, early = out before end) and weekly off days.
 // probation: months after joining (0 = no alert); reportReminder: nudge people who miss a daily report
-export type HrSettings = { casual: number; sick: number; earned: number; start: string; grace: number; weekOff: number[]; probation: number; reportReminder: boolean };
-export const DEFAULT_HR: HrSettings = { casual: 12, sick: 6, earned: 12, start: "10:00", grace: 15, weekOff: [0], probation: 6, reportReminder: false };
+export type HrSettings = { casual: number; sick: number; earned: number; start: string; end: string; grace: number; weekOff: number[]; probation: number; reportReminder: boolean };
+export const DEFAULT_HR: HrSettings = { casual: 12, sick: 6, earned: 12, start: "10:00", end: "19:00", grace: 15, weekOff: [0], probation: 6, reportReminder: false };
+
+// Requests to HR, and the labels for hiring and reviews
+export const REQUEST_KINDS = { correction: "Fix my attendance", letter: "A letter (experience, salary, address proof…)", id_card: "ID card", asset: "Laptop, SIM or other asset", other: "Something else" } as const;
+export type RequestKind = keyof typeof REQUEST_KINDS;
+export const REQUEST_STATUS: Record<string, [string, string]> = { open: ["Waiting for HR", "interested"], done: ["Done", "active"], rejected: ["Turned down", "failed"] };
+export const STAGES = { applied: "Applied", screening: "Screening", interview: "Interview", selected: "Selected", offered: "Offered", joined: "Joined", rejected: "Rejected", withdrawn: "Withdrew" } as const;
+export type Stage = keyof typeof STAGES;
+export const OPEN_STAGES: Stage[] = ["applied", "screening", "interview", "selected", "offered"];
+export const STAGE_TONE: Record<string, string> = { applied: "bg-slate-100 text-slate-700", screening: "bg-sky-50 text-sky-800", interview: "bg-violet-50 text-violet-800", selected: "bg-teal-50 text-teal-800",
+  offered: "bg-amber-50 text-amber-800", joined: "bg-emerald-50 text-emerald-700", rejected: "bg-red-50 text-red-700", withdrawn: "bg-slate-100 text-slate-500" };
+export const SOURCES = { website: "Website", referral: "Referral", linkedin: "LinkedIn", job_portal: "Job portal", walk_in: "Walk-in", other: "Other" } as const;
+export const MODES = { in_person: "In person", phone: "Phone", video: "Video call" } as const;
+export const RESULTS: Record<string, [string, string]> = { pending: ["Feedback due", "created"], pass: ["Pass", "active"], hold: ["On hold", "interested"], fail: ["Not a fit", "failed"] };
+export const RATINGS = ["", "1 · Needs to improve a lot", "2 · Below expectations", "3 · Meets expectations", "4 · Exceeds expectations", "5 · Outstanding"];
+export const PLAN_STATUS: Record<string, [string, string]> = { open: ["In progress", "interested"], passed: ["Completed", "active"], extended: ["Extended", "created"], closed: ["Closed", "closed"] };
 export async function hrSettings(): Promise<HrSettings> {
   const { data } = await createAdminClient().from("admin_settings").select("value").eq("key", "hr").maybeSingle();
   const v = (data?.value ?? {}) as Partial<HrSettings>;
@@ -21,6 +36,7 @@ export async function hrSettings(): Promise<HrSettings> {
   return {
     casual: n(v.casual, DEFAULT_HR.casual), sick: n(v.sick, DEFAULT_HR.sick), earned: n(v.earned, DEFAULT_HR.earned),
     start: typeof v.start === "string" && /^\d{2}:\d{2}$/.test(v.start) ? v.start : DEFAULT_HR.start, grace: n(v.grace, DEFAULT_HR.grace),
+    end: typeof v.end === "string" && /^\d{2}:\d{2}$/.test(v.end) ? v.end : DEFAULT_HR.end,
     weekOff: Array.isArray(v.weekOff) ? v.weekOff.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : DEFAULT_HR.weekOff,
     probation: Math.min(24, n(v.probation, DEFAULT_HR.probation)), reportReminder: v.reportReminder === true,
   };
@@ -34,6 +50,12 @@ export const istStamp = (day: string, hhmm: string) => new Date(Date.parse(`${da
 export const isLate = (checkIn: string, s: HrSettings) => {
   const [h, m] = istClock(checkIn).split(":").map(Number), [sh, sm] = s.start.split(":").map(Number);
   return h * 60 + m > sh * 60 + sm + s.grace;
+};
+export const isEarly = (checkOut: string | null, s: HrSettings) => !!checkOut && istClock(checkOut) < s.end;
+// Hours worked: check-in to check-out (or now, while still in) less the breaks
+export const workedHours = (r: { check_in: string | null; check_out: string | null; break_minutes?: number | null }) => {
+  const h = hoursBetween(r.check_in, r.check_out);
+  return h == null ? null : Math.max(0, h - (r.break_minutes ?? 0) / 60);
 };
 export const hoursBetween = (a: string | null, b: string | null) => (a && b ? (Date.parse(b) - Date.parse(a)) / 36e5 : null);
 export const fmtHours = (h: number | null) => (h == null ? "-" : `${Math.floor(h)}h ${String(Math.round((h % 1) * 60)).padStart(2, "0")}m`);
@@ -71,7 +93,7 @@ export async function balances(userId: string, year = todayIST().slice(0, 4)): P
 
 // Monthly attendance per person: days present, late, from home, on leave and absent (absent counts working days before today
 // on which they neither checked in nor had approved leave, from the later of the month start and their joining date).
-export type MonthRow = { id: string; name: string; code: string; dept: string; present: number; late: number; wfh: number; leave: number; absent: number };
+export type MonthRow = { id: string; name: string; code: string; dept: string; present: number; late: number; early: number; wfh: number; leave: number; absent: number };
 export async function attendanceMonth(month: string): Promise<MonthRow[]> {
   const db = createAdminClient();
   const from = `${month}-01`, to = monthEnd(month);
@@ -79,7 +101,7 @@ export async function attendanceMonth(month: string): Promise<MonthRow[]> {
   const [s, hols, { data: staff }, { data: rows }, { data: leaves }, { data: depts }] = await Promise.all([
     hrSettings(), holidaySet(from, to),
     db.from("profiles").select("id, full_name, email, employee_code, department_id, joined_on, created_at").in("role", [...STAFF_ROLES]).neq("role", "admin").eq("is_demo", false).order("full_name"),
-    db.from("staff_attendance").select("user_id, day, check_in, wfh").gte("day", from).lte("day", to),
+    db.from("staff_attendance").select("user_id, day, check_in, check_out, wfh").gte("day", from).lte("day", to),
     db.from("leave_requests").select("user_id, from_day, to_day, half_day, kind").eq("status", "approved").neq("kind", "wfh").lte("from_day", to).gte("to_day", from),
     db.from("departments").select("id, name"),
   ]);
@@ -92,7 +114,7 @@ export async function attendanceMonth(month: string): Promise<MonthRow[]> {
     const start = (p.joined_on ?? p.created_at.slice(0, 10)) > from ? (p.joined_on ?? p.created_at.slice(0, 10)) : from;
     return {
       id: p.id, name: p.full_name || p.email || "-", code: p.employee_code ?? "", dept: depts?.find((d) => d.id === p.department_id)?.name ?? "",
-      present: present.size, late: mine.filter((r) => isLate(r.check_in!, s)).length, wfh: mine.filter((r) => r.wfh).length,
+      present: present.size, late: mine.filter((r) => isLate(r.check_in!, s)).length, early: mine.filter((r) => isEarly(r.check_out, s) && !leaveDays.has(r.day)).length, wfh: mine.filter((r) => r.wfh).length,
       leave: [...leaveDays.values()].reduce((a, x) => a + x, 0), absent: work.filter((d) => d >= start && d < today && !present.has(d) && !leaveDays.has(d)).length,
     };
   });

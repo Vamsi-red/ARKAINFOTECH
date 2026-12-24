@@ -6,13 +6,13 @@ import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
 import { requireAdminWrite, requireEditorWrite, requireHr, safeNext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { CONTENT_SCHEMA } from "@/lib/content-schema";
+import { CONTENT_SCHEMA, HR_CONTENT } from "@/lib/content-schema";
 import { mediaUsage, usedBy } from "@/lib/media";
 import { markLeadsWon, notifyWaitlist } from "@/lib/hot-lead";
 import { uniqueSlug } from "@/lib/slug";
 import { branchOf } from "@/lib/branches";
 import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
-import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES } from "@/lib/org";
+import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES, personalDetails } from "@/lib/org";
 import { STAFF_ROLES } from "@/lib/hr";
 import { tell, welcomeToBatch } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -25,7 +25,7 @@ const back = (target: string, msg: string, kind: "ok" | "error" = "ok"): never =
 };
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 // which portal a content form was submitted from (admins and managers share the content screens)
-const area = (f: FormData) => (f.get("base") === "/manager" ? "/manager" : "/admin");
+const area = (f: FormData) => (f.get("base") === "/manager" ? "/manager" : f.get("base") === "/hr" ? "/hr" : "/admin");
 const httpUrl = z.union([z.literal(""), z.url({ protocol: /^https?$/ })]);
 const slugify = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
 
@@ -318,12 +318,13 @@ export async function deleteTestimonial(form: FormData) {
 
 /* ---------------- website content ---------------- */
 export async function saveContent(form: FormData) {
-  await requireEditorWrite();
   const key = str(form, "key");
+  if (form.get("base") === "/hr" && HR_CONTENT.includes(key)) await requireHr(); // HR edits the job postings
+  else await requireEditorWrite();
   const def = CONTENT_SCHEMA.find((d) => d.key === key);
   if (!def) back(`${area(form)}/content`, "Unknown section", "error");
   const page = str(form, "page");
-  const here = /^\/(admin|manager)\/[a-z-]+$/.test(page) ? `${page}#${key}` : `${area(form)}/content#${key}`;
+  const here = /^\/(admin|manager|hr)\/[a-z-]+$/.test(page) ? `${page}#${key}` : `${area(form)}/content#${key}`;
   let value: unknown;
   if (def!.list) {
     const count = Math.min(Number(str(form, "count")) || 0, 200);
@@ -463,8 +464,11 @@ export async function saveEmployee(form: FormData) {
   if (dept && !isUuid(dept)) back(here, "Pick a department.", "error");
   if (joined && !/^\d{4}-\d{2}-\d{2}$/.test(joined)) back(here, "Pick a joining date.", "error");
   if (!(type in EMPLOYMENT_TYPES) || !(status in EMPLOYMENT_STATUS)) back(here, "Pick an employment type and status.", "error");
+  const personal = personalDetails(form);
+  if (personal.error) back(here, personal.error, "error");
   const row: TablesUpdate<"profiles"> = {
     employee_code: code, department_id: dept || null, designation: str(form, "designation").slice(0, 80) || null, joined_on: joined || null, employment_type: type, employment_status: status,
+    work_location: str(form, "work_location").slice(0, 80) || null, ...personal.row,
   };
   if (isAdmin && me!.role !== "counsellor" && me!.role !== "admin") { // reporting lines: admins only
     const boss = str(form, "reports_to");

@@ -3,6 +3,8 @@ export type Field = { name: string; label: string; type?: "text" | "textarea" | 
 export type Section = { key: string; label: string; help?: string; list?: boolean; fields: Field[] };
 
 // Public pages whose Google title and description can be changed (Website content → Google titles). Courses and blog posts have their own.
+// Sections HR may edit too (the job postings on the Careers page)
+export const HR_CONTENT = ["jobs", "careers"];
 export const SEO_PAGES = [["home", "Home"], ["courses", "Courses"], ["about", "About"], ["trainers", "Trainers"], ["placements", "Placements"], ["blog", "Blog"], ["careers", "Careers"], ["contact", "Contact"], ["faqs", "FAQs"]] as const;
 
 export const CONTENT_SCHEMA: Section[] = [

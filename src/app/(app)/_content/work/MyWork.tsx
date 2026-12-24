@@ -63,6 +63,14 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
     isAdmin ? Promise.all((["courses", "posts"] as const).map((t) => db.from(t).select("id", { count: "exact", head: true }).not("review_at", "is", null).then((r) => r.count ?? 0))) : [0, 0],
   ]);
   const tree = isSalesLead ? ((await sb.rpc("my_sales_tree")).data ?? []) : [];
+  const head = { count: "exact", head: true } as const, me_ = meFor(role);
+  const [hrReqs, feedback, toReview, selfDue, hrReviews] = await Promise.all([
+    isHr ? sb.from("hr_requests").select("id", head).eq("status", "open").neq("user_id", me) : Promise.resolve({ count: 0 }),
+    sb.from("interviews").select("id", head).eq("interviewer_id", me).eq("result", "pending").lte("at", new Date().toISOString()),
+    sb.from("reviews").select("id", head).eq("reviewer_id", me).eq("status", "manager"),
+    sb.from("reviews").select("id", head).eq("user_id", me).eq("status", "self"),
+    isHr ? sb.from("reviews").select("id", head).eq("status", "manager").is("reviewer_id", null).neq("user_id", me) : Promise.resolve({ count: 0 }),
+  ]);
   const discounts = (links.data ?? []).filter((l) => isAdmin || (l.created_by && tree.includes(l.created_by))).length;
   const assignable = (isAdmin ? team : team.filter((p) => p.id === me || reports.includes(p.id))).sort((a, b) => Number(b.id === me) - Number(a.id === me)); // "Myself" first
   const canManage = (t: Task) => isAdmin || t.created_by === me || reports.includes(t.assignee_id);
@@ -90,6 +98,11 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
     [claims.count ?? 0, <Link key="e" href="/accounts/expenses#claims" className="text-brand-600 underline">expense claim{claims.count === 1 ? "" : "s"} to approve</Link>],
     [toPublish[0], <Link key="co" href="/admin/courses" className="text-brand-600 underline">course{toPublish[0] === 1 ? "" : "s"} waiting for your approval to go live</Link>],
     [toPublish[1], <Link key="po" href="/admin/blog" className="text-brand-600 underline">blog post{toPublish[1] === 1 ? "" : "s"} waiting for your approval to go live</Link>],
+    [hrReqs.count ?? 0, <Link key="rq" href="/hr/requests" className="text-brand-600 underline">request{hrReqs.count === 1 ? "" : "s"} to HR to answer</Link>],
+    [feedback.count ?? 0, <Link key="iv" href={`${me_}#interviews`} className="text-brand-600 underline">interview{feedback.count === 1 ? "" : "s"} to give feedback on</Link>],
+    [toReview.count ?? 0, <Link key="rv" href={`${me_}#to-review`} className="text-brand-600 underline">performance review{toReview.count === 1 ? "" : "s"} to write for your team</Link>],
+    [hrReviews.count ?? 0, <Link key="hv" href="/hr/reviews" className="text-brand-600 underline">performance review{hrReviews.count === 1 ? "" : "s"} for HR to write</Link>],
+    [selfDue.count ?? 0, <Link key="sv" href={`${me_}#reviews`} className="text-brand-600 underline">self-assessment{selfDue.count === 1 ? "" : "s"} to write</Link>],
   ];
   const waiting = (myLeave?.length ?? 0) + inbox.reduce((a, [n]) => a + n, 0);
   const back = proj ? `${here}?project=${proj.id}` : here;

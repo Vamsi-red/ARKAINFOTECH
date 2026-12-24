@@ -59,3 +59,10 @@ console.log("periods check ok");
 import { smsLink } from "../src/lib/templates.ts";
 eq(smsLink("98765 43210", "Hi Ravi & co"), "sms:+919876543210?&body=Hi%20Ravi%20%26%20co", "sms link");
 console.log("sms check ok");
+
+import { daysToBirthday } from "../src/lib/org.ts";
+eq(daysToBirthday("1998-12-24", "2026-12-24"), 0, "birthday today");
+eq(daysToBirthday("1998-01-02", "2026-12-24"), 9, "birthday after new year");
+eq(daysToBirthday("1998-12-23", "2026-12-24"), 364, "birthday just gone");
+eq(daysToBirthday("2000-02-29", "2027-02-27"), 2, "29 Feb in a common year is 1 Mar");
+console.log("birthday check ok");

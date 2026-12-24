@@ -8,8 +8,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { siteUrl } from "@/lib/email";
-import { tell } from "@/lib/notify";
-import { addDays, balances, holidaySet, hrSettings, isDay, istStamp, LEAVE_KINDS, LIMITED, niceDay, OPEN, STAFF_ROLES, workingDays, type LeaveKind } from "@/lib/hr";
+import { notify, tell } from "@/lib/notify";
+import { HR_ONLY_DOCS, personalDetails, STAFF_DOC_KINDS, type StaffDocKind } from "@/lib/org";
+import { addDays, balances, holidaySet, hrSettings, isDay, istClock, istStamp, LEAVE_KINDS, LIMITED, niceDay, OPEN, REQUEST_KINDS, STAFF_ROLES, workingDays, type LeaveKind, type RequestKind } from "@/lib/hr";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -17,7 +18,7 @@ const go = (to: string, msg: string, kind: "ok" | "error" = "ok"): never => {
   const [path, hash] = to.split("#");
   redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash ? `#${hash}` : ""}`);
 };
-const refresh = () => { for (const p of ["/hr", "/hr/attendance", "/hr/leave", "/sales/me", "/trainer/me", "/manager/me", "/hr/me", "/accounts/me"]) revalidatePath(p); };
+const refresh = () => { for (const p of ["/hr", "/hr/attendance", "/hr/leave", "/hr/requests", "/sales/me", "/trainer/me", "/manager/me", "/hr/me", "/accounts/me"]) revalidatePath(p); };
 const span = (from: string, to: string) => (from === to ? niceDay(from) : `${niceDay(from)} – ${niceDay(to)}`);
 // HR staff, or the admins if there's no one in HR yet
 async function hrPeople() {
@@ -39,9 +40,26 @@ export async function checkIn(form: FormData) {
 }
 export async function checkOut() {
   const { user, profile } = await requireStaff();
-  const { data } = await createAdminClient().from("staff_attendance").update({ check_out: new Date().toISOString() })
-    .eq("user_id", user.id).eq("day", todayIST()).not("check_in", "is", null).is("check_out", null).select("day");
-  refresh(); go(meFor(profile.role), data?.length ? "Checked out. See you tomorrow!" : "Check in first.", data?.length ? "ok" : "error");
+  const db = createAdminClient(), now = new Date();
+  const { data: row } = await db.from("staff_attendance").select("break_start, break_minutes").eq("user_id", user.id).eq("day", todayIST()).not("check_in", "is", null).is("check_out", null).maybeSingle();
+  if (!row) go(meFor(profile.role), "Check in first.", "error");
+  // checking out during a break ends the break
+  const mins = row!.break_minutes + (row!.break_start ? Math.round((now.getTime() - Date.parse(row!.break_start)) / 6e4) : 0);
+  await db.from("staff_attendance").update({ check_out: now.toISOString(), break_start: null, break_minutes: Math.min(1440, mins) }).eq("user_id", user.id).eq("day", todayIST()).is("check_out", null);
+  refresh(); go(meFor(profile.role), "Checked out. See you tomorrow!");
+}
+
+// Breaks: start one, and end it to add its minutes to the day. Working hours leave breaks out.
+export async function toggleBreak() {
+  const { user, profile } = await requireStaff();
+  const db = createAdminClient(), now = new Date(), here = meFor(profile.role);
+  const { data: row } = await db.from("staff_attendance").select("break_start, break_minutes").eq("user_id", user.id).eq("day", todayIST()).not("check_in", "is", null).is("check_out", null).maybeSingle();
+  if (!row) go(here, "Check in first.", "error");
+  const { error } = await db.from("staff_attendance").update(row!.break_start
+    ? { break_start: null, break_minutes: Math.min(1440, row!.break_minutes + Math.round((now.getTime() - Date.parse(row!.break_start)) / 6e4)) }
+    : { break_start: now.toISOString() }).eq("user_id", user.id).eq("day", todayIST());
+  if (error) go(here, error.message, "error");
+  refresh(); go(here, row!.break_start ? "Welcome back." : "Break started. Press End break when you're back.");
 }
 
 /* ---------- leave ---------- */
@@ -135,11 +153,12 @@ export async function saveAttendance(form: FormData) {
 export async function saveHrSettings(form: FormData) {
   await requireHr();
   const n = (k: string) => Math.min(365, Math.max(0, Math.round(Number(str(form, k)) || 0)));
-  const start = str(form, "start");
-  if (!/^\d{2}:\d{2}$/.test(start)) go("/hr/leave#settings", "Enter the office start time like 10:00.", "error");
+  const start = str(form, "start"), end = str(form, "end");
+  if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) go("/hr/leave#settings", "Enter office hours like 10:00 and 19:00.", "error");
+  if (end <= start) go("/hr/leave#settings", "The office must close after it opens.", "error");
   const weekOff = form.getAll("weekOff").map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
   if (weekOff.length > 3) go("/hr/leave#settings", "Pick at most 3 weekly off days.", "error");
-  const { error } = await createAdminClient().from("admin_settings").upsert({ key: "hr", value: { casual: n("casual"), sick: n("sick"), earned: n("earned"), start, grace: Math.min(120, n("grace")), weekOff, probation: Math.min(24, n("probation")), reportReminder: form.get("reportReminder") === "on" } });
+  const { error } = await createAdminClient().from("admin_settings").upsert({ key: "hr", value: { casual: n("casual"), sick: n("sick"), earned: n("earned"), start, end, grace: Math.min(120, n("grace")), weekOff, probation: Math.min(24, n("probation")), reportReminder: form.get("reportReminder") === "on" } });
   if (error) go("/hr/leave#settings", error.message, "error");
   refresh(); go("/hr/leave#settings", "Settings saved.");
 }
@@ -157,4 +176,136 @@ export async function deleteHoliday(form: FormData) {
   const day = str(form, "day");
   if (isDay(day)) await (await createClient()).from("holidays").delete().eq("day", day);
   refresh(); go(`/hr/holidays?year=${day.slice(0, 4)}`, "Holiday removed.");
+}
+
+/* ---------------- employee profile and documents ---------------- */
+// Their own personal details from My HR (work details such as department and work location stay with HR).
+export async function saveMyProfile(form: FormData) {
+  const { profile } = await requireStaff();
+  const here = `${meFor(profile.role)}?s=profile#profile`;
+  const p = personalDetails(form);
+  if (p.error) go(here, p.error, "error");
+  const { error } = await (await createClient()).from("profiles").update(p.row!).eq("id", profile.id);
+  if (error) go(here, "Could not save. Please try again.", "error");
+  revalidatePath(meFor(profile.role));
+  go(here, "Profile saved.");
+}
+
+const docBack = (form: FormData, fallback: string) => {
+  const b = str(form, "back");
+  const to = /^\/(hr\/employees|admin\/team)\/[0-9a-f-]{36}$|^\/(sales|trainer|manager|hr|accounts)\/me$/.test(b) ? b : fallback;
+  return `${to}?s=documents#documents`; // the message shows beside the documents
+};
+const isHrRole = (role: string) => role === "admin" || role === "hr";
+
+// The file is already in storage (the uploader puts it under staff/<their id>/); this records it. Employees add their own; HR adds anyone's, letters included.
+export async function addStaffDocument(form: FormData) {
+  const { profile } = await requireStaff();
+  const isHr = isHrRole(profile.role), user = str(form, "user_id"), kind = str(form, "kind"), path = str(form, "file_path"), here = docBack(form, meFor(profile.role));
+  if (!isId(user) || (user !== profile.id && !isHr)) go(here, "You can only add your own documents.", "error");
+  if (!(kind in STAFF_DOC_KINDS)) go(here, "Pick what the document is.", "error");
+  if (HR_ONLY_DOCS.includes(kind as StaffDocKind) && !isHr) go(here, "HR adds offer, appointment and experience letters.", "error");
+  if (!new RegExp(`^staff/${user}/[^/]+$`).test(path)) go(here, "Upload the file first.", "error");
+  const db = createAdminClient();
+  if (user !== profile.id) {
+    const { data: t } = await db.from("profiles").select("role").eq("id", user).maybeSingle();
+    if (!t || !(STAFF_ROLES as readonly string[]).includes(t.role)) go(here, "That person isn't on the team.", "error");
+  }
+  const { error } = await db.from("staff_documents").insert({ user_id: user, kind: kind as StaffDocKind, file_path: path, note: str(form, "note").slice(0, 120) || null, added_by: profile.id });
+  if (error) go(here, "Could not save the document. Please try again.", "error");
+  revalidatePath(here.split(/[?#]/)[0]);
+  go(here, "Document added.");
+}
+
+// HR removes any document; employees take back their own uploads until HR has verified them.
+export async function removeStaffDocument(form: FormData) {
+  const { profile } = await requireStaff();
+  const here = docBack(form, meFor(profile.role)), db = createAdminClient(), id = str(form, "id");
+  const { data: d } = isId(id) ? await db.from("staff_documents").select("id, user_id, file_path, verified_at, added_by").eq("id", id).maybeSingle() : { data: null };
+  if (!d || !(isHrRole(profile.role) || (d.user_id === profile.id && d.added_by === profile.id && !d.verified_at))) go(here, "That document can't be removed.", "error");
+  await db.from("staff_documents").delete().eq("id", d!.id);
+  await db.storage.from("staff-files").remove([d!.file_path]);
+  revalidatePath(here.split(/[?#]/)[0]);
+  go(here, "Document removed.");
+}
+
+export async function verifyStaffDocument(form: FormData) {
+  const { profile } = await requireHr();
+  const here = docBack(form, "/hr/employees"), id = str(form, "id"), on = form.get("verified") === "1";
+  if (!isId(id)) go(here, "Document not found.", "error");
+  await createAdminClient().from("staff_documents").update(on ? { verified_at: new Date().toISOString(), verified_by: profile.id } : { verified_at: null, verified_by: null }).eq("id", id);
+  revalidatePath(here.split(/[?#]/)[0]);
+  go(here, on ? "Marked as verified." : "No longer marked verified.");
+}
+
+/* ---------------- requests to HR and announcements ---------------- */
+// Any team member: fix a day's attendance (times in IST), or ask for a letter, an ID card, an asset or anything else.
+export async function askHr(form: FormData) {
+  const { user, profile } = await requireStaff();
+  const here = `${meFor(profile.role)}?s=requests#requests`, today = todayIST();
+  const kind = str(form, "kind") as RequestKind, details = str(form, "details").slice(0, 500);
+  if (!(kind in REQUEST_KINDS)) go(here, "Pick what you need.", "error");
+  if (!details) go(here, "Say what you need (for a correction, what happened).", "error");
+  let fix = {};
+  if (kind === "correction") {
+    const day = str(form, "day"), inAt = str(form, "check_in"), outAt = str(form, "check_out"), t = (v: string) => /^\d{2}:\d{2}$/.test(v);
+    if (!isDay(day) || day > today || day < addDays(today, -60)) go(here, "Pick the day, up to 60 days back.", "error");
+    if ((!inAt && !outAt) || (inAt && !t(inAt)) || (outAt && !t(outAt))) go(here, "Enter the right check-in or check-out time (or both), like 09:30.", "error");
+    if (inAt && outAt && outAt < inAt) go(here, "Check-out must be after check-in.", "error");
+    fix = { day, check_in: inAt || null, check_out: outAt || null };
+  }
+  const db = createAdminClient();
+  const { count } = await db.from("hr_requests").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "open");
+  if ((count ?? 0) >= 10) go(here, "You have 10 requests waiting already. Wait for HR to answer some first.", "error");
+  const { error } = await db.from("hr_requests").insert({ user_id: user.id, kind, details, ...fix, recorded_by: user.id });
+  if (error) go(here, "Could not send it. Please try again.", "error");
+  const who = profile.full_name || profile.email || "A team member";
+  await tell(await hrPeople(), `${who}: ${REQUEST_KINDS[kind].toLowerCase()}`, [details], { label: "Open requests", url: `${siteUrl()}/hr/requests` });
+  refresh(); go(here, "Sent to HR.");
+}
+
+// HR: approve a correction (it fixes the day's attendance) or mark a request done, or turn it down with a note.
+export async function decideRequest(form: FormData) {
+  const { user, profile } = await requireHr();
+  const id = str(form, "id"), ok = str(form, "decision") === "done", note = str(form, "note").slice(0, 300) || null, back = "/hr/requests";
+  const db = createAdminClient();
+  const { data: r } = isId(id) ? await db.from("hr_requests").select("*").eq("id", id).maybeSingle() : { data: null };
+  if (!r || r.status !== "open") go(back, "This request was already answered.", "error");
+  if (r!.user_id === user.id) go(back, "Another HR person or an admin answers your own requests.", "error");
+  if (!ok && !note) go(back, "Say why you're turning it down.", "error");
+  if (ok && r!.kind === "correction") {
+    const { data: was } = await db.from("staff_attendance").select("*").eq("user_id", r!.user_id).eq("day", r!.day!).maybeSingle();
+    const inAt = r!.check_in ? istStamp(r!.day!, r!.check_in.slice(0, 5)) : was?.check_in ?? null, outAt = r!.check_out ? istStamp(r!.day!, r!.check_out.slice(0, 5)) : was?.check_out ?? null;
+    if (!inAt) go(back, "The day has no check-in time: ask them to send one, or fix it under Attendance.", "error");
+    if (outAt && outAt < inAt!) go(back, `Check-out would be before check-in (${istClock(inAt!)}). Fix it under Attendance instead.`, "error");
+    const { error } = await (await createClient()).from("staff_attendance").upsert({ user_id: r!.user_id, day: r!.day!, check_in: inAt, check_out: outAt, wfh: was?.wfh ?? false,
+      note: `Corrected on request: ${r!.details}`.slice(0, 300), edited_by: user.id, break_minutes: was?.break_minutes ?? 0, break_start: null });
+    if (error) go(back, error.message, "error");
+  }
+  const { error } = await db.from("hr_requests").update({ status: ok ? "done" : "rejected", note, decided_by: user.id, decided_at: new Date().toISOString(), recorded_by: user.id }).eq("id", id).eq("status", "open");
+  if (error) go(back, error.message, "error");
+  const { data: p } = await db.from("profiles").select("id, email, role").eq("id", r!.user_id).maybeSingle();
+  const what = r!.kind === "correction" ? `attendance correction for ${niceDay(r!.day!)}` : REQUEST_KINDS[r!.kind as RequestKind].toLowerCase();
+  if (p) await tell(p, ok ? `HR has done your request` : `HR turned down your request`, [`Your request (${what}) was ${ok ? (r!.kind === "correction" ? "approved and your attendance fixed" : "marked done") : "turned down"} by ${profile.full_name || "HR"}.`, ...(note ? [`Note: ${note}`] : [])],
+    { label: "See your requests", url: `${siteUrl()}${meFor(p.role)}#requests` });
+  refresh(); go(back, ok ? (r!.kind === "correction" ? "Approved. Their attendance is fixed." : "Marked done.") : "Turned down.");
+}
+
+// Announcements to the whole team: on everyone's My HR until the end date, with a bell.
+export async function postAnnouncement(form: FormData) {
+  const { user } = await requireHr();
+  const back = "/hr/requests#announcements", title = str(form, "title").slice(0, 120), body = str(form, "body").slice(0, 1000), until = str(form, "until");
+  if (title.length < 3 || !body) go(back, "Give the announcement a title and some text.", "error");
+  if (until && (!isDay(until) || until < todayIST())) go(back, "Show until must be today or later.", "error");
+  const { data, error } = await (await createClient()).from("announcements").insert({ title, body, audience: "staff", until: until || null, created_by: user.id }).select("id").single();
+  if (error) go(back, error.message, "error");
+  const { data: team } = await createAdminClient().from("profiles").select("id, role").in("role", [...STAFF_ROLES]).eq("is_demo", false).neq("id", user.id);
+  await notify((team ?? []).map((p) => ({ user_id: p.id, title: `Announcement: ${title}`, body: body.slice(0, 300), url: `${meFor(p.role)}#announcements`, key: `announcement:${data!.id}:${p.id}` })));
+  refresh(); go(back, "Announcement posted.");
+}
+export async function removeAnnouncement(form: FormData) {
+  await requireHr();
+  const id = str(form, "id");
+  if (isId(id)) await (await createClient()).from("announcements").delete().eq("id", id).eq("audience", "staff");
+  refresh(); go("/hr/requests#announcements", "Announcement removed.");
 }

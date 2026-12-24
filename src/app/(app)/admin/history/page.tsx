@@ -11,7 +11,7 @@ const NAMES: Record<string, string> = {
   assessment_results: "Test result", course_resources: "Course material", tasks: "Task", meetings: "Meeting", projects: "Project", leave_requests: "Leave request",
   tickets: "Support request", student_documents: "Student document", announcements: "Announcement", departments: "Department", coupons: "Coupon",
   referrals: "Referral", broadcasts: "Broadcast", message_templates: "Template", posts: "Blog post", trainers: "Trainer", testimonials: "Review",
-  placements: "Placement", site_content: "Website content", vacancies: "Vacant position",
+  placements: "Placement", site_content: "Website content", vacancies: "Vacant position", staff_documents: "Staff document", hr_requests: "Request to HR", candidates: "Candidate", interviews: "Interview", reviews: "Performance review", improvement_plans: "Improvement plan", recognitions: "Recognition",
 };
 const PLURAL: Record<string, string> = { Batch: "Batches", Class: "Classes", "Website content": "Website content" };
 const LINK: Record<string, (id: string) => string> = {

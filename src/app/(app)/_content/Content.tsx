@@ -1,11 +1,12 @@
 import UnsavedGuard from "@/components/app/UnsavedGuard";
 import Sortable from "@/components/app/Sortable";
 import type { Metadata } from "next";
-import { requireEditor } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { requireEditor, requireHr } from "@/lib/auth";
 import type { Area } from "./area";
 import { createClient } from "@/lib/supabase/server";
 import { saveContent } from "@/app/actions/admin";
-import { CONTENT_SCHEMA, type Field } from "@/lib/content-schema";
+import { CONTENT_SCHEMA, HR_CONTENT, type Field } from "@/lib/content-schema";
 import { Flash, PageTitle } from "@/components/app/ui";
 import Uploader from "@/components/app/Uploader";
 
@@ -24,8 +25,9 @@ const Input = ({ f, name, value }: { f: Field; name: string; value: string }) =>
     : <input className="input" name={name} type={f.type === "url" ? "url" : "text"} defaultValue={value} aria-label={f.label} />;
 
 // `only` shows just some sections (e.g. the Job postings page); saving then returns to that page.
-export async function Content({ searchParams, base, only, page }: { searchParams: Promise<{ ok?: string; error?: string }>; base: Area; only?: string[]; page?: { path: string; title: string; sub: string } }) {
-  await requireEditor(base);
+export async function Content({ searchParams, base, only, page }: { searchParams: Promise<{ ok?: string; error?: string }>; base: Area | "/hr"; only?: string[]; page?: { path: string; title: string; sub: string } }) {
+  if (base !== "/hr") await requireEditor(base);
+  else if ((await requireHr()) && !only?.every((k) => HR_CONTENT.includes(k))) redirect("/hr"); // HR: job postings only
   const sp = await searchParams;
   const sb = await createClient();
   const { data } = await sb.from("site_content").select("key, value");

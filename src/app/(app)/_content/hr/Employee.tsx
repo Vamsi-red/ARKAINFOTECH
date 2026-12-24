@@ -29,7 +29,7 @@ export default async function Employee({ id, sp, base, isAdmin }: { id: string; 
   return (
     <>
       <p className="mb-2 text-sm"><Link href={base} className="text-brand-600 underline">← {isAdmin && base === "/admin/team" ? "Team" : "Employees"}</Link></p>
-      <PageTitle title={name(p)} sub={<>{p.email}{p.phone ? ` · ${p.phone}` : ""} · {ROLE_LABEL[p.role]}{p.role === "counsellor" ? ` · ${LEVELS[levelOf(p.sales_level)]}` : ""} · account since {day(p.created_at)}</>} />
+      <PageTitle title={name(p)} sub={<>{p.email}{p.phone ? ` · ${p.phone}` : ""} · {ROLE_LABEL[p.role]}{p.role === "counsellor" ? ` · ${LEVELS[levelOf(p.sales_level)]}` : ""} · account since {day(p.created_at)}{isAdmin ? <> · <a className="underline" href={`/admin/history?who=${p.id}`}>Activity history</a></> : null}</>} />
       <Flash ok={sp.ok} error={sp.error} />
       <form action={saveEmployee} className="card max-w-3xl space-y-4">
         <input type="hidden" name="id" value={p.id} /><input type="hidden" name="base" value={base} />

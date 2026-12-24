@@ -367,14 +367,14 @@ isOneToOne: false
                   ]
                 },"change_log": {
                   Row: {
-                    "action": string,"actor_id": string | null,"actor_name": string | null,"at": string,"changed": (string)[],"id": number,"label": string | null,"row_id": string | null,"table_name": string
+                    "action": string,"actor_id": string | null,"actor_name": string | null,"at": string,"changed": (string)[],"diff": Json | null,"id": number,"label": string | null,"row_id": string | null,"table_name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"actor_id"?: string | null,"actor_name"?: string | null,"at"?: string,"changed"?: (string)[],"id"?: never,"label"?: string | null,"row_id"?: string | null,"table_name": string
+                    "action": string,"actor_id"?: string | null,"actor_name"?: string | null,"at"?: string,"changed"?: (string)[],"diff"?: Json | null,"id"?: never,"label"?: string | null,"row_id"?: string | null,"table_name": string
                   }
                   Update: {
-                    "action"?: string,"actor_id"?: string | null,"actor_name"?: string | null,"at"?: string,"changed"?: (string)[],"id"?: never,"label"?: string | null,"row_id"?: string | null,"table_name"?: string
+                    "action"?: string,"actor_id"?: string | null,"actor_name"?: string | null,"at"?: string,"changed"?: (string)[],"diff"?: Json | null,"id"?: never,"label"?: string | null,"row_id"?: string | null,"table_name"?: string
                   }
                   Relationships: [
                     {

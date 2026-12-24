@@ -90,7 +90,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
               <ul className="divide-y divide-line">{past.map((c) => {
                 const a = (att ?? []).find((x) => x.session_id === c.id);
                 return <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{when(c.starts_at)} · {c.title || "Class"}</span>
-                  <span className="flex items-center gap-3">{a ? <span className={a.present ? "text-emerald-700" : "text-red-600"}>{a.present ? "Present" : "Absent"}</span> : null}{c.recording_url ? <a className="underline" href={c.recording_url} target="_blank" rel="noopener">▶ Recording</a> : null}</span></li>;
+                  <span className="flex items-center gap-3">{a ? <span className={a.present ? "text-emerald-700" : "text-red-600"}>{a.present ? "Present" : "Absent"}</span> : null}{c.recording_url ? <a className="underline" href={`${here}/watch?v=s-${c.id}`}>▶ Recording</a> : null}</span></li>;
               })}</ul></details> : null}
           </section>
           <section className="card">
@@ -150,14 +150,15 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
       ) : null}
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <section className="card">
-          <h2 className="mb-4 text-lg font-bold text-navy">Learning resources</h2>
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold text-navy">Learning resources</h2>
+            {(resources ?? []).some((r) => r.kind === "video") || past.some((c) => c.recording_url) ? <a className="text-sm font-semibold text-brand-600 underline" href={`${here}/watch`}>▶ Watch lessons</a> : null}</div>
           {resources?.length ? (
             <ul className="divide-y divide-line">{resources.map((r) => {
-              const href = r.file_path ? fileUrl(r.file_path) : r.url;
+              const href = r.kind === "video" ? `${here}/watch?v=${r.id}` : r.file_path ? fileUrl(r.file_path) : r.url;
               return (
                 <li key={r.id} className="py-3">
                   <div className="flex items-start gap-3"><span className="mt-0.5 w-5 text-center" aria-hidden="true">{ICON[r.kind]}</span>
-                    <div className="min-w-0 flex-1"><p className="font-semibold">{href ? <a className="text-navy underline decoration-line underline-offset-4 hover:decoration-brand" href={href} target="_blank" rel="noopener">{r.title}</a> : r.title}</p>
+                    <div className="min-w-0 flex-1"><p className="font-semibold">{href ? <a className="text-navy underline decoration-line underline-offset-4 hover:decoration-brand" href={href} {...(r.kind === "video" ? {} : { target: "_blank", rel: "noopener" })}>{r.title}</a> : r.title}</p>
                       {r.body ? <p className="mt-1 whitespace-pre-line text-sm text-slate-600">{r.body}</p> : null}</div></div>
                 </li>
               );

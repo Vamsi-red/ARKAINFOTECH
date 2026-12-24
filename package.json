@@ -15,7 +15,8 @@
     "dev:localdb": "sh -c 'set -a; . ./.env.localdb.bak; set +a; exec next dev -p 3245'",
     "check:markdown": "node --experimental-strip-types --no-warnings scripts/check-markdown.mts",
     "check:attribution": "node --experimental-strip-types --no-warnings scripts/check-attribution.mts",
-    "check:templates": "node --experimental-strip-types --no-warnings scripts/check-templates.mts"
+    "check:templates": "node --experimental-strip-types --no-warnings scripts/check-templates.mts",
+    "check:video": "node --experimental-strip-types --no-warnings scripts/check-video.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

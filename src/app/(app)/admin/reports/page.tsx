@@ -4,6 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { PageTitle, Stat, paise } from "@/components/app/ui";
 import { scorecard } from "@/lib/scorecard";
 import { LOST_REASONS, type LostReason } from "@/lib/lost";
+import Bars from "./Bars";
+import Revenue from "./Revenue";
+import Academics from "./Academics";
+import Departments from "./Departments";
 
 export const metadata: Metadata = { title: "Reports" };
 const RANGES = [["30", "30 days"], ["90", "90 days"], ["365", "12 months"], ["all", "All time"]] as const;
@@ -11,23 +15,30 @@ const daysBack = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
 const since = (d: string) => (d === "all" ? "2000-01-01" : daysBack(Number(d)));
 const monthKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
+const TABS = [["sales", "Sales"], ["revenue", "Revenue"], ["academics", "Academics"], ["departments", "Departments"]] as const;
 
-function Bars({ rows }: { rows: { label: string; value: number; sub?: string; text: string }[] }) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return <ul className="space-y-2">{rows.map((r) => (
-    <li key={r.label} className="grid grid-cols-[7rem_1fr_auto] items-center gap-3 text-sm">
-      <span className="truncate text-slate-600" title={r.label}>{r.label}</span>
-      <span className="h-3 rounded-full bg-mist"><span className="block h-3 rounded-full bg-navy" style={{ width: `${(r.value / max) * 100}%` }} /></span>
-      <span className="text-right font-semibold tabular-nums">{r.text}{r.sub ? <span className="block text-xs font-normal text-slate-500">{r.sub}</span> : null}</span>
-    </li>))}</ul>;
-}
-
-export default async function Reports({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
+export default async function Reports({ searchParams }: { searchParams: Promise<{ d?: string; tab?: string; m?: string }> }) {
   await requireAdmin();
-  const q = (await searchParams).d ?? "";
+  const sp = await searchParams, q = sp.d ?? "";
   const d = RANGES.some(([k]) => k === q) ? q : "90";
+  const tab = TABS.find(([k]) => k === sp.tab)?.[0] ?? "sales";
   const from = since(d), year = daysBack(365);
   const sb = await createClient();
+  const head = (
+    <>
+      <PageTitle title="Reports" sub="Sales, revenue, learning and each department.">
+        {tab !== "departments" ? <nav className="flex rounded-lg bg-white p-1 ring-1 ring-line" aria-label="Period">{RANGES.map(([k, t]) => (
+          <a key={k} href={`/admin/reports?tab=${tab}&d=${k}`} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${k === d ? "bg-navy text-white" : "text-slate-600"}`}>{t}</a>))}</nav> : null}
+      </PageTitle>
+      <nav className="mb-6 flex flex-wrap gap-1 border-b border-line" aria-label="Report">
+        {TABS.map(([k, l]) => <a key={k} href={`/admin/reports?tab=${k}${k !== "departments" ? `&d=${d}` : ""}`} aria-current={tab === k ? "page" : undefined}
+          className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${tab === k ? "border-navy text-navy" : "border-transparent text-slate-500 hover:text-navy"}`}>{l}</a>)}
+      </nav>
+    </>
+  );
+  if (tab === "revenue") return <>{head}<Revenue sb={sb} d={d} from={from} /></>;
+  if (tab === "academics") return <>{head}<Academics sb={sb} from={from} /></>;
+  if (tab === "departments") return <>{head}<Departments sb={sb} month={sp.m} /></>;
   const [{ data: pays }, { data: leads }, { data: courses }] = await Promise.all([
     sb.from("payments").select("amount, paid_at, provider, course_id, coupon_id, list_amount, profiles!payments_student_id_fkey(signup_channel)").eq("status", "paid").gte("paid_at", d === "365" || d === "all" ? from : year),
     sb.from("enquiries").select("status, channel, created_at, lost_reason").gte("created_at", from),
@@ -59,10 +70,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     .map((r) => ({ ...r, text: String(r.value), sub: pct(r.value, closed.length) }));
   return (
     <>
-      <PageTitle title="Reports" sub="Revenue, lead conversion and what's working.">
-        <nav className="flex rounded-lg bg-white p-1 ring-1 ring-line">{RANGES.map(([k, t]) => (
-          <a key={k} href={`/admin/reports?d=${k}`} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${k === d ? "bg-navy text-white" : "text-slate-600"}`}>{t}</a>))}</nav>
-      </PageTitle>
+      {head}
       <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Revenue" value={paise(revenue)} hint={`${inRange.length} payments · ${paise(sum(inRange.filter((p) => p.provider === "manual")))} manual`} />
         <Stat label="Average sale" value={inRange.length ? paise(Math.round(revenue / inRange.length)) : "-"} hint={discounts ? `${paise(discounts)} given in discounts` : "No discounts given"} />
@@ -91,7 +99,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         <section className="card"><h2 className="mb-4 font-bold text-navy">Revenue by course</h2>
           {byCourse.length ? <Bars rows={byCourse} /> : <p className="muted">No sales in this period.</p>}</section>
       </div>
-      <section className="card mt-6 overflow-x-auto"><h2 className="mb-3 font-bold text-navy">Sources</h2>
+      <section id="sources" className="card mt-6 scroll-mt-6 overflow-x-auto"><h2 className="mb-3 font-bold text-navy">Sources</h2>
         {channels.length ? <table className="table"><thead><tr><th>Source</th><th>Leads</th><th>Became students</th><th>Conversion</th><th>Revenue from sign-ups</th></tr></thead>
           <tbody>{channels.map((c) => <tr key={c.ch}><td><a className="hover:underline" href={`/admin/enquiries?view=list&channel=${encodeURIComponent(c.ch)}`}>{c.ch}</a></td><td>{c.leads}</td><td>{c.won}</td><td>{pct(c.won, c.leads)}</td><td>{paise(c.money)}</td></tr>)}</tbody></table>
           : <p className="muted">No leads in this period.</p>}

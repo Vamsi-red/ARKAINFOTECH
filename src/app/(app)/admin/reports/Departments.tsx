@@ -8,7 +8,7 @@ import { todayIST } from "@/lib/enquiry-query";
 // Where each department's own numbers live.
 const MORE: Record<string, [string, string]> = {
   Sales: ["/admin/reports?tab=sales", "Sales report"], Marketing: ["/admin/reports?tab=sales#sources", "Lead sources"], Academics: ["/admin/reports?tab=academics", "Academic report"],
-  Finance: ["/admin/reports?tab=revenue", "Revenue report"], HR: ["/hr", "HR"], Operations: ["/admin/work?tab=team", "Team day view"], Content: ["/admin/content", "Website content"], Placements: ["/admin/placements", "Placements"],
+  Finance: ["/admin/reports?tab=revenue", "Revenue report"], HR: ["/hr", "HR"], Operations: ["/admin/work?tab=team", "Team day view"], Content: ["/admin/content", "Website content"], Placements: ["/placement-cell", "Placements"],
 };
 const shift = (m: string, n: number) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 

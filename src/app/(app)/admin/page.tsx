@@ -23,7 +23,7 @@ export default async function AdminHome() {
   const count = (q: PromiseLike<{ count: number | null }>) => q.then((r) => r.count ?? 0);
   const [fin, s, students, students30, leads, leadsWeek, leadsMonth, waiting24, noFollowUp, enrolments, stageCounts, leads90, dueLeads, fees, starting,
     activeBatches, classesWeek, courses, staff, att, usesCheckIn, away, holidayToday, leaveWaiting, discounts, cash, claims, refunds, openTasks, lateTasks,
-    meetingsToday, depts, placedFy, broadcastsMonth, paidByCourse, recentEnq, recentPay, issues, ticketsOpen, postsWaiting] = await Promise.all([
+    meetingsToday, depts, placedFy, openOpenings, placeInterviews, broadcastsMonth, paidByCourse, recentEnq, recentPay, issues, ticketsOpen, postsWaiting] = await Promise.all([
     financeYear(fy),
     hrSettings(),
     count(db.from("profiles").select("id", head).eq("role", "student")),
@@ -58,6 +58,8 @@ export default async function AdminHome() {
     count(db.from("meetings").select("id", head).gte("starts_at", `${today}T00:00:00+05:30`).lte("starts_at", `${today}T23:59:59+05:30`)),
     db.from("departments").select("id, name, head_id").order("sort_order").then((r) => r.data ?? []),
     count(db.from("placements").select("id", head).gte("offer_date", `${fy}-04-01`)),
+    count(db.from("openings").select("id", head).eq("status", "open")),
+    count(db.from("placement_interviews").select("id", head).eq("result", "pending").gte("at", new Date().toISOString()).lt("at", `${week}T23:59:59+05:30`)),
     count(db.from("broadcasts").select("id", head).gte("created_at", monthStart)),
     allRows((a, b) => db.from("payments").select("amount, course_id").eq("status", "paid").order("id").range(a, b)),
     db.from("enquiries").select("*, courses(title)").order("created_at", { ascending: false }).limit(6).then((r) => r.data ?? []),
@@ -100,6 +102,7 @@ export default async function AdminHome() {
     { n: noFollowUp, href: "/admin/enquiries?view=list&due=none", text: `contacted or interested lead${noFollowUp === 1 ? "" : "s"} with no follow-up date` },
     { n: probation.length, href: "/hr/employees", text: `probation${probation.length === 1 ? "" : "s"} ending within 30 days: ${probation.map((p) => `${nm(p)} (${niceDay(probationEnd(p.joined_on!, s.probation))})`).join(", ")}` },
     { n: starting.length, href: "/admin/batches", text: `batch${starting.length === 1 ? "" : "es"} starting this week: ${starting.map((b) => `${b.courses?.title ?? b.name} (${niceDay(b.starts_on)})`).join(", ")}` },
+    { n: placeInterviews, href: "/placement-cell", text: `placement interview${placeInterviews === 1 ? "" : "s"} in the next 7 days` },
     { n: drafts, href: "/admin/courses", text: `course${drafts === 1 ? "" : "s"} not published yet` },
     { n: issues.length, href: "#health", text: `website fix${issues.length === 1 ? "" : "es"} to make` },
   ].filter((a) => a.n);
@@ -111,7 +114,7 @@ export default async function AdminHome() {
     HR: { href: "/hr", lines: [working ? `${present} of ${team.length} in today · ${onLeave} on leave` : "Not a working day", `${plural(leaveWaiting, "leave request")} waiting`] },
     Operations: { href: "/admin/work", lines: [`${plural(openTasks, "open task")} · ${lateTasks} overdue`, `${plural(meetingsToday, "meeting")} today`] },
     Finance: { href: "/accounts", lines: [`${paise(thisMonth?.collected ?? 0)} in · ${paise((thisMonth?.expenses ?? 0) + (thisMonth?.refunds ?? 0))} out this month`, `${paise(pendingDues)} in fees still to come`] },
-    Placements: { href: "/admin/placements", lines: [`${plural(placedFy, "student")} placed in ${fyLabel(fy)}`] },
+    Placements: { href: "/placement-cell", lines: [`${plural(placedFy, "student")} placed in ${fyLabel(fy)}`, `${plural(openOpenings, "opening")} open · ${plural(placeInterviews, "interview")} this week`] },
     Marketing: { href: "/admin/reports", lines: [topSource ? `Top source: ${topSource[0]} (${topSource[1].n} leads, 90 days)` : "No leads in the last 90 days", `${plural(broadcastsMonth, "broadcast")} sent this month`] },
   };
 

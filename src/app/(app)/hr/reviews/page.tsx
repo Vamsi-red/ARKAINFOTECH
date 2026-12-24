@@ -3,9 +3,9 @@ import Link from "next/link";
 import { requireHr } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/enquiry-query";
-import { addPlan, addRecognition, closePlan, removeRecognition, removeReview, startReviews } from "@/app/actions/talent";
+import { addPlan, addRecognition, closePlan, removeRecognition, removeReview, setGoals, startReviews } from "@/app/actions/talent";
 import { addDays, niceDay, PLAN_STATUS, STAFF_ROLES } from "@/lib/hr";
-import { monthOf, periodOf, quarterOf } from "@/lib/periods";
+import { monthOf, monthRange, periodOf, quarterOf } from "@/lib/periods";
 import { Flash, PageTitle, Status, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import { ManagerForm, ReviewBody } from "@/app/(app)/_content/hr/MyReviews";
@@ -32,7 +32,7 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
   const pick = (n: string) => <label className="block"><span className="label">Person</span><select className="input" name={n} required defaultValue=""><option value="" disabled>Choose…</option>{team.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>;
   return (
     <>
-      <PageTitle title="Reviews" sub="Start a review for a period with the goals to judge it by. Each person writes a self-assessment, then their reporting manager rates them (HR does it for people who report to Admin). Everyone reads theirs on My HR." />
+      <PageTitle title="Reviews" sub="Start a review for a month (monthly targets) or a quarter, with the goals to judge it by; HR or each person's manager can then set their own goals. Each person writes a self-assessment, then their reporting manager rates them (HR does it for people who report to Admin). Everyone reads theirs on My HR." />
       <Flash ok={sp.ok} error={sp.error} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <div className="card"><p className="text-sm text-slate-500">Self-assessments due</p><p className="text-3xl font-bold text-navy">{self.length}</p><p className="muted text-xs">{self.filter((r) => r.due_on < today).length} overdue</p></div>
@@ -51,18 +51,22 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
 
       {self.length ? <section className="card mb-6 overflow-x-auto">
         <h2 className="font-bold text-navy">Self-assessments due ({self.length})</h2>
-        <table className="table mt-2"><thead><tr><th>Name</th><th>Period</th><th>Due</th><th>Reviewer</th><th></th></tr></thead><tbody>{self.map((r) => (
+        <table className="table mt-2"><thead><tr><th>Name</th><th>Period</th><th>Due</th><th>Reviewer</th><th>Goals</th><th></th></tr></thead><tbody>{self.map((r) => (
           <tr key={r.id}><td className="font-semibold">{name(r.user_id)}</td><td>{r.period}</td><td className="text-sm">{due(r.due_on)}</td><td className="text-sm">{r.reviewer_id ? name(r.reviewer_id) : "HR"}</td>
+            <td className="text-sm">{r.user_id === user.id ? <span className="muted">{r.goals ? "Set" : "-"}</span> : <details><summary className="cursor-pointer text-brand-600 underline">{r.goals ? "Change" : "Set goals"}</summary>
+              <form action={setGoals} className="mt-2 w-80 max-w-full space-y-2"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value="/hr/reviews" />
+                <textarea className="input min-h-20" name="goals" maxLength={2000} defaultValue={r.goals ?? ""} aria-label={`Goals for ${name(r.user_id)}`} /><button className="btn !h-9">Save and tell them</button></form></details>}</td>
             <td><form action={removeReview}><input type="hidden" name="id" value={r.id} /><Confirm message="Remove this review?" className="text-xs text-red-600 underline">Remove</Confirm></form></td></tr>))}</tbody></table>
       </section> : null}
 
       <form id="start" action={startReviews} className="card mb-6 scroll-mt-6 space-y-3">
         <h2 className="font-bold text-navy">Start reviews</h2>
         <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
-          <label className="block"><span className="label">Period</span><input className="input" name="period" required maxLength={60} defaultValue={periodOf(quarterOf(monthOf())).label} /></label>
+          <label className="block"><span className="label">Period</span><input className="input" name="period" required maxLength={60} list="periods" defaultValue={periodOf(quarterOf(monthOf())).label} />
+            <datalist id="periods">{[monthRange(monthOf().slice(0, 7)).label, monthRange(addDays(`${monthOf().slice(0, 7)}-28`, 7).slice(0, 7)).label, periodOf(quarterOf(monthOf())).label].map((l) => <option key={l} value={l} />)}</datalist></label>
           <label className="block"><span className="label">Self-assessment due</span><input className="input" type="date" name="due_on" required min={today} defaultValue={addDays(today, 14)} /></label>
         </div>
-        <label className="block"><span className="label">Goals and KPIs for the period (optional)</span><textarea className="input min-h-20" name="goals" maxLength={2000} placeholder="e.g. Hit the monthly target, reply to every lead within a day, finish the AWS course." /></label>
+        <label className="block"><span className="label">Goals and KPIs for everyone (optional; set each person&apos;s own goals after, or let their manager do it)</span><textarea className="input min-h-20" name="goals" maxLength={2000} placeholder="e.g. Hit the monthly target, reply to every lead within a day, finish the AWS course." /></label>
         <fieldset><legend className="label">Who</legend><div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{team.map((p) => (
           <label key={p.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="user_id" value={p.id} defaultChecked />{p.full_name || p.email}<span className="truncate text-xs text-slate-400">{p.designation}</span></label>))}</div></fieldset>
         <p className="muted text-xs">Everyone ticked gets a bell and an email. Someone who already has a review for this period is skipped.</p>

@@ -80,3 +80,16 @@ eq(small.esi, 105_00, "ESI 0.75% rounded up"); eq(small.employer_esi, 455_00, "e
 eq(profTax(1600000), 150_00, "PT middle slab"); eq(daysIn("2027-02"), 28, "Feb days"); eq(ctc(st), 12 * (25000_00 + 1800_00), "CTC");
 eq(payslip({ ...st, pf: false, pt: false, tds: 1000_00 }, { days: 31, lop: 31, incentive: 0, bonus: 0, other: 0 }).net, -1000_00, "whole month unpaid");
 console.log("payroll check ok");
+
+import { canApply, forCourses, lpa, median, standing } from "../src/lib/placements.ts";
+eq(standing(null, false, []), "not_yet", "not eligible until a course is done");
+eq(standing(null, true, []), "eligible", "eligible after completing a course");
+eq(standing("eligible", false, [{ status: "applied" }]), "applied", "marked eligible early and applied");
+eq(standing(null, true, [{ status: "rejected" }, { status: "interview" }]), "interviewing", "most advanced application wins");
+eq(standing("opted_out", true, [{ status: "offered" }]), "opted_out", "opting out hides an offer in progress");
+eq(standing("opted_out", true, [{ status: "placed" }]), "placed", "placed stays placed");
+eq(standing("not_eligible", true, []), "not_eligible", "team override");
+eq(canApply("offered") && !canApply("placed") && !canApply("not_yet"), true, "who can apply");
+eq(forCourses([], ["a"]) && forCourses(["a", "b"], ["b"]) && !forCourses(["a"], ["c"]), true, "opening courses");
+eq(lpa(450000_00), "₹4.5 LPA", "package"); eq(lpa(1200000_00), "₹12 LPA", "whole LPA"); eq(median([3, 1, 2, 10]), 3, "median even"); eq(median([5, 1, 9]), 5, "median odd");
+console.log("placements check ok");

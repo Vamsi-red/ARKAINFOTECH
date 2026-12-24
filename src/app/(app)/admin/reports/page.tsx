@@ -8,6 +8,8 @@ import Bars from "./Bars";
 import Revenue from "./Revenue";
 import Academics from "./Academics";
 import Departments from "./Departments";
+import HrReport from "@/app/(app)/_content/hr/HrReport";
+import PlacementReport from "@/app/(app)/_content/placements/Report";
 import { reached } from "@/lib/stages";
 
 export const metadata: Metadata = { title: "Reports" };
@@ -16,7 +18,8 @@ const daysBack = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
 const since = (d: string) => (d === "all" ? "2000-01-01" : daysBack(Number(d)));
 const monthKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
-const TABS = [["sales", "Sales"], ["revenue", "Revenue"], ["academics", "Academics"], ["departments", "Departments"]] as const;
+const TABS = [["sales", "Sales"], ["revenue", "Revenue"], ["academics", "Academics"], ["departments", "Departments"], ["people", "People"], ["placements", "Placements"]] as const;
+const NO_RANGE: string[] = ["departments", "people", "placements"];
 
 export default async function Reports({ searchParams }: { searchParams: Promise<{ d?: string; tab?: string; m?: string }> }) {
   await requireAdmin();
@@ -27,12 +30,12 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const sb = await createClient();
   const head = (
     <>
-      <PageTitle title="Reports" sub="Sales, revenue, learning and each department.">
-        {tab !== "departments" ? <nav className="flex rounded-lg bg-white p-1 ring-1 ring-line" aria-label="Period">{RANGES.map(([k, t]) => (
+      <PageTitle title="Reports" sub="Sales, revenue, learning, each department, people and placements.">
+        {!NO_RANGE.includes(tab) ? <nav className="flex rounded-lg bg-white p-1 ring-1 ring-line" aria-label="Period">{RANGES.map(([k, t]) => (
           <a key={k} href={`/admin/reports?tab=${tab}&d=${k}`} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${k === d ? "bg-navy text-white" : "text-slate-600"}`}>{t}</a>))}</nav> : null}
       </PageTitle>
       <nav className="mb-6 flex flex-wrap gap-1 border-b border-line" aria-label="Report">
-        {TABS.map(([k, l]) => <a key={k} href={`/admin/reports?tab=${k}${k !== "departments" ? `&d=${d}` : ""}`} aria-current={tab === k ? "page" : undefined}
+        {TABS.map(([k, l]) => <a key={k} href={`/admin/reports?tab=${k}${!NO_RANGE.includes(k) ? `&d=${d}` : ""}`} aria-current={tab === k ? "page" : undefined}
           className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${tab === k ? "border-navy text-navy" : "border-transparent text-slate-500 hover:text-navy"}`}>{l}</a>)}
       </nav>
     </>
@@ -40,6 +43,8 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   if (tab === "revenue") return <>{head}<Revenue sb={sb} d={d} from={from} /></>;
   if (tab === "academics") return <>{head}<Academics sb={sb} from={from} /></>;
   if (tab === "departments") return <>{head}<Departments sb={sb} month={sp.m} /></>;
+  if (tab === "people") return <>{head}<HrReport month={sp.m} base="/admin/reports?tab=people&" csv="/hr/reports/export" /></>;
+  if (tab === "placements") return <>{head}<PlacementReport csv="/placement-cell/reports/export" /></>;
   const [{ data: pays }, { data: leads }, { data: courses }] = await Promise.all([
     sb.from("payments").select("amount, paid_at, provider, course_id, coupon_id, list_amount, profiles!payments_student_id_fkey(signup_channel)").eq("status", "paid").gte("paid_at", d === "365" || d === "all" ? from : year),
     sb.from("enquiries").select("status, channel, created_at, lost_reason").gte("created_at", from),

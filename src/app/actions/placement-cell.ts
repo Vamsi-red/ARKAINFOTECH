@@ -1,0 +1,232 @@
+"use server";
+// Placements: companies and their contact log, openings, students' applications through to the offer and joining, and interview
+// rounds; students apply, withdraw and keep their skills from Career in their portal. Written with the service key after checks;
+// recorded_by names who did it in the history.
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requirePlacement, requireStudent, safeNext } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { todayIST } from "@/lib/enquiry-query";
+import { sendEmail, siteUrl } from "@/lib/email";
+import { notify, tell } from "@/lib/notify";
+import { isDay, niceDay } from "@/lib/hr";
+import { meetingWhen } from "@/lib/work";
+import { APP_STATUS, canApply, forCourses, lpa, MODES, OPEN_APP, type AppStatus } from "@/lib/placements";
+import { studentPool } from "@/lib/placement-pool";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const opt = (f: FormData, k: string, max: number) => str(f, k).slice(0, max) || null;
+const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
+const go = (to: string, msg: string, kind: "ok" | "error" = "ok"): never => {
+  const [path, hash] = to.split("#");
+  redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash ? `#${hash}` : ""}`);
+};
+const refresh = () => { for (const p of ["/placement-cell", "/portal/career", "/admin/placements", "/admin"]) revalidatePath(p, "layout"); };
+const career = `${siteUrl()}/portal/career`;
+const studentOf = async (id: string) => (await createAdminClient().from("profiles").select("id, email, full_name").eq("id", id).eq("role", "student").maybeSingle()).data;
+async function team() {
+  const { data } = await createAdminClient().from("profiles").select("id, email, role").in("role", ["placement", "admin"]).eq("is_demo", false);
+  const own = (data ?? []).filter((p) => p.role === "placement");
+  return own.length ? own : data ?? [];
+}
+
+/* ---------- companies ---------- */
+export async function saveCompany(form: FormData) {
+  const { user } = await requirePlacement();
+  const id = str(form, "id"), back = isId(id) ? `/placement-cell/companies/${id}` : "/placement-cell/companies", web = str(form, "website");
+  const name = str(form, "name").slice(0, 120);
+  if (!name) go(back, "Add the company's name.", "error");
+  if (web && !/^https?:\/\/\S+$/.test(web)) go(back, "The website must start with https://", "error");
+  const row = { name, website: web.slice(0, 300) || null, industry: opt(form, "industry", 60), city: opt(form, "city", 60), contact_name: opt(form, "contact_name", 80),
+    contact_role: opt(form, "contact_role", 80), contact_email: opt(form, "contact_email", 120), contact_phone: opt(form, "contact_phone", 20), notes: opt(form, "notes", 2000), recorded_by: user.id };
+  const db = createAdminClient();
+  const { data, error } = isId(id) ? await db.from("companies").update(row).eq("id", id).select("id").single() : await db.from("companies").insert({ ...row, created_by: user.id }).select("id").single();
+  if (error) go(back, error.code === "23505" ? `${name} is already in the list.` : error.message, "error");
+  refresh(); go(`/placement-cell/companies/${data!.id}`, isId(id) ? "Saved." : `${name} added. Add an opening when they have one.`);
+}
+export async function removeCompany(form: FormData) {
+  await requirePlacement();
+  const id = str(form, "id"), db = createAdminClient();
+  if (!isId(id)) go("/placement-cell/companies", "Pick a company.", "error");
+  const { count } = await db.from("openings").select("id", { count: "exact", head: true }).eq("company_id", id);
+  if (count) go(`/placement-cell/companies/${id}`, "This company has openings. Remove those first (or keep the company for the record).", "error");
+  await db.from("companies").delete().eq("id", id);
+  refresh(); go("/placement-cell/companies", "Company removed.");
+}
+export async function addCompanyNote(form: FormData) {
+  const { user } = await requirePlacement();
+  const id = str(form, "company_id"), note = str(form, "note").slice(0, 1000), back = `/placement-cell/companies/${id}#log`;
+  if (!isId(id) || !note) go(back, "Write what happened.", "error");
+  const { error } = await createAdminClient().from("company_notes").insert({ company_id: id, note, created_by: user.id });
+  if (error) go(back, error.message, "error");
+  refresh(); go(back, "Added to the log.");
+}
+
+/* ---------- openings ---------- */
+export async function saveOpening(form: FormData) {
+  const { user } = await requirePlacement();
+  const id = str(form, "id"), company = str(form, "company_id"), back = isId(id) ? `/placement-cell/openings/${id}` : safeNext(str(form, "back"), "/placement-cell/openings");
+  const title = str(form, "title").slice(0, 120), by = str(form, "apply_by"), positions = Math.round(Number(str(form, "positions")) || 1);
+  if (!isId(company)) go(back, "Pick the company.", "error");
+  if (!title) go(back, "Add the role, like Junior DevOps Engineer.", "error");
+  if (by && !isDay(by)) go(back, "Pick a date to apply by, or leave it empty.", "error");
+  if (positions < 1 || positions > 500) go(back, "Positions: between 1 and 500.", "error");
+  const courses = form.getAll("courses").map(String).filter(isId);
+  const row = { company_id: company, title, kind: str(form, "kind") === "internship" ? "internship" : "job", location: opt(form, "location", 80), package: opt(form, "package", 60),
+    positions, courses, requirements: opt(form, "requirements", 2000), apply_by: by || null, status: str(form, "status") === "closed" ? "closed" : "open", recorded_by: user.id };
+  const db = createAdminClient();
+  const { data, error } = isId(id) ? await db.from("openings").update(row).eq("id", id).select("id").single() : await db.from("openings").insert({ ...row, created_by: user.id }).select("id").single();
+  if (error) go(back, error.message, "error");
+  let told = "";
+  if (!isId(id) && row.status === "open" && form.get("tell") === "on") {
+    // eligible students of the opening's courses: a bell each, and an email each (one by one, so nobody sees the others' addresses)
+    const { data: co } = await db.from("companies").select("name").eq("id", company).single();
+    const who = (await studentPool()).filter((s) => canApply(s.standing) && forCourses(courses, s.courses));
+    const subject = `New ${row.kind === "internship" ? "internship" : "job"}: ${title} at ${co?.name ?? "a company"}`;
+    await notify(who.map((s) => ({ user_id: s.id, title: subject, body: [row.location, row.package, by ? `apply by ${niceDay(by)}` : null].filter(Boolean).join(" · "), url: "/portal/career", key: `opening:${data!.id}:${s.id}` })));
+    let mailed = 0;
+    for (const s of who.slice(0, 100)) if (s.email && (await sendEmail(s.email, subject, [`Hi ${(s.full_name || "there").split(" ")[0]},`, `${co?.name} is hiring: ${title}${row.location ? ` in ${row.location}` : ""}${row.package ? ` (${row.package})` : ""}.`, ...(by ? [`Apply by ${niceDay(by)} from Career in your portal.`] : ["Apply from Career in your portal."])], { label: "See it and apply", url: career }))) mailed++;
+    told = ` ${who.length} eligible student${who.length === 1 ? "" : "s"} told${mailed ? ` (${mailed} by email)` : ""}.`;
+  }
+  refresh(); go(`/placement-cell/openings/${data!.id}`, (isId(id) ? "Saved." : "Opening added.") + told);
+}
+export async function removeOpening(form: FormData) {
+  await requirePlacement();
+  const id = str(form, "id"), db = createAdminClient();
+  if (!isId(id)) go("/placement-cell/openings", "Pick an opening.", "error");
+  const { count } = await db.from("placement_applications").select("id", { count: "exact", head: true }).eq("opening_id", id);
+  if (count) go(`/placement-cell/openings/${id}`, "Students have applied to this opening. Close it instead, so their history stays.", "error");
+  await db.from("openings").delete().eq("id", id);
+  refresh(); go("/placement-cell/openings", "Opening removed.");
+}
+
+/* ---------- applications ---------- */
+// The Placements team puts eligible students forward for an opening (they're shortlisted and told).
+export async function addApplicants(form: FormData) {
+  const { user } = await requirePlacement();
+  const id = str(form, "opening_id"), back = `/placement-cell/openings/${id}#applicants`, ids = form.getAll("student_id").map(String).filter(isId);
+  if (!isId(id) || !ids.length) go(back, "Tick at least one student.", "error");
+  const db = createAdminClient();
+  const { data: o } = await db.from("openings").select("title, companies(name)").eq("id", id).single();
+  const pool = (await studentPool()).filter((s) => ids.includes(s.id) && s.standing !== "placed" && s.standing !== "opted_out");
+  const { data: made, error } = await db.from("placement_applications").upsert(pool.map((s) => ({ opening_id: id, student_id: s.id, status: "shortlisted", applied_by: user.id, recorded_by: user.id })),
+    { onConflict: "opening_id,student_id", ignoreDuplicates: true }).select("student_id");
+  if (error) go(back, error.message, "error");
+  const added = pool.filter((s) => made?.some((m) => m.student_id === s.id));
+  for (const s of added) await tell(s, `Shortlisted: ${o!.title} at ${o!.companies?.name}`, [`The Placements team has put you forward for ${o!.title} at ${o!.companies?.name}.`, "We'll let you know about the interview."], { label: "Open Career", url: career });
+  refresh(); go(back, `${added.length} student${added.length === 1 ? "" : "s"} shortlisted${ids.length > added.length ? ` (${ids.length - added.length} skipped: already on it, placed or opted out)` : ""}.`);
+}
+
+export async function apply(form: FormData) {
+  const { user, profile } = await requireStudent("/portal/career");
+  const id = str(form, "opening_id"), back = "/portal/career#openings", today = todayIST();
+  const db = createAdminClient();
+  const [{ data: o }, [me]] = await Promise.all([isId(id) ? db.from("openings").select("id, title, status, apply_by, courses, companies(name)").eq("id", id).maybeSingle() : Promise.resolve({ data: null }), studentPool(user.id)]);
+  if (!o || o.status !== "open" || (o.apply_by && o.apply_by < today)) go(back, "This opening isn't taking applications any more.", "error");
+  if (!me || !canApply(me.standing)) go(back, "You can apply once you're eligible for placements (complete your course first).", "error");
+  if (!forCourses(o!.courses, me!.courses)) go(back, "This opening is for students of other courses.", "error");
+  const { error } = await db.from("placement_applications").insert({ opening_id: id, student_id: user.id, note: opt(form, "note", 500), applied_by: user.id, recorded_by: user.id });
+  if (error) go(back, error.code === "23505" ? "You've already applied to this one." : error.message, "error");
+  const who = profile.full_name || profile.email || "A student";
+  await notify((await team()).map((p) => ({ user_id: p.id, title: `${who} applied: ${o!.title} at ${o!.companies?.name}`, url: `/placement-cell/openings/${id}#applicants` })));
+  refresh(); go("/portal/career#applications", `Applied to ${o!.title} at ${o!.companies?.name}. The Placements team will be in touch.`);
+}
+export async function withdraw(form: FormData) {
+  const { user } = await requireStudent("/portal/career");
+  const id = str(form, "id"), db = createAdminClient(), back = "/portal/career#applications";
+  const { data: a } = isId(id) ? await db.from("placement_applications").select("student_id, status").eq("id", id).maybeSingle() : { data: null };
+  if (!a || a.student_id !== user.id || !OPEN_APP.includes(a.status as AppStatus)) go(back, "This application can't be withdrawn.", "error");
+  await db.from("placement_applications").update({ status: "withdrawn", updated_at: new Date().toISOString(), recorded_by: user.id }).eq("id", id);
+  refresh(); go(back, "Application withdrawn.");
+}
+
+// The Placements team moves an application on: status, the offer (package, dates) and a note. Placed adds a website placement record
+// (private until the student agrees to be shown).
+export async function setApplication(form: FormData) {
+  const { user } = await requirePlacement();
+  const id = str(form, "id"), status = str(form, "status") as AppStatus, db = createAdminClient();
+  const { data: a } = isId(id) ? await db.from("placement_applications").select("*, openings(id, title, kind, courses, companies(name))").eq("id", id).maybeSingle() : { data: null };
+  const back = safeNext(str(form, "back"), a ? `/placement-cell/openings/${a.opening_id}#applicants` : "/placement-cell/openings");
+  if (!a || !(status in APP_STATUS)) go(back, "Pick a status.", "error");
+  const ctc = str(form, "offer_ctc"), od = str(form, "offer_date"), jd = str(form, "joining_date");
+  const rupees = ctc ? Number(ctc.replace(/,/g, "")) : null;
+  if (rupees != null && (!Number.isFinite(rupees) || rupees < 0 || rupees > 1e8)) go(back, "Write the yearly package in rupees, like 450000.", "error");
+  if ((od && !isDay(od)) || (jd && !isDay(jd))) go(back, "Pick proper dates.", "error");
+  if (status === "placed" && !jd && !a!.joining_date) go(back, "Add the joining date to mark them placed.", "error");
+  const row = { status, note: opt(form, "note", 500), offer_ctc: rupees != null ? Math.round(rupees * 100) : null, offer_date: od || null, joining_date: jd || null, updated_at: new Date().toISOString(), recorded_by: user.id };
+  const { error } = await db.from("placement_applications").update(row).eq("id", id);
+  if (error) go(back, error.message, "error");
+  const o = a!.openings!, co = o.companies?.name ?? "the company", s = await studentOf(a!.student_id);
+  if (status === "placed" && a!.status !== "placed" && s) {
+    const { data: e } = await db.from("enrolments").select("course_id, completed_at").eq("student_id", s.id).order("completed_at", { ascending: false, nullsFirst: false });
+    const course = e?.find((x) => !o.courses.length || o.courses.includes(x.course_id))?.course_id ?? e?.[0]?.course_id ?? null;
+    await db.from("placements").upsert({ application_id: id, student_id: s.id, name: s.full_name || s.email || "Student", company: co, role: o.title, kind: o.kind, course_id: course,
+      offer_date: row.offer_date ?? row.joining_date, salary_band: row.offer_ctc ? lpa(row.offer_ctc) : null, public: false }, { onConflict: "application_id", ignoreDuplicates: true });
+  }
+  if (a!.status === "placed" && status !== "placed") await db.from("placements").delete().eq("application_id", id).eq("public", false);
+  if (s && status !== a!.status && status !== "applied" && status !== "withdrawn") {
+    const lines = {
+      shortlisted: [`You've been shortlisted for ${o.title} at ${co}.`, "We'll let you know about the interview."],
+      interview: [`You're through to the interviews for ${o.title} at ${co}. The schedule is under Career in your portal.`],
+      offered: [`Congratulations! ${co} has offered you ${o.title}${row.offer_ctc ? ` at ${lpa(row.offer_ctc)}` : ""}.`, ...(row.joining_date ? [`Joining date: ${niceDay(row.joining_date)}.`] : [])],
+      placed: [`Congratulations on joining ${co} as ${o.title}! All the best from everyone at Arka.`],
+      rejected: [`${co} has decided not to go ahead with your application for ${o.title}. Keep going: more openings are on the way.`],
+    }[status as "shortlisted" | "interview" | "offered" | "placed" | "rejected"];
+    await tell(s, `${o.title} at ${co}: ${APP_STATUS[status][0]}`, lines, { label: "Open Career", url: career });
+  }
+  refresh(); go(back, "Saved.");
+}
+
+/* ---------- interviews ---------- */
+export async function scheduleInterview(form: FormData) {
+  const { user } = await requirePlacement();
+  const id = str(form, "application_id"), at = str(form, "at"), mode = str(form, "mode"), round = str(form, "round").slice(0, 60) || "Interview", db = createAdminClient();
+  const { data: a } = isId(id) ? await db.from("placement_applications").select("student_id, status, opening_id, openings(title, companies(name))").eq("id", id).maybeSingle() : { data: null };
+  const back = a ? `/placement-cell/openings/${a.opening_id}#applicants` : "/placement-cell/openings";
+  if (!a || !OPEN_APP.includes(a.status as AppStatus)) go(back, "Interviews are for applications still in progress.", "error");
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at)) go(back, "Pick the date and time.", "error");
+  if (!(mode in MODES)) go(back, "Pick online, in person or phone.", "error");
+  const ts = new Date(`${at}:00+05:30`).toISOString(), place = opt(form, "place", 300);
+  const { error } = await db.from("placement_interviews").insert({ application_id: id, round, at: ts, mode, place, created_by: user.id, recorded_by: user.id });
+  if (error) go(back, error.message, "error");
+  if (a!.status === "applied" || a!.status === "shortlisted") await db.from("placement_applications").update({ status: "interview", updated_at: new Date().toISOString(), recorded_by: user.id }).eq("id", id);
+  const s = await studentOf(a!.student_id), o = a!.openings!;
+  if (s) await tell(s, `Interview: ${o.title} at ${o.companies?.name}`, [`${round} for ${o.title} at ${o.companies?.name}: ${meetingWhen(ts)} (IST), ${MODES[mode as keyof typeof MODES].toLowerCase()}.`, ...(place ? [`Where: ${place}`] : []), "All the best! Ask the Placements team if you need help preparing."], { label: "Open Career", url: career });
+  refresh(); go(back, `${round} scheduled; the student has been told.`);
+}
+export async function interviewResult(form: FormData) {
+  const { user } = await requirePlacement();
+  const id = str(form, "id"), result = str(form, "result"), db = createAdminClient();
+  const { data: i } = isId(id) ? await db.from("placement_interviews").select("application_id, placement_applications(opening_id)").eq("id", id).maybeSingle() : { data: null };
+  const back = safeNext(str(form, "back"), i ? `/placement-cell/openings/${i.placement_applications?.opening_id}#applicants` : "/placement-cell/openings");
+  if (!i || !["pending", "passed", "failed", "no_show"].includes(result)) go(back, "Pick the result.", "error");
+  await db.from("placement_interviews").update({ result, feedback: opt(form, "feedback", 1000), recorded_by: user.id }).eq("id", id);
+  refresh(); go(back, "Result saved.");
+}
+export async function removeInterview(form: FormData) {
+  await requirePlacement();
+  const id = str(form, "id"), back = safeNext(str(form, "back"), "/placement-cell/openings");
+  if (isId(id)) await createAdminClient().from("placement_interviews").delete().eq("id", id);
+  refresh(); go(back, "Interview removed.");
+}
+
+/* ---------- students ---------- */
+export async function setStudent(form: FormData) {
+  const { user } = await requirePlacement();
+  const id = str(form, "student_id"), status = str(form, "status"), back = `/placement-cell/students/${id}`;
+  if (!isId(id) || !["", "eligible", "not_eligible", "opted_out"].includes(status)) go(back, "Pick a status.", "error");
+  const { error } = await createAdminClient().from("placement_students").upsert({ student_id: id, status: status || null, note: opt(form, "note", 300), updated_by: user.id, updated_at: new Date().toISOString() });
+  if (error) go(back, error.message, "error");
+  refresh(); go(back, "Saved.");
+}
+// Career in the student portal: their skills, and opting out of (or back into) placements. Only the team marks eligibility.
+export async function saveCareer(form: FormData) {
+  const { user } = await requireStudent("/portal/career");
+  const db = createAdminClient();
+  const { data: cur } = await db.from("placement_students").select("status").eq("student_id", user.id).maybeSingle();
+  const out = form.get("opt_out") === "on";
+  const status = out ? "opted_out" : cur?.status === "opted_out" ? null : cur?.status ?? null;
+  const { error } = await db.from("placement_students").upsert({ student_id: user.id, skills: opt(form, "skills", 500), status, updated_by: user.id, updated_at: new Date().toISOString() });
+  if (error) go("/portal/career#profile", error.message, "error");
+  refresh(); go("/portal/career#profile", out ? "Saved. You won't get placement openings until you opt back in." : "Saved.");
+}

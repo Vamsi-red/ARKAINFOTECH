@@ -64,7 +64,8 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
   ]);
   const tree = isSalesLead ? ((await sb.rpc("my_sales_tree")).data ?? []) : [];
   const head = { count: "exact", head: true } as const, me_ = meFor(role);
-  const [hrReqs, feedback, toReview, selfDue, hrReviews, resigned, exits] = await Promise.all([
+  const isPlacement = isAdmin || role === "placement";
+  const [hrReqs, feedback, toReview, selfDue, hrReviews, resigned, exits, applied, goals] = await Promise.all([
     isHr ? sb.from("hr_requests").select("id", head).eq("status", "open").neq("user_id", me) : Promise.resolve({ count: 0 }),
     sb.from("interviews").select("id", head).eq("interviewer_id", me).eq("result", "pending").lte("at", new Date().toISOString()),
     sb.from("reviews").select("id", head).eq("reviewer_id", me).eq("status", "manager"),
@@ -72,6 +73,8 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
     isHr ? sb.from("reviews").select("id", head).eq("status", "manager").is("reviewer_id", null).neq("user_id", me) : Promise.resolve({ count: 0 }),
     isHr ? sb.from("resignations").select("id", head).eq("status", "submitted").neq("user_id", me) : Promise.resolve({ count: 0 }),
     isHr ? sb.from("resignations").select("id", head).eq("status", "accepted").lte("last_day", today).neq("user_id", me) : Promise.resolve({ count: 0 }),
+    isPlacement ? sb.from("placement_applications").select("id", head).eq("status", "applied") : Promise.resolve({ count: 0 }),
+    sb.from("reviews").select("id", head).eq("reviewer_id", me).eq("status", "self").is("goals", null),
   ]);
   const discounts = (links.data ?? []).filter((l) => isAdmin || (l.created_by && tree.includes(l.created_by))).length;
   const assignable = (isAdmin ? team : team.filter((p) => p.id === me || reports.includes(p.id))).sort((a, b) => Number(b.id === me) - Number(a.id === me)); // "Myself" first
@@ -102,10 +105,12 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
     [toPublish[1], <Link key="po" href="/admin/blog" className="text-brand-600 underline">blog post{toPublish[1] === 1 ? "" : "s"} waiting for your approval to go live</Link>],
     [hrReqs.count ?? 0, <Link key="rq" href="/hr/requests" className="text-brand-600 underline">request{hrReqs.count === 1 ? "" : "s"} to HR to answer</Link>],
     [feedback.count ?? 0, <Link key="iv" href={`${me_}#interviews`} className="text-brand-600 underline">interview{feedback.count === 1 ? "" : "s"} to give feedback on</Link>],
+    [goals.count ?? 0, <Link key="gl" href={`${me_}#goals`} className="text-brand-600 underline">{goals.count === 1 ? "person" : "people"} in your team without goals for their review</Link>],
     [toReview.count ?? 0, <Link key="rv" href={`${me_}#to-review`} className="text-brand-600 underline">performance review{toReview.count === 1 ? "" : "s"} to write for your team</Link>],
     [hrReviews.count ?? 0, <Link key="hv" href="/hr/reviews" className="text-brand-600 underline">performance review{hrReviews.count === 1 ? "" : "s"} for HR to write</Link>],
     [resigned.count ?? 0, <Link key="rs" href="/hr/exits" className="text-brand-600 underline">resignation{resigned.count === 1 ? "" : "s"} to answer</Link>],
     [exits.count ?? 0, <Link key="ex" href="/hr/exits" className="text-brand-600 underline">exit{exits.count === 1 ? "" : "s"} past the last day with the checklist still open</Link>],
+    [applied.count ?? 0, <Link key="pa" href="/placement-cell" className="text-brand-600 underline">placement application{applied.count === 1 ? "" : "s"} to review</Link>],
     [selfDue.count ?? 0, <Link key="sv" href={`${me_}#reviews`} className="text-brand-600 underline">self-assessment{selfDue.count === 1 ? "" : "s"} to write</Link>],
   ];
   const waiting = (myLeave?.length ?? 0) + inbox.reduce((a, [n]) => a + n, 0);

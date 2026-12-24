@@ -21,7 +21,7 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
   const groups: [string, Hit[]][] = [];
   if (q.length >= 2) {
     const receipt = /^(arka-?)?\d{3,}$/i.test(q) ? Number(q.replace(/\D/g, "")) : null;
-    const [leads, students, pays, courses, batches, posts, trainers, tasks] = await Promise.all([
+    const [leads, students, pays, courses, batches, posts, trainers, tasks, companies] = await Promise.all([
       admin ? sb.from("enquiries").select("id, name, phone, email, college, status, course_label, owner_id, lead_no").or(`name.ilike.${like},phone.ilike.%${digits || q}%,email.ilike.${like},college.ilike.${like}${/^L-?\d{1,9}$/i.test(q) ? `,lead_no.eq.${q.replace(/\D/g, "")}` : ""}`).order("created_at", { ascending: false }).limit(10) : null,
       admin ? sb.from("profiles").select("id, full_name, email, phone, role").or(`full_name.ilike.${like},email.ilike.${like}${digits.length >= 4 ? `,phone.ilike.%${digits}%` : ""}`).limit(10) : null,
       admin ? sb.from("payments").select("id, amount, status, receipt_no, reference, created_at, profiles!payments_student_id_fkey(full_name)")
@@ -31,6 +31,7 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
       sb.from("posts").select("id, title, published").ilike("title", like).limit(10),
       sb.from("trainers").select("id, name, title").ilike("name", like).limit(10),
       sb.from("tasks").select("id, title, status, due_on, profiles!tasks_assignee_id_fkey(full_name, email)").ilike("title", like).order("created_at", { ascending: false }).limit(10),
+      admin ? sb.from("companies").select("id, name, industry, city, contact_name").or(`name.ilike.${like},contact_name.ilike.${like},industry.ilike.${like}`).limit(10) : null,
     ]);
     if (leads?.data?.length) groups.push(["Leads", leads.data.map((l) => ({ href: `/admin/enquiries/${l.id}`, title: l.name, sub: [leadNo(l.lead_no), l.phone, l.email, l.college, l.course_label].filter(Boolean).join(" · "), tag: stageLabel(l.status, l.owner_id) }))]);
     if (students?.data?.length) groups.push(["People", students.data.map((s) => ({ href: s.role === "student" ? `/admin/students/${s.id}` : "/admin/team", title: s.full_name || s.email || "No name", sub: [s.email, s.phone].filter(Boolean).join(" · "), tag: s.role }))]);
@@ -40,6 +41,7 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
     if (posts.data?.length) groups.push(["Blog posts", posts.data.map((p) => ({ href: `${base}/blog/${p.id}`, title: p.title, sub: "", tag: p.published ? "published" : "draft" }))]);
     if (tasks.data?.length) groups.push(["Tasks", tasks.data.map((t) => ({ href: `${workFor(profile.role)}#task-${t.id}`, title: t.title,
       sub: [t.profiles?.full_name || t.profiles?.email, t.due_on ? `due ${niceDay(t.due_on)}` : ""].filter(Boolean).join(" · "), tag: t.status === "todo" ? "to do" : t.status.replace("_", " ") }))]);
+    if (companies?.data?.length) groups.push(["Companies", companies.data.map((c) => ({ href: `/placement-cell/companies/${c.id}`, title: c.name, sub: [c.industry, c.city, c.contact_name].filter(Boolean).join(" · ") }))]);
     if (trainers.data?.length) groups.push(["Trainers", trainers.data.map((t) => ({ href: `${base}/trainers`, title: t.name, sub: t.title ?? "" }))]);
   }
   return (

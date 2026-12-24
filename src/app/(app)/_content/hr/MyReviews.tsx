@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { managerReview, selfReview } from "@/app/actions/talent";
+import { managerReview, selfReview, setGoals } from "@/app/actions/talent";
 import { niceDay, PLAN_STATUS, RATINGS } from "@/lib/hr";
 import type { Database } from "@/lib/database.types";
 import { Flash, Status } from "@/components/app/ui";
@@ -34,13 +34,14 @@ export function ManagerForm({ r, back }: { r: Review; back?: string }) {
 // my improvement plan and recognition from HR.
 export default async function MyReviews({ me, here, sp }: { me: string; here: string; sp: { ok?: string; error?: string; s?: string } }) {
   const sb = await createClient();
-  const [{ data: mine }, { data: toWrite }, { data: plans }, { data: kudos }] = await Promise.all([
+  const [{ data: mine }, { data: toWrite }, { data: plans }, { data: kudos }, { data: toSet }] = await Promise.all([
     sb.from("reviews").select("*").eq("user_id", me).order("created_at", { ascending: false }).limit(8),
     sb.from("reviews").select("*").eq("reviewer_id", me).eq("status", "manager").order("due_on"),
     sb.from("improvement_plans").select("*").eq("user_id", me).order("starts_on", { ascending: false }).limit(3),
     sb.from("recognitions").select("*").eq("user_id", me).order("created_at", { ascending: false }).limit(6),
+    sb.from("reviews").select("*").eq("reviewer_id", me).eq("status", "self").order("due_on"),
   ]);
-  const ids = [...new Set([...(mine ?? []).flatMap((r) => [r.reviewer_id, r.manager_by]), ...(toWrite ?? []).map((r) => r.user_id)].filter((x): x is string => !!x))];
+  const ids = [...new Set([...(mine ?? []).flatMap((r) => [r.reviewer_id, r.manager_by]), ...(toWrite ?? []).map((r) => r.user_id), ...(toSet ?? []).map((r) => r.user_id)].filter((x): x is string => !!x))];
   const { data: people } = ids.length ? await sb.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
   const name = (id: string | null) => { const p = people?.find((x) => x.id === id); return p ? p.full_name || p.email || "-" : null; };
   const flash = (s: string) => (sp.s === s ? <div className="mt-3"><Flash ok={sp.ok} error={sp.error} /></div> : null);
@@ -54,6 +55,19 @@ export default async function MyReviews({ me, here, sp }: { me: string; here: st
         <div className="mt-2 divide-y divide-line">{(toWrite ?? []).map((r) => (
           <div key={r.id} className="py-3"><p className="font-semibold text-navy">{name(r.user_id)} <span className="font-normal text-slate-500">· {r.period} · due {niceDay(r.due_on)}</span></p>
             <ReviewBody r={r} /><ManagerForm r={r} /></div>))}</div>
+      </section> : null}
+
+      {toSet?.length ? <section id="goals" className="card mt-6 scroll-mt-6">
+        <h2 className="font-bold text-navy">Goals for your team ({toSet.length})</h2>
+        <p className="muted text-sm">Reviews HR has started for people who report to you. Set each person&apos;s own goals (targets, KPIs) for the period; they&apos;re told, and you rate them against these at the end.</p>
+        {flash("goals")}
+        <div className="mt-2 divide-y divide-line">{toSet.map((r) => (
+          <form key={r.id} action={setGoals} className="grid gap-2 py-3">
+            <input type="hidden" name="id" value={r.id} />
+            <p className="font-semibold text-navy">{name(r.user_id)} <span className="font-normal text-slate-500">· {r.period} · self-assessment due {niceDay(r.due_on)}</span></p>
+            <textarea className="input min-h-20" name="goals" maxLength={2000} defaultValue={r.goals ?? ""} placeholder="e.g. Close 8 enrolments, reply to every lead within a day, finish the AWS certification." aria-label={`Goals for ${name(r.user_id)}`} />
+            <div><button className="btn">{r.goals ? "Save goals" : "Set goals"}</button></div>
+          </form>))}</div>
       </section> : null}
 
       <section id="reviews" className="card mt-6 scroll-mt-6">

@@ -18,7 +18,7 @@ const go = (to: string, msg: string, kind: "ok" | "error" = "ok"): never => {
   const [path, hash] = to.split("#");
   redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash ? `#${hash}` : ""}`);
 };
-const refresh = () => { for (const p of ["/hr", "/hr/attendance", "/hr/leave", "/hr/requests", "/sales/me", "/trainer/me", "/manager/me", "/hr/me", "/accounts/me"]) revalidatePath(p); };
+const refresh = () => { for (const p of ["/hr", "/hr/attendance", "/hr/leave", "/hr/requests", "/sales/me", "/trainer/me", "/manager/me", "/hr/me", "/accounts/me", "/placement-cell/me"]) revalidatePath(p); };
 const span = (from: string, to: string) => (from === to ? niceDay(from) : `${niceDay(from)} – ${niceDay(to)}`);
 // HR staff, or the admins if there's no one in HR yet
 async function hrPeople() {

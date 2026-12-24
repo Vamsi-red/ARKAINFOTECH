@@ -14,7 +14,7 @@ export type OrgDept = { id: string; name: string; head: string | null };
 export type OrgVacancy = { id: string; title: string; level: Level | null; reportsTo: string | null; dept: string | null; note: string | null };
 
 const LEVEL = { sm: ["Sales Manager", "bg-[#1f3a5f] text-white"], stl: ["Senior Team Leader", "bg-[#335f8f] text-white"], tl: ["Team Leader", "bg-[#3d7a9a] text-white"], bda: ["BDA", "bg-[#3f7d57] text-white"] } as const;
-const ROLE = { trainer: ["Trainer", "bg-[#6b4a94] text-white"], manager: ["Content manager", "bg-[#8a5226] text-white"], hr: ["HR", "bg-[#0f6464] text-white"], accounts: ["Accounts", "bg-[#5b6420] text-white"] } as Record<string, readonly [string, string]>;
+const ROLE = { trainer: ["Trainer", "bg-[#6b4a94] text-white"], manager: ["Content manager", "bg-[#8a5226] text-white"], hr: ["HR", "bg-[#0f6464] text-white"], accounts: ["Accounts", "bg-[#5b6420] text-white"], placement: ["Placements", "bg-[#1d5c8a] text-white"] } as Record<string, readonly [string, string]>;
 const badge = (n: OrgNode) => (n.level ? LEVEL[n.level] : ROLE[n.role]) ?? (["Staff", "bg-slate-600 text-white"] as const);
 const RANK = { sm: 4, stl: 3, tl: 2, bda: 1 } as const;
 const order = (a: OrgNode, b: OrgNode) => (b.level ? RANK[b.level] : 0) - (a.level ? RANK[a.level] : 0) || a.name.localeCompare(b.name);

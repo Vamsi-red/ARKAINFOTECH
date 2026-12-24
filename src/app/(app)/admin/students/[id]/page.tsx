@@ -4,6 +4,8 @@ import { siteUrl } from "@/lib/email";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
+import { studentPool } from "@/lib/placement-pool";
+import { STANDING } from "@/lib/placements";
 import { createClient } from "@/lib/supabase/server";
 import { allocateBatch, enrolStudent, setEnrolmentStatus, updateStudent } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
@@ -36,9 +38,10 @@ export default async function Student({ params, searchParams }: { params: Promis
   ]);
   if (!s) notFound();
   const db = createAdminClient();
-  const [{ data: docs }, { data: tickets }] = await Promise.all([
+  const [{ data: docs }, { data: tickets }, [place]] = await Promise.all([
     db.from("student_documents").select("id, kind, file_path, verified_at, created_at").eq("student_id", id).order("created_at", { ascending: false }),
     db.from("tickets").select("id, subject, status, updated_at").eq("student_id", id).order("updated_at", { ascending: false }).limit(10),
+    studentPool(id),
   ]);
   const signed = docs?.length ? (await db.storage.from("student-files").createSignedUrls(docs.map((d) => d.file_path), 3600)).data ?? [] : [];
   const about = ([["Date of birth", s.date_of_birth ? new Date(`${s.date_of_birth}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null], ["City", s.city], ["Address", s.address],
@@ -54,7 +57,8 @@ export default async function Student({ params, searchParams }: { params: Promis
   ]) : [{ data: [] }, { data: [] }];
   return (
     <>
-      <PageTitle title={s.full_name || s.email || "Student"} sub={<><a className="underline" href="/admin/students">← All students</a> · joined {when(s.created_at)} · <a className="underline" href="#timeline">Timeline ↓</a></>} />
+      <PageTitle title={s.full_name || s.email || "Student"} sub={<><a className="underline" href="/admin/students">← All students</a> · joined {when(s.created_at)} · <a className="underline" href="#timeline">Timeline ↓</a>
+        {place ? <> · <a href={`/placement-cell/students/${id}`} title="Placements">Placement: <Status s={STANDING[place.standing][1]} label={STANDING[place.standing][0]} /></a></> : null}</>} />
       <Flash ok={sp.ok} error={sp.error} />
       <div className="grid gap-6 xl:grid-cols-[1fr_1.5fr]">
         <form action={updateStudent} className="card space-y-3">

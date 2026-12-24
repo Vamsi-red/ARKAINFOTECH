@@ -18,7 +18,7 @@ const go = (to: string, msg: string, kind: "ok" | "error" = "ok"): never => {
   const [path, hash] = to.split("#");
   redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash ? `#${hash}` : ""}`);
 };
-const refresh = (...paths: string[]) => { for (const p of ["/hr", "/hr/hiring", "/hr/reviews", ...paths]) revalidatePath(p); for (const p of ["/sales/me", "/trainer/me", "/manager/me", "/hr/me", "/accounts/me"]) revalidatePath(p); };
+const refresh = (...paths: string[]) => { for (const p of ["/hr", "/hr/hiring", "/hr/reviews", ...paths]) revalidatePath(p); for (const p of ["/sales/me", "/trainer/me", "/manager/me", "/hr/me", "/accounts/me", "/placement-cell/me"]) revalidatePath(p); };
 const rating = (f: FormData, k: string) => { const n = Number(str(f, k)); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
 const hiringFile = (v: string) => (/^hiring\/[^/]+$/.test(v) ? v : null);
 async function hrPeople() {
@@ -161,6 +161,22 @@ export async function startReviews(form: FormData) {
     { label: "Write it", url: `${siteUrl()}${meFor(p.role)}#reviews` })));
   const skipped = rows.length - started.length;
   refresh(); go("/hr/reviews", `Started ${started.length} review${started.length === 1 ? "" : "s"}${skipped ? ` (${skipped} already had one for ${period})` : ""}.`);
+}
+
+// Each person's own goals (targets, KPIs) on a review still waiting for the self-assessment: set by HR, or by their reviewer
+// (the manager they report to). Monthly reviews with these goals are everyone's monthly targets.
+export async function setGoals(form: FormData) {
+  const { profile } = await requireStaff();
+  const isHr = profile.role === "admin" || profile.role === "hr", id = str(form, "id"), goals = str(form, "goals").slice(0, 2000) || null;
+  const back = str(form, "back") === "/hr/reviews" && isHr ? "/hr/reviews" : `${meFor(profile.role)}?s=goals#goals`;
+  const db = createAdminClient();
+  const { data: rv } = isId(id) ? await db.from("reviews").select("user_id, status, period, reviewer_id").eq("id", id).maybeSingle() : { data: null };
+  if (!rv || rv.status !== "self" || !(rv.reviewer_id === profile.id || (isHr && rv.user_id !== profile.id))) go(back, "You can't set goals on this review.", "error");
+  const { error } = await db.from("reviews").update({ goals, recorded_by: profile.id }).eq("id", id).eq("status", "self");
+  if (error) go(back, error.message, "error");
+  const p = await staffMember(rv!.user_id);
+  if (p && goals) await tell(p, `Your goals for ${rv!.period}`, [`${profile.full_name || "Your manager"} has set your goals for ${rv!.period}:`, goals.slice(0, 500)], { label: "See them", url: `${siteUrl()}${meFor(p.role)}#reviews` });
+  refresh(); go(back, "Goals saved; they've been told.");
 }
 
 export async function selfReview(form: FormData) {

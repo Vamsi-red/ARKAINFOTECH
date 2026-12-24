@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { todayIST } from "./enquiry-query";
+import { isStage, OPEN_STAGES } from "./stages";
 
 export type Segment = { who: "leads" | "students" | "dues"; stage?: string; course?: string; batch?: string; channel?: string };
 export type Person = { name: string; email: string | null; phone: string | null; leadId?: string };
@@ -12,9 +13,9 @@ export async function segmentPeople(s: Segment): Promise<Person[]> {
   let out: Person[] = [];
   if (s.who === "leads") {
     let q = db.from("enquiries").select("id, name, email, phone, status, lost_reason").limit(5000);
-    if (s.stage === "open" || !s.stage) q = q.in("status", ["new", "contacted", "interested"]);
+    if (s.stage === "open" || !s.stage) q = q.in("status", OPEN_STAGES);
     else if (s.stage === "later") q = q.eq("status", "closed").in("lost_reason", ["timing", "no_response"]);
-    else if (["new", "contacted", "interested", "enrolled", "closed"].includes(s.stage)) q = q.eq("status", s.stage as "new");
+    else if (isStage(s.stage)) q = q.eq("status", s.stage);
     if (isId(s.course)) q = q.eq("course_id", s.course!);
     if (s.channel && /^[a-z0-9_-]{2,30}$/.test(s.channel)) q = q.eq("channel", s.channel);
     out = ((await q).data ?? []).map((l) => ({ name: l.name, email: l.email, phone: l.phone, leadId: l.id }));

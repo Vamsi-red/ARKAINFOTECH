@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { getAssignment } from "./assign";
+import { OPEN_STAGES } from "./stages";
 
 /* Sales team = counsellor accounts (shown as "Sales"). Everything here uses the service client,
    so callers must already have checked who may see whose numbers. Money is in paise, before GST. */
@@ -127,7 +128,7 @@ export function leadScore(e: ScoreIn): { label: "Hot" | "Warm" | "Cold"; points:
   let p = 0;
   if (e.hot) p += 40;
   p += ({ checkout: 30, register: 30, syllabus: 15, walk_in: 25, referral: 20, college_visit: 10, offer: 10, waitlist: 15 } as Record<string, number>)[e.source] ?? 5;
-  p += ({ interested: 25, contacted: 10 } as Record<string, number>)[e.status] ?? 0;
+  p += ({ contacted: 10, interested: 25, counselling: 30, follow_up: 25, payment_pending: 35 } as Record<string, number>)[e.status] ?? 0;
   p += days <= 3 ? 15 : days <= 14 ? 5 : days > 45 ? -15 : 0;
   if (e.college) p += 5;
   if (e.email) p += 5;
@@ -135,8 +136,8 @@ export function leadScore(e: ScoreIn): { label: "Hot" | "Warm" | "Cold"; points:
 }
 export const SCORE_TONE = { Hot: "bg-orange-50 text-orange-700", Warm: "bg-amber-50 text-amber-800", Cold: "bg-slate-100 text-slate-500" } as const;
 
-// Expected revenue from open leads: course fee × chance of closing at this stage.
-const STAGE_CHANCE: Record<string, number> = { new: 0.1, contacted: 0.25, interested: 0.5 };
+// Expected revenue from open leads: expected fee (or the course fee) × chance of closing at this stage.
+const STAGE_CHANCE: Record<string, number> = { new: 0.1, contacted: 0.25, interested: 0.5, counselling: 0.6, follow_up: 0.5, payment_pending: 0.75 };
 export const pipelineValue = (leads: { status: string; hot: boolean; fee: number }[]) =>
   leads.reduce((a, l) => a + Math.round(l.fee * 100 * Math.min(0.8, (STAGE_CHANCE[l.status] ?? 0) + (l.hot ? 0.2 : 0))), 0);
 
@@ -162,7 +163,7 @@ export async function sweepStaleLeads(force = false) {
     .in("owner_id", a.members).lt("created_at", cutoff).lt("updated_at", cutoff).limit(100);
   if (!stale?.length) return 0;
   const { data: called } = await db.from("call_logs").select("enquiry_id").in("enquiry_id", stale.map((s) => s.id));
-  const { data: open } = await db.from("enquiries").select("owner_id").in("owner_id", a.members).in("status", ["new", "contacted", "interested"]);
+  const { data: open } = await db.from("enquiries").select("owner_id").in("owner_id", a.members).in("status", OPEN_STAGES);
   const load = new Map(a.members.map((m) => [m, (open ?? []).filter((o) => o.owner_id === m).length]));
   const when = new Date().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   let moved = 0;

@@ -14,6 +14,7 @@ import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
 import { getRules } from "@/lib/sales-team";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { gstOn, linkPaid, newLinkCode, openLink, studentFor, ticketFor, ticketOk } from "@/lib/register";
+import { STAGE_LABEL } from "@/lib/stages";
 
 const details = z.object({
   name: z.string().trim().min(2, "Please enter your full name").max(120),
@@ -156,7 +157,8 @@ export async function createRegLink(form: FormData) {
   if (!p.success) redirect(`${here}?error=${encodeURIComponent(p.error.issues[0].message)}`);
   const v = p.data;
   if (v.min !== "" && v.min > v.fee) redirect(`${here}?error=${encodeURIComponent("The minimum payment can't be more than the total fee.")}`);
-  const { data: lead } = await (await createClient()).from("enquiries").select("id, name, email, phone").eq("id", v.enquiry_id).maybeSingle(); // RLS: counsellors see only their leads
+  const sb = await createClient();
+  const { data: lead } = await sb.from("enquiries").select("id, name, email, phone, status, notes").eq("id", v.enquiry_id).maybeSingle(); // RLS: counsellors see only their leads
   if (!lead) redirect(`${base}/enquiries`);
   const db = createAdminClient();
   const { data: cs } = await db.from("courses").select("fee").in("id", v.course_ids);
@@ -170,6 +172,10 @@ export async function createRegLink(form: FormData) {
     fee, approval: needsOk ? "needed" : null, min_amount: v.min === "" ? null : Math.round(v.min * 100), due_on: v.due_on || null, created_by: profile.id, expires_at: new Date(Date.now() + v.days * 86400_000).toISOString(),
   });
   if (error) redirect(`${here}?error=${encodeURIComponent("Could not create the link. Please try again.")}`);
+  // the agreed fee is what we now expect; a lead not yet that far moves to Payment pending
+  const moves = ["new", "contacted", "interested", "counselling", "follow_up"].includes(lead.status);
+  const log = moves ? `[${new Date().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} · ${profile.full_name || "Sales"}] Registration link sent · Moved ${STAGE_LABEL[lead.status]} → Payment pending` : "";
+  await sb.from("enquiries").update({ expected_amount: fee, ...(log ? { status: "payment_pending" as const, notes: [log, lead.notes].filter(Boolean).join("\n").slice(0, 20000) } : {}) }).eq("id", lead.id);
   revalidatePath(here);
   if (needsOk) await sendEmail(adminInbox(), `Discount approval needed: ${lead.name}`, [
     `${profile.full_name || "A salesperson"} created an enrol link at ₹${v.fee.toLocaleString("en-IN")} (listed ₹${(list / 100).toLocaleString("en-IN")}), more than ${discount_pct}% off.`,

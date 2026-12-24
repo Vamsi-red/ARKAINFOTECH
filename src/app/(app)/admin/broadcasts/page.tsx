@@ -5,6 +5,7 @@ import { segmentPeople, type Segment } from "@/lib/segments";
 import { broadcastWhatsApp, sendBroadcast } from "@/app/actions/broadcasts";
 import { emailConfigured } from "@/lib/email";
 import { Flash, PageTitle, when } from "@/components/app/ui";
+import { STAGES, STAGE_LABEL } from "@/lib/stages";
 
 export const metadata: Metadata = { title: "Broadcasts" };
 const CHANNELS = ["instagram", "google", "facebook", "whatsapp", "linkedin", "youtube", "referral", "referral-code", "direct", "college-visit", "import"];
@@ -26,7 +27,7 @@ export default async function Broadcasts({ searchParams }: { searchParams: Promi
       <Flash ok={sp.ok} error={sp.error} />
       <form className="card mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" method="get">
         <label className="block"><span className="label">Send to</span><select className="input" name="who" defaultValue={s.who}><option value="leads">Leads</option><option value="students">Students</option><option value="dues">Students with fees due (next 7 days)</option></select></label>
-        {s.who === "leads" ? <label className="block"><span className="label">Leads</span><select className="input" name="stage" defaultValue={s.stage ?? "open"}><option value="open">Open (new, contacted, interested)</option><option value="later">Said “maybe later” (closed: timing / no response)</option><option value="new">New</option><option value="contacted">Contacted</option><option value="interested">Interested</option><option value="enrolled">Enrolled</option></select></label> : null}
+        {s.who === "leads" ? <label className="block"><span className="label">Leads</span><select className="input" name="stage" defaultValue={s.stage ?? "open"}><option value="open">Open (every stage before Converted)</option><option value="later">Said “maybe later” (lost: timing / no response)</option>{STAGES.filter((st) => st !== "closed").map((st) => <option key={st} value={st}>{STAGE_LABEL[st]}</option>)}</select></label> : null}
         {s.who !== "dues" ? <label className="block"><span className="label">Course</span><select className="input" name="course" defaultValue={s.course ?? ""}><option value="">Any course</option>{(courses ?? []).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select></label> : null}
         {s.who === "students" ? <label className="block"><span className="label">Batch</span><select className="input" name="batch" defaultValue={s.batch ?? ""}><option value="">Any batch</option>{(batches ?? []).map((b) => <option key={b.id} value={b.id}>{b.courses?.title} · {b.name}</option>)}</select></label> : null}
         {s.who === "leads" ? <label className="block"><span className="label">Source</span><select className="input" name="channel" defaultValue={s.channel ?? ""}><option value="">Any source</option>{CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}</select></label> : null}

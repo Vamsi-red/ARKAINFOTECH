@@ -208,15 +208,6 @@ export async function saveTrack(form: FormData) {
 }
 
 /* ---------------- enquiries ---------------- */
-const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"] as const;
-export async function updateEnquiry(form: FormData) {
-  await requireAdminWrite();
-  const status = str(form, "status") as (typeof STATUSES)[number];
-  if (!STATUSES.includes(status)) back(safeNext(str(form, "back"), "/admin/enquiries"), "Unknown status", "error");
-  const sb = await createClient();
-  await sb.from("enquiries").update({ status, notes: str(form, "notes").slice(0, 4000) || null }).eq("id", str(form, "id"));
-  back(safeNext(str(form, "back"), "/admin/enquiries"), "Enquiry updated.");
-}
 export async function deleteEnquiry(form: FormData) {
   await requireAdminWrite();
   const sb = await createClient();

@@ -10,6 +10,9 @@ import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { linkOfInstalment, settleManual } from "@/lib/payments";
 import { below, CALL_OUTCOMES, DEFAULT_RULES, LEVELS, levelOf, rank, salesTeam, SOURCES, isMonth, type SalesRules } from "@/lib/sales-team";
 import { linkPaid } from "@/lib/register";
+import { istStamp } from "@/lib/hr";
+import { meetingWhen } from "@/lib/work";
+import { MEETING_KINDS, STAGE_LABEL } from "@/lib/stages";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -24,6 +27,28 @@ const plusDays = (n: number) => new Date(Date.parse(todayIST()) + n * 864e5).toI
 /* ---------- Phase 2: daily selling ---------- */
 
 // One-tap call outcome: logs the call, moves new → contacted, sets the next follow-up.
+// A meeting with a lead (counselling, demo, campus visit): listed on the lead and in My Work, with the 9:00 reminder.
+// It becomes the next follow-up, and a lead not that far along moves to Counselling.
+export async function meetLead(form: FormData) {
+  const { profile, base } = await requireLeadsWrite();
+  const id = str(form, "id"), here = `${base}/enquiries/${id}#meetings`, at = str(form, "starts_at"), minutes = Number(str(form, "minutes")), kind = str(form, "kind");
+  if (!isId(id)) redirect(`${base}/enquiries`);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at) || Number.isNaN(Date.parse(`${at}:00Z`))) go(here, "Pick a date and time.", "error");
+  if (![15, 30, 45, 60, 90, 120].includes(minutes) || !(kind in MEETING_KINDS)) go(here, "Pick the kind of meeting and how long it runs.", "error");
+  const sb = await createClient();
+  const { data: e } = await sb.from("enquiries").select("name, status, notes").eq("id", id).maybeSingle(); // RLS: only leads they can see
+  if (!e) redirect(`${base}/enquiries`);
+  const startsAt = istStamp(at.slice(0, 10), at.slice(11, 16)), place = str(form, "place").slice(0, 500) || null;
+  const { error } = await createAdminClient().from("meetings").insert({ title: `${MEETING_KINDS[kind]} with ${e.name}`, starts_at: startsAt, minutes, place,
+    agenda: str(form, "agenda").slice(0, 2000) || null, created_by: profile.id, enquiry_id: id });
+  if (error) go(here, "Could not set up the meeting. Please try again.", "error");
+  const status = ["new", "contacted", "interested"].includes(e.status) ? "counselling" as const : e.status;
+  const text = `${MEETING_KINDS[kind]} set for ${meetingWhen(startsAt)}${place ? ` · ${place}` : ""}${status !== e.status ? ` · Moved ${STAGE_LABEL[e.status]} → ${STAGE_LABEL[status]}` : ""}`;
+  await sb.from("enquiries").update({ status, next_follow_up: at.slice(0, 10), notes: [stamp(profile.full_name || "Sales", text), e.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", id);
+  revalidatePath(`${base}/enquiries`);
+  go(here, `Meeting set for ${meetingWhen(startsAt)}. It's in your My Work meetings too.`);
+}
+
 export async function logCall(form: FormData) {
   const { profile, base } = await requireLeadsWrite();
   const id = str(form, "id"), outcome = str(form, "outcome"), here = `${base}/enquiries/${id}`;

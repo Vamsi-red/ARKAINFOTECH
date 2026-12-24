@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { todayIST } from "./enquiry-query";
+import { OPEN_STAGES } from "./stages";
 
 export type Assignment = { mode: "off" | "balanced" | "by_course"; members: string[]; courses: Record<string, string> };
 export const NO_ASSIGN: Assignment = { mode: "off", members: [], courses: {} };
@@ -20,7 +21,7 @@ export async function pickOwner(courseId?: string | null): Promise<string | null
   if (a.mode === "off" || !a.members.length) return null;
   if (a.mode === "by_course" && courseId && a.members.includes(a.courses[courseId])) return a.courses[courseId];
   const db = createAdminClient();
-  const { data: open } = await db.from("enquiries").select("owner_id").in("owner_id", a.members).in("status", ["new", "contacted", "interested"]);
+  const { data: open } = await db.from("enquiries").select("owner_id").in("owner_id", a.members).in("status", OPEN_STAGES);
   const load = (id: string) => (open ?? []).filter((o) => o.owner_id === id).length;
   return [...a.members].sort((x, y) => load(x) - load(y))[0] ?? null;
 }
@@ -29,7 +30,7 @@ export async function pickOwner(courseId?: string | null): Promise<string | null
 export async function ownerPicker() {
   const a = await getAssignment();
   if (a.mode === "off" || !a.members.length) return () => null;
-  const { data: open } = await createAdminClient().from("enquiries").select("owner_id").in("owner_id", a.members).in("status", ["new", "contacted", "interested"]);
+  const { data: open } = await createAdminClient().from("enquiries").select("owner_id").in("owner_id", a.members).in("status", OPEN_STAGES);
   const load = new Map(a.members.map((m) => [m, (open ?? []).filter((o) => o.owner_id === m).length]));
   return (courseId?: string | null): string | null => {
     const fixed = a.mode === "by_course" && courseId && a.members.includes(a.courses[courseId]) ? a.courses[courseId] : null;

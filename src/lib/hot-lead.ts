@@ -3,6 +3,7 @@ import { createAdminClient } from "./supabase/admin";
 import { pickOwner } from "./assign";
 import { getAttribution } from "./attribution";
 import { sendEmail, siteUrl } from "./email";
+import { OPEN_STAGES } from "./stages";
 
 const stamp = (t: string) => `[${new Date().toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} · Website] ${t}`;
 
@@ -36,7 +37,7 @@ export async function markLeadsWon(studentId: string, courseId: string) {
 // A new batch opened: email everyone on this course's waitlist and flag them Hot for the counsellors.
 export async function notifyWaitlist(courseId: string, batchName: string, startsOn: string) {
   const db = createAdminClient();
-  const { data: wl } = await db.from("enquiries").select("id, name, email, notes, courses(title, slug)").eq("course_id", courseId).eq("source", "waitlist").in("status", ["new", "contacted", "interested"]);
+  const { data: wl } = await db.from("enquiries").select("id, name, email, notes, courses(title, slug)").eq("course_id", courseId).eq("source", "waitlist").in("status", OPEN_STAGES);
   const day = new Date(startsOn + "T00:00:00+05:30").toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" });
   for (const w of wl ?? []) {
     await db.from("enquiries").update({ hot: true, notes: [stamp(`New batch opened: ${batchName} (${day})`), w.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", w.id);

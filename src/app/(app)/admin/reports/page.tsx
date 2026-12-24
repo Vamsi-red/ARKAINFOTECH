@@ -8,6 +8,7 @@ import Bars from "./Bars";
 import Revenue from "./Revenue";
 import Academics from "./Academics";
 import Departments from "./Departments";
+import { reached } from "@/lib/stages";
 
 export const metadata: Metadata = { title: "Reports" };
 const RANGES = [["30", "30 days"], ["90", "90 days"], ["365", "12 months"], ["all", "All time"]] as const;
@@ -56,8 +57,8 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const byCourse = (courses ?? []).map((c) => { const xs = inRange.filter((p) => p.course_id === c.id); return { label: c.title, value: sum(xs), text: paise(sum(xs)), sub: `${xs.length} sale${xs.length === 1 ? "" : "s"}` }; })
     .filter((r) => r.value).sort((a, b) => b.value - a.value);
 
-  // Funnel: a lead's stage is where it is now, so "reached contacted" = anything past new (closed counts as contacted).
-  const n = L.length, contacted = L.filter((l) => l.status !== "new").length, interested = L.filter((l) => l.status === "interested" || l.status === "enrolled").length, won = L.filter((l) => l.status === "enrolled").length;
+  // Funnel: a lead's stage is where it is now, so "reached contacted" = anything past new (lost counts as contacted).
+  const n = L.length, contacted = L.filter((l) => l.status !== "new").length, interested = L.filter((l) => reached(l.status, "interested")).length, won = L.filter((l) => l.status === "enrolled").length;
   const channels = [...new Set(L.map((l) => l.channel ?? "unknown"))].map((ch) => {
     const xs = L.filter((l) => (l.channel ?? "unknown") === ch), money = sum(inRange.filter((p) => (p.profiles?.signup_channel ?? "unknown") === ch));
     return { ch, leads: xs.length, won: xs.filter((l) => l.status === "enrolled").length, money };
@@ -113,7 +114,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
           <p className="muted mt-3 text-xs">Leads received in this period, by owner. Revenue is what students from leads they won paid for that course in the period.</p>
         </section>
         <section className="card"><h2 className="mb-4 font-bold text-navy">Why leads were lost</h2>
-          {lost.length ? <Bars rows={lost} /> : <p className="muted">No closed leads in this period.</p>}</section>
+          {lost.length ? <Bars rows={lost} /> : <p className="muted">No lost leads in this period.</p>}</section>
       </div>
     </>
   );

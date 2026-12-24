@@ -8,6 +8,7 @@ import { addActionItem, cancelMeeting, commentReport, deleteProject, markAllRead
 import { when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import type { Tables } from "@/lib/database.types";
+import { leadNo } from "@/lib/stages";
 
 export type Ctx = {
   me: string; profile: Awaited<ReturnType<typeof requireStaff>>["profile"]; role: string; isAdmin: boolean; reports: string[];
@@ -115,6 +116,9 @@ export async function Meetings({ c }: { c: Ctx }) {
     sb.from("tasks").select("id, title, assignee_id, status, due_on, meeting_id").in("meeting_id", ids).order("created_at"),
   ]) : [{ data: [] }, { data: [] }];
   const ppl = (id: string) => (mp ?? []).filter((x) => x.meeting_id === id).map((x) => x.user_id);
+  // meetings with a lead are set up from the lead's page (no colleagues to invite); RLS shows the lead only to whoever may open it
+  const leadIds = [...new Set((ms ?? []).map((m) => m.enquiry_id).filter((x): x is string => !!x))];
+  const { data: leads } = leadIds.length ? await sb.from("enquiries").select("id, name, lead_no").in("id", leadIds) : { data: [] };
   const mine = (ms ?? []).filter((m) => m.created_by === me || ppl(m.id).includes(me)); // admins can open any, but list only their own
   const upcoming = mine.filter((m) => Date.parse(m.starts_at) + m.minutes * 60e3 > Date.now()), past = mine.filter((m) => !upcoming.includes(m)).reverse();
   const form = (m?: Tables<"meetings">) => {
@@ -144,7 +148,8 @@ export async function Meetings({ c }: { c: Ctx }) {
       <li key={m.id} id={`meeting-${m.id}`} className="card scroll-mt-6">
         <h3 className={H}>{m.title}</h3>
         <p className="text-sm text-slate-600">{meetingWhen(m.starts_at)} · {m.minutes} min{m.place ? <> · {/^https?:\/\//.test(m.place) ? <a href={m.place} target="_blank" rel="noopener noreferrer" className="text-brand-600 underline">Join link</a> : m.place}</> : null}</p>
-        <p className="text-xs text-slate-500">Set up by {m.created_by === me ? "you" : name(m.created_by)} · with {people.map((id) => (id === me ? "you" : name(id))).join(", ") || "no one"}</p>
+        <p className="text-xs text-slate-500">Set up by {m.created_by === me ? "you" : name(m.created_by)}{m.enquiry_id ? null : <> · with {people.map((id) => (id === me ? "you" : name(id))).join(", ") || "no one"}</>}</p>
+        {m.enquiry_id ? (() => { const l = (leads ?? []).find((x) => x.id === m.enquiry_id); return <p className="text-sm">With lead {l ? <a className="font-semibold text-brand-600 underline" href={`${c.role === "admin" ? "/admin" : "/sales"}/enquiries/${l.id}`}>{l.name} · {leadNo(l.lead_no)}</a> : "(no longer yours)"}</p>; })() : null}
         {m.agenda ? <p className="mt-2 whitespace-pre-line text-sm"><b>Agenda:</b> {m.agenda}</p> : null}
         <details className="mt-2" open={isPast && canNote && !m.notes}>
           <summary className="cursor-pointer text-sm text-slate-500">{["Notes", its.length ? `${its.length} action item${its.length === 1 ? "" : "s"}` : "Action items", runs ? "Edit" : null].filter(Boolean).join(" · ")}</summary>
@@ -165,7 +170,7 @@ export async function Meetings({ c }: { c: Ctx }) {
                 <button className="btn-ghost !h-9">Add</button></form> : null}
               <p className="muted mt-1 text-xs">Action items become tasks for that person, on their Tasks tab.</p>
             </div>
-            {runs ? <div className="space-y-3 border-t border-line pt-3">{form(m)}
+            {runs ? <div className="space-y-3 border-t border-line pt-3">{m.enquiry_id ? null : form(m)}
               <form action={cancelMeeting}><input type="hidden" name="id" value={m.id} /><Confirm message={`Cancel “${m.title}”?${isPast ? "" : " Everyone gets an email."}`} className="text-sm text-red-600 underline">{isPast ? "Delete meeting" : "Cancel meeting"}</Confirm></form></div> : null}
           </div>
         </details>

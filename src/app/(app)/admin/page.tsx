@@ -7,12 +7,12 @@ import { contentHealth } from "@/lib/content-health";
 import { allRows, financeYear, fyLabel, fyOf, monthLabel } from "@/lib/accounts";
 import { addDays, hrSettings, isLate, niceDay, probationEnd, STAFF_ROLES, weekday } from "@/lib/hr";
 import HealthList from "@/components/app/HealthList";
+import { STAGES, STAGE_LABEL, WORKING_STAGES } from "@/lib/stages";
 
 export const metadata: Metadata = { title: "Command center" };
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
-const STAGES = ["new", "contacted", "interested", "enrolled", "closed"] as const;
 
 // The founder's view: money, sales, people and learning, each department, and what needs attention today.
 export default async function AdminHome() {
@@ -32,7 +32,7 @@ export default async function AdminHome() {
     count(db.from("enquiries").select("id", head).gte("created_at", daysAgo(7))),
     count(db.from("enquiries").select("id", head).gte("created_at", monthStart)),
     count(db.from("enquiries").select("id", head).eq("status", "new").lt("created_at", daysAgo(1))),
-    count(db.from("enquiries").select("id", head).in("status", ["contacted", "interested"]).is("next_follow_up", null)),
+    count(db.from("enquiries").select("id", head).in("status", WORKING_STAGES).is("next_follow_up", null)),
     count(db.from("enrolments").select("id", head).eq("status", "active")),
     Promise.all(STAGES.map((st) => count(db.from("enquiries").select("id", head).eq("status", st)))),
     allRows((a, b) => db.from("enquiries").select("channel, status").gte("created_at", daysAgo(90)).order("id").range(a, b)),
@@ -165,8 +165,8 @@ export default async function AdminHome() {
       </div>
       <div className="mb-8 grid gap-6 xl:grid-cols-2">
         <section className="card"><h2 className="mb-4 font-bold text-navy">Enquiry pipeline</h2>
-          <div className="grid grid-cols-5 gap-2 text-center">{STAGES.map((st, i) => (
-            <a key={st} href={`/admin/enquiries?status=${st}`} className="rounded-xl bg-mist p-3 hover:ring-1 hover:ring-brand"><p className="text-2xl font-bold text-navy">{stageCounts[i]}</p><p className="text-xs capitalize text-slate-500">{st}</p></a>))}</div></section>
+          <div className="grid grid-cols-4 gap-2 text-center">{STAGES.map((st, i) => (
+            <a key={st} href={`/admin/enquiries?status=${st}`} className="rounded-xl bg-mist p-3 hover:ring-1 hover:ring-brand"><p className="text-2xl font-bold text-navy">{stageCounts[i]}</p><p className="text-xs text-slate-500">{STAGE_LABEL[st]}</p></a>))}</div></section>
         <section className="card"><h2 className="mb-4 font-bold text-navy">Sales by course</h2>
           {sales.length ? <ul className="space-y-3">{sales.map((c) => (
             <li key={c.id}><div className="mb-1 flex justify-between gap-3 text-sm"><span className="font-medium">{c.title}{c.published ? "" : " (unpublished)"}</span><span className="shrink-0 text-slate-500">{c.n} · {paise(c.amt)}</span></div>

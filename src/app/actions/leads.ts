@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import { requireLeadsWrite } from "@/lib/auth";
 import { cleanLostNote, isLostReason, LOST_NOTE } from "@/lib/lost";
 import { createClient } from "@/lib/supabase/server";
+import { isStage, STAGE_LABEL as L, type Stage as S } from "@/lib/stages";
+import { PRIORITY, type Priority } from "@/lib/work";
 
-const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"] as const;
-type S = (typeof STATUSES)[number];
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
 const stamp = (who: string, text: string) =>
@@ -15,35 +15,38 @@ const stamp = (who: string, text: string) =>
 // Board drag-and-drop: move a lead to another stage (closing needs a reason).
 export async function moveLead(id: string, status: string, reason?: string, other?: string) {
   const { profile } = await requireLeadsWrite();
-  if (!isId(id) || !STATUSES.includes(status as S) || (status === "closed" && !isLostReason(reason))) return { ok: false };
+  if (!isId(id) || !isStage(status) || (status === "closed" && !isLostReason(reason))) return { ok: false };
   const sb = await createClient();
   const { data: cur } = await sb.from("enquiries").select("status, notes").eq("id", id).single();
   if (!cur || cur.status === status) return { ok: true };
   const why = reason === "other" ? cleanLostNote(other) : "";
-  const log = stamp(profile.full_name || "Admin", `Moved ${cur.status} → ${status}${status === "closed" ? ` (${reason})` : ""}${why ? ` · ${LOST_NOTE}${why}` : ""}`);
-  await sb.from("enquiries").update({ status: status as S, lost_reason: status === "closed" && isLostReason(reason) ? reason : null, notes: [log, cur.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", id);
+  const log = stamp(profile.full_name || "Admin", `Moved ${L[cur.status]} → ${L[status]}${status === "closed" ? ` (${reason})` : ""}${why ? ` · ${LOST_NOTE}${why}` : ""}`);
+  await sb.from("enquiries").update({ status, lost_reason: status === "closed" && isLostReason(reason) ? reason : null, notes: [log, cur.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", id);
   revalidatePath("/admin/enquiries"); revalidatePath("/sales/enquiries");
   return { ok: true };
 }
 
-// Lead page: status, owner, follow-up date (+ optional note) in one save.
+// Lead page: stage, owner, priority, expected fee, follow-up date (+ optional note) in one save.
 export async function saveLead(form: FormData) {
   const { profile, base } = await requireLeadsWrite();
   const id = str(form, "id"), here = `${base}/enquiries/${id}`;
   if (!isId(id)) redirect(`${base}/enquiries`);
   const status = str(form, "status") as S;
   const owner = str(form, "owner_id");
-  const follow = str(form, "next_follow_up");
-  if (!STATUSES.includes(status) || (owner && !isId(owner)) || (follow && !/^\d{4}-\d{2}-\d{2}$/.test(follow)))
+  const follow = str(form, "next_follow_up"), priority = str(form, "priority") || "normal", fee = str(form, "expected");
+  const expected = fee === "" ? null : Math.round(Number(fee) * 100); // ₹ typed, paise stored; empty = the course fee
+  if (!isStage(status) || !(priority in PRIORITY) || (expected !== null && !(Number.isFinite(expected) && expected >= 0 && expected <= 1e9)) || (owner && !isId(owner)) || (follow && !/^\d{4}-\d{2}-\d{2}$/.test(follow)))
     redirect(`${here}?error=${encodeURIComponent("Please check the fields")}`);
   const reason = str(form, "lost_reason");
   if (status === "closed" && !isLostReason(reason)) redirect(`${here}?error=${encodeURIComponent("Pick why this lead was lost before closing it.")}`);
   const sb = await createClient();
-  const { data: cur } = await sb.from("enquiries").select("status, owner_id, next_follow_up, notes, lost_reason").eq("id", id).single();
+  const { data: cur } = await sb.from("enquiries").select("status, owner_id, next_follow_up, notes, lost_reason, priority, expected_amount").eq("id", id).single();
   if (!cur) redirect(`${base}/enquiries`);
   const who = profile.full_name || "Admin";
   const changes: string[] = [];
-  if (cur.status !== status) changes.push(`Moved ${cur.status} → ${status}`);
+  if (cur.status !== status) changes.push(`Moved ${L[cur.status]} → ${L[status]}`);
+  if (cur.priority !== priority) changes.push(`Priority: ${PRIORITY[priority as Priority][0]}`);
+  if (cur.expected_amount !== expected) changes.push(expected === null ? "Expected fee cleared" : `Expected fee ₹${(expected / 100).toLocaleString("en-IN")}`);
   if ((cur.owner_id ?? "") !== owner) changes.push(owner ? "Changed owner" : "Removed owner");
   if ((cur.next_follow_up ?? "") !== follow) changes.push(follow ? `Follow-up set for ${follow}` : "Follow-up cleared");
   const why = reason === "other" ? cleanLostNote(form.get("lost_note")) : "";
@@ -52,7 +55,7 @@ export async function saveLead(form: FormData) {
   if (note) changes.push(note);
   const log = changes.length ? stamp(who, changes.join(" · ")) : "";
   await sb.from("enquiries").update({
-    status, owner_id: owner || null, next_follow_up: follow || null, lost_reason: status === "closed" && isLostReason(reason) ? reason : null,
+    status, owner_id: owner || null, next_follow_up: follow || null, priority, expected_amount: expected, lost_reason: status === "closed" && isLostReason(reason) ? reason : null,
     notes: [log, cur.notes].filter(Boolean).join("\n").slice(0, 20000) || null,
   }).eq("id", id);
   revalidatePath(`${base}/enquiries`);
@@ -80,11 +83,11 @@ export async function bulkLeads(form: FormData) {
   const { data: cur } = await sb.from("enquiries").select("id, status, notes, owner_id, next_follow_up").in("id", ids);
   let patch: { status?: S; owner_id?: string | null; next_follow_up?: string | null; lost_reason?: string | null } = {}, text = "";
   if (op === "stage") {
-    const s = str(form, "stage"), why = str(form, "lost_reason");
-    if (!STATUSES.includes(s as S)) done("Pick a stage.", "error");
+    const s = str(form, "stage") as S, why = str(form, "lost_reason"); // checked just below
+    if (!isStage(s)) done("Pick a stage.", "error");
     if (s === "closed" && !isLostReason(why)) done("Pick why these leads were lost.", "error");
     const other = s === "closed" && why === "other" ? cleanLostNote(form.get("lost_note")) : "";
-    patch = { status: s as S, lost_reason: s === "closed" ? why : null }; text = `Moved to ${s}${s === "closed" ? ` (${why})` : ""} (bulk)${other ? ` · ${LOST_NOTE}${other}` : ""}`;
+    patch = { status: s, lost_reason: s === "closed" ? why : null }; text = `Moved to ${L[s]}${s === "closed" ? ` (${why})` : ""} (bulk)${other ? ` · ${LOST_NOTE}${other}` : ""}`;
   } else if (op === "owner") {
     const o = str(form, "owner");
     if (o && !isId(o)) done("Pick an owner.", "error");

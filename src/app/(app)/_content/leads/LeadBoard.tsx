@@ -3,12 +3,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { moveLead } from "@/app/actions/leads";
 import { LOST_REASONS, type LostReason } from "@/lib/lost";
+import { STAGES, STAGE_LABEL } from "@/lib/stages";
 
-export type BoardLead = { id: string; name: string; phone: string; course: string | null; status: string; owner: string | null; follow: string | null; overdue: boolean; channel: string | null; age: string; hot: boolean; lost: string | null; score?: "Hot" | "Warm" | "Cold" };
-const COLS: [string, string][] = [["new", "New"], ["contacted", "Contacted"], ["interested", "Interested"], ["enrolled", "Enrolled"], ["closed", "Closed"]];
-const TONE: Record<string, string> = { new: "border-t-blue-500", contacted: "border-t-indigo-500", interested: "border-t-violet-500", enrolled: "border-t-emerald-500", closed: "border-t-slate-400" };
+export type BoardLead = { id: string; name: string; phone: string; course: string | null; status: string; owner: string | null; follow: string | null; overdue: boolean; channel: string | null; age: string; hot: boolean; lost: string | null; score?: "Hot" | "Warm" | "Cold"; high?: boolean };
+const COLS = STAGES.map((s) => [s, STAGE_LABEL[s]] as [string, string]);
+const TONE: Record<string, string> = { new: "border-t-blue-500", contacted: "border-t-indigo-500", interested: "border-t-violet-500", counselling: "border-t-purple-500", follow_up: "border-t-amber-500", payment_pending: "border-t-orange-500", enrolled: "border-t-emerald-500", closed: "border-t-slate-400" };
 
-// Drag cards between stages (or use the stage menu on touch screens). Closing a lead asks why.
+// Drag cards between stages (or use the stage menu on touch screens). Marking a lead Lost asks why. Wide screens scroll sideways.
 export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: string }) {
   const router = useRouter();
   const [items, setItems] = useState(leads);
@@ -23,7 +24,7 @@ export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: s
   }
   return (
     <>
-      <div className="grid gap-4 overflow-x-auto pb-4 lg:grid-cols-5" style={{ minWidth: 0 }}>
+      <div className="grid gap-4 overflow-x-auto pb-4 lg:auto-cols-[15rem] lg:grid-flow-col" style={{ minWidth: 0 }}>
         {COLS.map(([key, label]) => {
           const col = items.filter((x) => x.status === key);
           return (
@@ -42,7 +43,7 @@ export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: s
                     </div>
                     <p className="text-xs text-slate-500">{l.course ?? "General enquiry"}</p>
                     <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
-                      {l.hot && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-orange-50 font-semibold text-orange-700">🔥 Hot</span> : null}{!l.hot && l.score && l.score !== "Cold" && !["enrolled", "closed"].includes(l.status) ? <span className={`pill ${l.score === "Hot" ? "bg-orange-50 text-orange-700" : "bg-amber-50 text-amber-800"}`}>{l.score}</span> : null}
+                      {l.high && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-red-50 font-semibold text-red-700">High</span> : null}{l.hot && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-orange-50 font-semibold text-orange-700">🔥 Hot</span> : null}{!l.hot && l.score && l.score !== "Cold" && !["enrolled", "closed"].includes(l.status) ? <span className={`pill ${l.score === "Hot" ? "bg-orange-50 text-orange-700" : "bg-amber-50 text-amber-800"}`}>{l.score}</span> : null}
                       {l.channel ? <span className="pill bg-mist text-slate-600">{l.channel}</span> : null}
                       {l.follow && l.status !== "closed" ? <span className={`pill ${l.overdue ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>📅 {l.follow}</span> : null}
                       {!l.follow && l.overdue ? <span className="pill bg-red-50 text-red-700">Waiting 24h+</span> : null}
@@ -74,7 +75,7 @@ export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: s
               <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); const t = other.trim(); if (!t) return; const id = closing.id; setClosing(null); move(id, "closed", "other", t); }}>
                 <label className="block"><span className="label">Your own reason</span>
                   <input className="input" autoFocus maxLength={200} value={other} onChange={(e) => setOther(e.target.value)} placeholder="e.g. Moving abroad, wants weekend-only classes" /></label>
-                <div className="flex gap-2"><button className="btn" disabled={!other.trim()}>Close lead</button><button type="button" className="btn-ghost" onClick={() => setOther(null)}>Back</button></div>
+                <div className="flex gap-2"><button className="btn" disabled={!other.trim()}>Mark as lost</button><button type="button" className="btn-ghost" onClick={() => setOther(null)}>Back</button></div>
               </form>
             )}
             <button type="button" className="mt-3 text-sm text-slate-500 underline" onClick={() => setClosing(null)}>Cancel</button>

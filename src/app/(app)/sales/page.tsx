@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { sweepStaleLeads, daysLeft, leadScore, monthOf, monthRange, monthStats, pipelineValue, SCORE_TONE } from "@/lib/sales-team";
 import { toggleLeave } from "@/app/actions/sales";
 import { Flash, PageTitle, Stat, paise } from "@/components/app/ui";
+import { OPEN_STAGES, STAGES, STAGE_LABEL, stageLabel } from "@/lib/stages";
 
 export const metadata: Metadata = { title: "Sales dashboard" };
 
@@ -24,16 +25,18 @@ export default async function SalesHome({ searchParams }: { searchParams: Promis
   after(() => sweepStaleLeads());
   const month = monthOf(), { label } = monthRange(month), left = daysLeft(month);
   const sb = await createClient();
-  const [board, due, unassigned, { data: open }, { count: callsToday }] = await Promise.all([
+  const [board, due, unassigned, { data: open }, { count: callsToday }, { data: mine }] = await Promise.all([
     monthStats(month),
     findEnquiries({ due: "1", owner: "me" }, 20, profile.id),
     findEnquiries({ owner: "none", status: "new" }, 10, profile.id),
-    sb.from("enquiries").select("id, name, phone, status, hot, source, created_at, college, email, course_label, courses(title, fee)").eq("owner_id", profile.id).in("status", ["new", "contacted", "interested"]).limit(1000),
+    sb.from("enquiries").select("id, name, phone, status, hot, source, created_at, college, email, course_label, expected_amount, courses(title, fee)").eq("owner_id", profile.id).in("status", OPEN_STAGES).limit(1000),
     createAdminClient().from("call_logs").select("id", { count: "exact", head: true }).eq("user_id", profile.id).gte("created_at", `${todayIST()}T00:00:00+05:30`),
+    sb.from("enquiries").select("status").eq("owner_id", profile.id).limit(20000),
   ]);
+  const byStage = STAGES.map((s) => [s, (mine ?? []).filter((l) => l.status === s).length] as const);
   const me = board.find((r) => r.id === profile.id);
   const rank = board.findIndex((r) => r.id === profile.id) + 1;
-  const pipeline = pipelineValue((open ?? []).map((l) => ({ status: l.status, hot: l.hot, fee: l.courses?.fee ?? 0 })));
+  const pipeline = pipelineValue((open ?? []).map((l) => ({ status: l.status, hot: l.hot, fee: l.expected_amount !== null ? l.expected_amount / 100 : l.courses?.fee ?? 0 })));
   const hot = (open ?? []).map((l) => ({ ...l, score: leadScore(l) })).filter((l) => l.score.label === "Hot").sort((a, b) => b.score.points - a.score.points).slice(0, 8);
   const gap = me && me.targetRevenue > me.collected ? me.targetRevenue - me.collected : 0;
   return (
@@ -61,6 +64,11 @@ export default async function SalesHome({ searchParams }: { searchParams: Promis
         </div>
       </section>
 
+      <section className="card mb-6"><div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="font-bold text-navy">My leads by stage</h2><a className="text-sm text-brand-600 underline" href="/sales/enquiries?owner=me">Board</a></div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">{byStage.map(([s, n]) => (
+          <a key={s} href={`/sales/enquiries?view=list&owner=me&status=${s}`} className="rounded-xl bg-mist p-3 text-center hover:ring-1 hover:ring-brand"><p className="text-2xl font-bold text-navy">{n}</p><p className="text-xs text-slate-500">{STAGE_LABEL[s]}</p></a>))}</div>
+      </section>
+
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="card p-0"><div className="flex items-center justify-between px-5 pt-5"><h2 className="font-bold text-navy">Follow up today</h2><a className="text-sm text-brand-600 underline" href="/sales/enquiries?due=1&owner=me">All</a></div>
           {due.length ? <ul className="mt-2 divide-y divide-line">{due.map((e) => (
@@ -77,7 +85,7 @@ export default async function SalesHome({ searchParams }: { searchParams: Promis
 
         <section className="card p-0"><div className="px-5 pt-5"><h2 className="font-bold text-navy">Hottest leads</h2></div>
           {hot.length ? <ul className="mt-2 divide-y divide-line">{hot.map((e) => (
-            <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {e.status}</p></div>
+            <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {stageLabel(e.status)}</p></div>
               <span className={`pill shrink-0 ${SCORE_TONE.Hot}`}>{e.hot ? "🔥 checkout" : "Hot"}</span></li>))}</ul>
             : <p className="muted px-5 pb-5 pt-2">No hot leads right now.</p>}</section>
 

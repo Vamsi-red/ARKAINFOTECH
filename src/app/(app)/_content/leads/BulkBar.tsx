@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { LOST_REASONS } from "@/lib/lost";
+import { STAGES, STAGE_LABEL } from "@/lib/stages";
 
 const boxes = (f: HTMLFormElement) => [...f.elements].filter((e): e is HTMLInputElement => e instanceof HTMLInputElement && e.name === "ids");
 
@@ -37,7 +38,7 @@ export default function BulkBar({ formId, admins, templates, isAdmin }: { formId
             <option value="stage">Change stage</option><option value="owner">Assign owner</option><option value="followup">Set follow-up date</option>
             <option value="whatsapp">WhatsApp one by one</option>{isAdmin ? <><option value="export">Export to CSV</option><option value="delete">Delete</option></> : null}
           </select>
-          {op === "stage" ? <select form={formId} name="stage" value={stage} onChange={(e) => setStage(e.target.value)} className="input !h-10 max-w-40 text-navy" aria-label="Stage">{["new", "contacted", "interested", "enrolled", "closed"].map((s) => <option key={s}>{s}</option>)}</select> : null}
+          {op === "stage" ? <select form={formId} name="stage" value={stage} onChange={(e) => setStage(e.target.value)} className="input !h-10 max-w-40 text-navy" aria-label="Stage">{STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select> : null}
           {op === "stage" && stage === "closed" ? <select form={formId} name="lost_reason" required value={why} onChange={(e) => setWhy(e.target.value)} className="input !h-10 max-w-56 text-navy" aria-label="Why lost"><option value="" disabled>Why lost?</option>{(Object.entries(LOST_REASONS) as [string, string][]).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select> : null}
           {op === "stage" && stage === "closed" && why === "other" ? <input form={formId} name="lost_note" required maxLength={200} placeholder="Type the reason" className="input !h-10 max-w-64 text-navy" aria-label="Your own reason" /> : null}
           {op === "owner" ? <select form={formId} name="owner" className="input !h-10 max-w-48 text-navy" aria-label="Owner"><option value="">Nobody</option>{admins.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select> : null}

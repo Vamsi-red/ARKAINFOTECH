@@ -565,14 +565,14 @@ isOneToOne: false
                   ]
                 },"enquiries": {
                   Row: {
-                    "channel": string | null,"college": string | null,"course_id": string | null,"course_label": string | null,"created_at": string,"email": string | null,"first_contact_at": string | null,"hot": boolean,"id": string,"landing_page": string | null,"lost_reason": string | null,"message": string | null,"name": string,"next_follow_up": string | null,"notes": string | null,"owner_id": string | null,"phone": string,"referrer": string | null,"source": string,"status": Database["public"]['Enums']["enquiry_status"],"student_id": string | null,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null
+                    "channel": string | null,"college": string | null,"course_id": string | null,"course_label": string | null,"created_at": string,"email": string | null,"expected_amount": number | null,"first_contact_at": string | null,"hot": boolean,"id": string,"landing_page": string | null,"lead_no": number,"lost_reason": string | null,"message": string | null,"name": string,"next_follow_up": string | null,"notes": string | null,"owner_id": string | null,"phone": string,"priority": string,"referrer": string | null,"source": string,"status": Database["public"]['Enums']["enquiry_status"],"student_id": string | null,"updated_at": string,"utm_campaign": string | null,"utm_medium": string | null,"utm_source": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "channel"?: string | null,"college"?: string | null,"course_id"?: string | null,"course_label"?: string | null,"created_at"?: string,"email"?: string | null,"first_contact_at"?: string | null,"hot"?: boolean,"id"?: string,"landing_page"?: string | null,"lost_reason"?: string | null,"message"?: string | null,"name": string,"next_follow_up"?: string | null,"notes"?: string | null,"owner_id"?: string | null,"phone": string,"referrer"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["enquiry_status"],"student_id"?: string | null,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
+                    "channel"?: string | null,"college"?: string | null,"course_id"?: string | null,"course_label"?: string | null,"created_at"?: string,"email"?: string | null,"expected_amount"?: number | null,"first_contact_at"?: string | null,"hot"?: boolean,"id"?: string,"landing_page"?: string | null,"lead_no"?: number,"lost_reason"?: string | null,"message"?: string | null,"name": string,"next_follow_up"?: string | null,"notes"?: string | null,"owner_id"?: string | null,"phone": string,"priority"?: string,"referrer"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["enquiry_status"],"student_id"?: string | null,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
                   Update: {
-                    "channel"?: string | null,"college"?: string | null,"course_id"?: string | null,"course_label"?: string | null,"created_at"?: string,"email"?: string | null,"first_contact_at"?: string | null,"hot"?: boolean,"id"?: string,"landing_page"?: string | null,"lost_reason"?: string | null,"message"?: string | null,"name"?: string,"next_follow_up"?: string | null,"notes"?: string | null,"owner_id"?: string | null,"phone"?: string,"referrer"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["enquiry_status"],"student_id"?: string | null,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
+                    "channel"?: string | null,"college"?: string | null,"course_id"?: string | null,"course_label"?: string | null,"created_at"?: string,"email"?: string | null,"expected_amount"?: number | null,"first_contact_at"?: string | null,"hot"?: boolean,"id"?: string,"landing_page"?: string | null,"lead_no"?: number,"lost_reason"?: string | null,"message"?: string | null,"name"?: string,"next_follow_up"?: string | null,"notes"?: string | null,"owner_id"?: string | null,"phone"?: string,"priority"?: string,"referrer"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["enquiry_status"],"student_id"?: string | null,"updated_at"?: string,"utm_campaign"?: string | null,"utm_medium"?: string | null,"utm_source"?: string | null
                   }
                   Relationships: [
                     {
@@ -803,14 +803,14 @@ isOneToOne: false
                   ]
                 },"meetings": {
                   Row: {
-                    "agenda": string | null,"created_at": string,"created_by": string | null,"id": string,"minutes": number,"notes": string | null,"place": string | null,"starts_at": string,"title": string,"updated_at": string
+                    "agenda": string | null,"created_at": string,"created_by": string | null,"enquiry_id": string | null,"id": string,"minutes": number,"notes": string | null,"place": string | null,"starts_at": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agenda"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"minutes"?: number,"notes"?: string | null,"place"?: string | null,"starts_at": string,"title": string,"updated_at"?: string
+                    "agenda"?: string | null,"created_at"?: string,"created_by"?: string | null,"enquiry_id"?: string | null,"id"?: string,"minutes"?: number,"notes"?: string | null,"place"?: string | null,"starts_at": string,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "agenda"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"minutes"?: number,"notes"?: string | null,"place"?: string | null,"starts_at"?: string,"title"?: string,"updated_at"?: string
+                    "agenda"?: string | null,"created_at"?: string,"created_by"?: string | null,"enquiry_id"?: string | null,"id"?: string,"minutes"?: number,"notes"?: string | null,"place"?: string | null,"starts_at"?: string,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -818,6 +818,12 @@ isOneToOne: false
       columns: ["created_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "meetings_enquiry_id_fkey"
+      columns: ["enquiry_id"]
+isOneToOne: false
+      referencedRelation: "enquiries"
       referencedColumns: ["id"]
     }
                   ]
@@ -1457,7 +1463,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "student"|"admin"|"manager"|"counsellor"|"trainer"|"hr"|"accounts","enquiry_status": "new"|"contacted"|"interested"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
+            "app_role": "student"|"admin"|"manager"|"counsellor"|"trainer"|"hr"|"accounts","enquiry_status": "new"|"contacted"|"interested"|"counselling"|"follow_up"|"payment_pending"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1577,7 +1583,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["student", "admin", "manager", "counsellor", "trainer", "hr", "accounts"],"enquiry_status": ["new", "contacted", "interested", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
+            "app_role": ["student", "admin", "manager", "counsellor", "trainer", "hr", "accounts"],"enquiry_status": ["new", "contacted", "interested", "counselling", "follow_up", "payment_pending", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
           }
         }
 } as const

@@ -15,11 +15,13 @@ import { todayIST } from "@/lib/enquiry-query";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/email";
 import { createRegLink, cancelRegLink } from "@/app/actions/register";
-import { acceptPaidAsFull, decideLink, logCall } from "@/app/actions/sales";
+import { acceptPaidAsFull, decideLink, logCall, meetLead } from "@/app/actions/sales";
+import { isOpen, leadNo, MEETING_KINDS, STAGES, stageLabel } from "@/lib/stages";
+import { meetingInput, meetingWhen, PRIORITY } from "@/lib/work";
 import { CALL_OUTCOMES, SCORE_TONE, SOURCES, leadScore } from "@/lib/sales-team";
 
 export const metadata: Metadata = { title: "Lead" };
-const STATUSES = ["new", "contacted", "interested", "enrolled", "closed"];
+const ahead = (startsAt: string, minutes: number) => Date.parse(startsAt) + minutes * 60e3 > Date.now(); // not over yet
 
 export default async function Lead({ params, searchParams, base }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }>; base: LeadsBase }) {
   const { profile, isAdmin, isLead } = await requireLeads(base);
@@ -37,6 +39,14 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
     createAdminClient().from("registration_links").select("*").eq("enquiry_id", e.id).order("created_at", { ascending: false }).limit(10),
     sb.from("courses").select("id, title, fee").eq("published", true).order("sort_order"),
     createAdminClient().from("call_logs").select("outcome, note, created_at").eq("enquiry_id", e.id).order("created_at", { ascending: false }).limit(8)]);
+  const [{ data: owners }, { data: meetings }] = await Promise.all([
+    createAdminClient().from("change_log").select("at, actor_name, diff").eq("table_name", "enquiries").eq("row_id", e.id).contains("changed", ["owner_id"]).order("id").limit(50),
+    createAdminClient().from("meetings").select("id, title, starts_at, minutes, place, agenda, notes, created_by").eq("enquiry_id", e.id).order("starts_at", { ascending: false }).limit(20)]);
+  // owner ids in the history → names (older entries only say the owner changed)
+  const ownerIds = [...new Set([e.owner_id, ...(meetings ?? []).map((m) => m.created_by), ...(owners ?? []).flatMap((o) => ((o.diff as Record<string, [string | null, string | null]> | null)?.owner_id ?? []))].filter((x): x is string => !!x))];
+  const { data: ppl } = ownerIds.length ? await createAdminClient().from("profiles").select("id, full_name, email").in("id", ownerIds) : { data: [] };
+  const nameOf = (id: string | null | undefined) => (id ? (ppl ?? []).find((p) => p.id === id)?.full_name || (ppl ?? []).find((p) => p.id === id)?.email || "someone" : "nobody");
+  const moves = (owners ?? []).map((o) => ({ at: o.at, by: o.actor_name, pair: (o.diff as Record<string, [string | null, string | null]> | null)?.owner_id }));
   const score = leadScore(e);
   const rupee = (p: number) => "₹" + (p / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
   const { data: linkPays } = regLinks?.length ? await createAdminClient().from("payments").select("link_code, amount, gst_amount").in("link_code", regLinks.map((l) => l.code)).eq("status", "paid") : { data: [] };
@@ -46,7 +56,7 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
   const log = (e.notes ?? "").split("\n").filter(Boolean);
   return (
     <>
-      <PageTitle title={e.name} sub={<><a className="underline" href={`${base}/enquiries`}>← All leads</a> · received {when(e.created_at)} · <Status s={e.status} />{e.hot && !["enrolled", "closed"].includes(e.status) ? <span className="pill ml-2 bg-orange-50 text-orange-700">🔥 Hot: opened checkout</span> : null}{!e.hot && !["enrolled", "closed"].includes(e.status) ? <span className={`pill ml-2 ${SCORE_TONE[score.label]}`} title={`Lead score ${score.points}`}>{score.label}</span> : null}</>}>
+      <PageTitle title={e.name} sub={<><a className="underline" href={`${base}/enquiries`}>← All leads</a> · {leadNo(e.lead_no)} · received {when(e.created_at)} · <Status s={e.status} label={stageLabel(e.status, e.owner_id)} />{e.priority === "high" && isOpen(e.status) ? <span className="pill ml-2 bg-red-50 text-red-700">High priority</span> : null}{e.hot && !["enrolled", "closed"].includes(e.status) ? <span className="pill ml-2 bg-orange-50 text-orange-700">🔥 Hot: opened checkout</span> : null}{!e.hot && !["enrolled", "closed"].includes(e.status) ? <span className={`pill ml-2 ${SCORE_TONE[score.label]}`} title={`Lead score ${score.points}`}>{score.label}</span> : null}</>}>
         <a className="btn-ghost" href={`tel:${e.phone}`}>Call {e.phone}</a>
         {base === "/sales" ? <a className="btn" href={`/sales/next?skip=${e.id}`}>Next lead →</a> : null}
       </PageTitle>
@@ -138,15 +148,42 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
             <input type="hidden" name="id" value={e.id} />
             <h2 className="font-bold text-navy">Pipeline</h2>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block"><span className="label">Stage</span><select className="input" name="status" defaultValue={e.status}>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+              <label className="block"><span className="label">Stage</span><select className="input" name="status" defaultValue={e.status}>{STAGES.map((s) => <option key={s} value={s}>{s === "new" ? "New / Assigned" : stageLabel(s)}</option>)}</select></label>
               <label className="block"><span className="label">Owner</span><select className="input" name="owner_id" defaultValue={e.owner_id ?? ""}><option value="">Unassigned</option>{(admins ?? []).map((a) => <option key={a.id} value={a.id}>{a.id === profile.id ? "Me" : a.full_name || a.email}</option>)}</select></label>
-              <label className="block sm:col-span-2"><span className="label">If closed: why didn&apos;t they join?</span><select className="input" name="lost_reason" defaultValue={e.lost_reason ?? ""}><option value="">Pick a reason (needed when closing)</option>{Object.entries(LOST_REASONS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+              <label className="block"><span className="label">Priority</span><select className="input" name="priority" defaultValue={e.priority}>{Object.entries(PRIORITY).map(([k, [t]]) => <option key={k} value={k}>{t}</option>)}</select></label>
+              <label className="block"><span className="label">Expected fee (₹, before GST)</span><input className="input" name="expected" type="number" min={0} step="1" defaultValue={e.expected_amount === null ? "" : e.expected_amount / 100} placeholder={e.courses?.fee ? `Course fee: ${e.courses.fee}` : "e.g. 15000"} /></label>
+              <label className="block sm:col-span-2"><span className="label">If lost: why didn&apos;t they join?</span><select className="input" name="lost_reason" defaultValue={e.lost_reason ?? ""}><option value="">Pick a reason (needed for Lost)</option>{Object.entries(LOST_REASONS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
               <label className="block sm:col-span-2"><span className="label">If &ldquo;Other&rdquo;: your own reason</span><input className="input" name="lost_note" maxLength={200} defaultValue={e.lost_reason === "other" ? lostNote(e.notes) ?? "" : ""} placeholder="e.g. Moving abroad, wants weekend-only classes" /></label>
             </div>
             <div><span className="label">Next follow-up</span><FollowUp value={e.next_follow_up ?? ""} /></div>
             <label className="block"><span className="label">Add a note (call outcome, objections, next step)</span><textarea className="input min-h-20" name="note" maxLength={2000} placeholder="e.g. Called, interested in weekend batch, asked about EMI. Call back Monday." /></label>
             <button className="btn">Save</button>
           </form>
+          <section className="card space-y-4" id="meetings"><h2 className="font-bold text-navy">Meetings</h2>
+            {meetings?.length ? <ul className="space-y-2 text-sm">{meetings.map((m) => {
+              const upcoming = ahead(m.starts_at, m.minutes);
+              return <li key={m.id} className="rounded-lg bg-mist px-3 py-2">
+                <p className="flex flex-wrap justify-between gap-2"><b>{m.title.replace(` with ${e.name}`, "")}</b><span className={upcoming ? "font-semibold text-blue-700" : "text-slate-500"}>{meetingWhen(m.starts_at)} · {m.minutes} min</span></p>
+                <p className="text-slate-600">{nameOf(m.created_by)}{m.place ? <> · {/^https?:\/\//.test(m.place) ? <a className="underline" href={m.place} target="_blank" rel="noopener noreferrer">Join link</a> : m.place}</> : null}</p>
+                {m.agenda ? <p className="text-slate-600">{m.agenda}</p> : null}
+                {m.notes ? <p className="mt-1 whitespace-pre-line">{m.notes}</p> : m.created_by === profile.id ? <a className="text-brand-600 underline" href={`${base}/work?tab=meetings#meeting-${m.id}`}>{upcoming ? "Open in My Work" : "Write what happened"}</a> : null}
+              </li>; })}</ul> : <p className="muted text-sm">No meetings yet.</p>}
+            <form action={meetLead} className="space-y-3 border-t border-line pt-3"><input type="hidden" name="id" value={e.id} />
+              <div className="grid gap-3 sm:grid-cols-[1fr_1.3fr_7rem]">
+                <label className="block"><span className="label">Kind</span><select className="input" name="kind" defaultValue="counselling">{Object.entries(MEETING_KINDS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+                <label className="block"><span className="label">When</span><input className="input" type="datetime-local" name="starts_at" required min={meetingInput(new Date().toISOString()).slice(0, 10) + "T00:00"} /></label>
+                <label className="block"><span className="label">Length</span><select className="input" name="minutes" defaultValue="30">{[15, 30, 45, 60, 90, 120].map((n) => <option key={n} value={n}>{n < 60 ? `${n} min` : `${n / 60} h`.replace(".5", "½")}</option>)}</select></label>
+              </div>
+              <label className="block"><span className="label">Where (office, or a video link)</span><input className="input" name="place" maxLength={500} placeholder="e.g. Arka office, Ameerpet or https://meet.google.com/…" /></label>
+              <label className="block"><span className="label">Agenda (optional)</span><input className="input" name="agenda" maxLength={2000} placeholder="e.g. Walk through the DevOps syllabus and EMI options" /></label>
+              <button className="btn-ghost">Set up meeting</button>
+              <p className="muted text-xs">It shows in your My Work meetings with a reminder that morning, and becomes the next follow-up.{["new", "contacted", "interested"].includes(e.status) ? " The lead moves to Counselling." : ""}</p>
+            </form>
+          </section>
+          <section className="card text-sm"><h2 className="mb-2 font-bold text-navy">Owner history</h2>
+            <p>{e.owner_id ? <>Owned by <b>{nameOf(e.owner_id)}</b>{moves.length ? "" : " since it came in"}.</> : moves.length ? "No owner right now." : "No owner yet."}</p>
+            {moves.length ? <ol className="mt-2 space-y-1">{moves.map((m, i) => <li key={i} className="flex flex-wrap justify-between gap-x-3"><span>{m.pair ? <>{nameOf(m.pair[0])} → <b>{nameOf(m.pair[1])}</b></> : "Owner changed"}{m.by ? <span className="text-slate-500"> · by {m.by}</span> : null}</span><span className="text-xs text-slate-400">{when(m.at)}</span></li>)}</ol> : null}
+          </section>
           <section className="card">
             <h2 className="mb-3 font-bold text-navy">Activity</h2>
             {log.length ? <ol className="space-y-2 text-sm">{log.map((l, i) => {

@@ -8,6 +8,7 @@ export const day = (d: string | null) => (d ? new Date(d).toLocaleDateString("en
 const TONES: Record<string, string> = {
   paid: "bg-emerald-50 text-emerald-700", active: "bg-emerald-50 text-emerald-700", enrolled: "bg-emerald-50 text-emerald-700", published: "bg-emerald-50 text-emerald-700",
   created: "bg-amber-50 text-amber-700", new: "bg-blue-50 text-blue-700", contacted: "bg-indigo-50 text-indigo-700", interested: "bg-violet-50 text-violet-700",
+  counselling: "bg-purple-50 text-purple-700", follow_up: "bg-amber-50 text-amber-800", payment_pending: "bg-orange-50 text-orange-700",
   failed: "bg-red-50 text-red-700", revoked: "bg-red-50 text-red-700", refunded: "bg-slate-100 text-slate-600", closed: "bg-slate-100 text-slate-600", draft: "bg-slate-100 text-slate-600",
 };
 export const Status = ({ s, label }: { s: string; label?: string }) => <span className={`pill ${TONES[s] ?? "bg-slate-100 text-slate-600"}`}>{label ?? (s === "created" ? "pending" : s)}</span>;

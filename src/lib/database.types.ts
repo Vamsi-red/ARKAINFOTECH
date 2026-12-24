@@ -599,14 +599,34 @@ isOneToOne: false
                   Update: { "check_in"?: string | null,"check_out"?: string | null,"day"?: string,"edited_by"?: string | null,"note"?: string | null,"user_id"?: string,"wfh"?: boolean }
                   Relationships: []
                 },"task_comments": {
-                  Row: { "author_id": string | null,"body": string,"created_at": string,"id": string,"task_id": string }
-                  Insert: { "author_id"?: string | null,"body": string,"created_at"?: string,"id"?: string,"task_id": string }
-                  Update: { "author_id"?: string | null,"body"?: string,"created_at"?: string,"id"?: string,"task_id"?: string }
+                  Row: { "author_id": string | null,"body": string,"created_at": string,"file_path": string | null,"id": string,"task_id": string }
+                  Insert: { "author_id"?: string | null,"body"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"task_id": string }
+                  Update: { "author_id"?: string | null,"body"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"task_id"?: string }
                   Relationships: []
                 },"tasks": {
-                  Row: { "assignee_id": string,"created_at": string,"created_by": string | null,"details": string | null,"done_at": string | null,"due_on": string | null,"id": string,"priority": string,"status": string,"title": string,"updated_at": string }
-                  Insert: { "assignee_id": string,"created_at"?: string,"created_by"?: string | null,"details"?: string | null,"done_at"?: string | null,"due_on"?: string | null,"id"?: string,"priority"?: string,"status"?: string,"title": string,"updated_at"?: string }
-                  Update: { "assignee_id"?: string,"created_at"?: string,"created_by"?: string | null,"details"?: string | null,"done_at"?: string | null,"due_on"?: string | null,"id"?: string,"priority"?: string,"status"?: string,"title"?: string,"updated_at"?: string }
+                  Row: { "assignee_id": string,"created_at": string,"created_by": string | null,"details": string | null,"done_at": string | null,"due_on": string | null,"id": string,"meeting_id": string | null,"priority": string,"project_id": string | null,"status": string,"title": string,"updated_at": string }
+                  Insert: { "assignee_id": string,"created_at"?: string,"created_by"?: string | null,"details"?: string | null,"done_at"?: string | null,"due_on"?: string | null,"id"?: string,"meeting_id"?: string | null,"priority"?: string,"project_id"?: string | null,"status"?: string,"title": string,"updated_at"?: string }
+                  Update: { "assignee_id"?: string,"created_at"?: string,"created_by"?: string | null,"details"?: string | null,"done_at"?: string | null,"due_on"?: string | null,"id"?: string,"meeting_id"?: string | null,"priority"?: string,"project_id"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string }
+                  Relationships: []
+                },"meetings": {
+                  Row: { "agenda": string | null,"created_at": string,"created_by": string | null,"id": string,"minutes": number,"notes": string | null,"place": string | null,"starts_at": string,"title": string,"updated_at": string }
+                  Insert: { "agenda"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"minutes"?: number,"notes"?: string | null,"place"?: string | null,"starts_at": string,"title": string,"updated_at"?: string }
+                  Update: { "agenda"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"minutes"?: number,"notes"?: string | null,"place"?: string | null,"starts_at"?: string,"title"?: string,"updated_at"?: string }
+                  Relationships: []
+                },"meeting_people": {
+                  Row: { "meeting_id": string,"user_id": string }
+                  Insert: { "meeting_id": string,"user_id": string }
+                  Update: { "meeting_id"?: string,"user_id"?: string }
+                  Relationships: []
+                },"projects": {
+                  Row: { "created_at": string,"created_by": string | null,"details": string | null,"due_on": string | null,"id": string,"name": string,"owner_id": string | null,"status": string,"updated_at": string }
+                  Insert: { "created_at"?: string,"created_by"?: string | null,"details"?: string | null,"due_on"?: string | null,"id"?: string,"name": string,"owner_id"?: string | null,"status"?: string,"updated_at"?: string }
+                  Update: { "created_at"?: string,"created_by"?: string | null,"details"?: string | null,"due_on"?: string | null,"id"?: string,"name"?: string,"owner_id"?: string | null,"status"?: string,"updated_at"?: string }
+                  Relationships: []
+                },"daily_reports": {
+                  Row: { "blockers": string | null,"comment": string | null,"comment_at": string | null,"comment_by": string | null,"created_at": string,"day": string,"doing": string | null,"done": string,"tomorrow": string | null,"updated_at": string,"user_id": string }
+                  Insert: { "blockers"?: string | null,"comment"?: string | null,"comment_at"?: string | null,"comment_by"?: string | null,"created_at"?: string,"day": string,"doing"?: string | null,"done": string,"tomorrow"?: string | null,"updated_at"?: string,"user_id": string }
+                  Update: { "blockers"?: string | null,"comment"?: string | null,"comment_at"?: string | null,"comment_by"?: string | null,"created_at"?: string,"day"?: string,"doing"?: string | null,"done"?: string,"tomorrow"?: string | null,"updated_at"?: string,"user_id"?: string }
                   Relationships: []
                 },"profiles": {
                   Row: {
@@ -790,6 +810,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "my_reports":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
+"my_meetings":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
 "is_content_reader":

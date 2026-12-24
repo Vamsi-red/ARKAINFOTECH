@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { toWebp } from "@/lib/to-webp";
 
-// Uploads straight from the browser to Supabase Storage (admins only, enforced by storage RLS),
+// Uploads straight from the browser to Supabase Storage (who may upload is enforced by storage RLS),
 // then hands the stored URL/path to the surrounding form via a hidden input.
 // Photos are converted to WebP (max 1920px) in the browser first; `link` adds a "paste an image link" box.
 export default function Uploader({ bucket, folder, name, accept, label, current, link, onUploaded }: {
-  bucket: "public-media" | "course-files"; folder: string; name: string; accept: string; label: string; current?: string | null; link?: boolean;
+  bucket: "public-media" | "course-files" | "work-files"; folder: string; name: string; accept: string; label: string; current?: string | null; link?: boolean;
   onUploaded?: (value: string) => void; // e.g. save right away instead of waiting for the form's Save button
 }) {
   const [value, setValue] = useState(current ?? "");

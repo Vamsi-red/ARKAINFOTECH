@@ -66,3 +66,17 @@ eq(daysToBirthday("1998-01-02", "2026-12-24"), 9, "birthday after new year");
 eq(daysToBirthday("1998-12-23", "2026-12-24"), 364, "birthday just gone");
 eq(daysToBirthday("2000-02-29", "2027-02-27"), 2, "29 Feb in a common year is 1 Mar");
 console.log("birthday check ok");
+
+import { ctc, daysIn, payslip, profTax } from "../src/lib/payroll.ts";
+const st = { basic: 15000_00, hra: 6000_00, special: 4000_00, pf: true, esi: true, pt: true, tds: 0 };
+const full = payslip(st, { days: 31, lop: 0, incentive: 0, bonus: 0, other: 0 });
+eq(full.gross, 25000_00, "gross"); eq(full.pf, 1800_00, "PF 12% of basic, capped"); eq(full.esi, 0, "no ESI above ₹21,000"); eq(full.pt, 200_00, "PT top slab");
+eq(full.net, 25000_00 - 1800_00 - 200_00, "net");
+const lop = payslip(st, { days: 30, lop: 3, incentive: 2000_00, bonus: 0, other: 500_00 });
+eq(lop.basic, 13500_00, "basic for 27 of 30 days"); eq(lop.gross, 13500_00 + 5400_00 + 3600_00 + 2000_00, "gross with incentive");
+eq(lop.pf, 1620_00, "PF on earned basic"); eq(lop.net, lop.gross - 1620_00 - 200_00 - 500_00, "net with other deduction");
+const small = payslip({ basic: 10000_00, hra: 4000_00, special: 0, pf: true, esi: true, pt: true, tds: 0 }, { days: 31, lop: 0, incentive: 0, bonus: 0, other: 0 });
+eq(small.esi, 105_00, "ESI 0.75% rounded up"); eq(small.employer_esi, 455_00, "employer ESI 3.25%"); eq(small.pt, 0, "no PT at ₹14,000");
+eq(profTax(1600000), 150_00, "PT middle slab"); eq(daysIn("2027-02"), 28, "Feb days"); eq(ctc(st), 12 * (25000_00 + 1800_00), "CTC");
+eq(payslip({ ...st, pf: false, pt: false, tds: 1000_00 }, { days: 31, lop: 31, incentive: 0, bonus: 0, other: 0 }).net, -1000_00, "whole month unpaid");
+console.log("payroll check ok");

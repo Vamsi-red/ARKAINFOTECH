@@ -11,9 +11,11 @@ export const STAFF_ROLES = ["admin", "manager", "counsellor", "trainer", "hr", "
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // Company-wide leave allowances per calendar year, office hours (late = after start + grace, early = out before end) and weekly off days.
-// probation: months after joining (0 = no alert); reportReminder: nudge people who miss a daily report
-export type HrSettings = { casual: number; sick: number; earned: number; start: string; end: string; grace: number; weekOff: number[]; probation: number; reportReminder: boolean };
-export const DEFAULT_HR: HrSettings = { casual: 12, sick: 6, earned: 12, start: "10:00", end: "19:00", grace: 15, weekOff: [0], probation: 6, reportReminder: false };
+// probation: months after joining (0 = no alert); reportReminder: nudge people who miss a daily report; notice: usual notice period in days;
+// office: where office check-ins must happen (null = anywhere)
+export type Office = { lat: number; lng: number; radius: number };
+export type HrSettings = { casual: number; sick: number; earned: number; start: string; end: string; grace: number; weekOff: number[]; probation: number; reportReminder: boolean; notice: number; office: Office | null };
+export const DEFAULT_HR: HrSettings = { casual: 12, sick: 6, earned: 12, start: "10:00", end: "19:00", grace: 15, weekOff: [0], probation: 6, reportReminder: false, notice: 30, office: null };
 
 // Requests to HR, and the labels for hiring and reviews
 export const REQUEST_KINDS = { correction: "Fix my attendance", letter: "A letter (experience, salary, address proof…)", id_card: "ID card", asset: "Laptop, SIM or other asset", other: "Something else" } as const;
@@ -28,6 +30,7 @@ export const SOURCES = { website: "Website", referral: "Referral", linkedin: "Li
 export const MODES = { in_person: "In person", phone: "Phone", video: "Video call" } as const;
 export const RESULTS: Record<string, [string, string]> = { pending: ["Feedback due", "created"], pass: ["Pass", "active"], hold: ["On hold", "interested"], fail: ["Not a fit", "failed"] };
 export const RATINGS = ["", "1 · Needs to improve a lot", "2 · Below expectations", "3 · Meets expectations", "4 · Exceeds expectations", "5 · Outstanding"];
+export const EXIT_RATINGS = ["", "1 · Very poor", "2 · Poor", "3 · Okay", "4 · Good", "5 · Excellent"];
 export const PLAN_STATUS: Record<string, [string, string]> = { open: ["In progress", "interested"], passed: ["Completed", "active"], extended: ["Extended", "created"], closed: ["Closed", "closed"] };
 export async function hrSettings(): Promise<HrSettings> {
   const { data } = await createAdminClient().from("admin_settings").select("value").eq("key", "hr").maybeSingle();
@@ -38,9 +41,18 @@ export async function hrSettings(): Promise<HrSettings> {
     start: typeof v.start === "string" && /^\d{2}:\d{2}$/.test(v.start) ? v.start : DEFAULT_HR.start, grace: n(v.grace, DEFAULT_HR.grace),
     end: typeof v.end === "string" && /^\d{2}:\d{2}$/.test(v.end) ? v.end : DEFAULT_HR.end,
     weekOff: Array.isArray(v.weekOff) ? v.weekOff.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : DEFAULT_HR.weekOff,
-    probation: Math.min(24, n(v.probation, DEFAULT_HR.probation)), reportReminder: v.reportReminder === true,
+    probation: Math.min(24, n(v.probation, DEFAULT_HR.probation)), reportReminder: v.reportReminder === true, notice: Math.min(180, n(v.notice, DEFAULT_HR.notice)),
+    office: v.office && Math.abs(v.office.lat) <= 90 && Math.abs(v.office.lng) <= 180 && v.office.radius > 0 ? v.office : null,
   };
 }
+
+// Metres between two points on the earth (haversine)
+export function metres(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const r = (x: number) => (x * Math.PI) / 180, dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * 6371e3 * Math.asin(Math.sqrt(h)));
+}
+export const distance = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`);
 
 // IST clock helpers. Days are "YYYY-MM-DD" strings in IST.
 const IST = 5.5 * 3600e3;
@@ -93,7 +105,7 @@ export async function balances(userId: string, year = todayIST().slice(0, 4)): P
 
 // Monthly attendance per person: days present, late, from home, on leave and absent (absent counts working days before today
 // on which they neither checked in nor had approved leave, from the later of the month start and their joining date).
-export type MonthRow = { id: string; name: string; code: string; dept: string; present: number; late: number; early: number; wfh: number; leave: number; absent: number };
+export type MonthRow = { id: string; name: string; code: string; dept: string; joined: string | null; present: number; late: number; early: number; wfh: number; leave: number; unpaid: number; absent: number };
 export async function attendanceMonth(month: string): Promise<MonthRow[]> {
   const db = createAdminClient();
   const from = `${month}-01`, to = monthEnd(month);
@@ -109,13 +121,14 @@ export async function attendanceMonth(month: string): Promise<MonthRow[]> {
   return (staff ?? []).map((p) => {
     const mine = (rows ?? []).filter((r) => r.user_id === p.id && r.check_in);
     const present = new Set(mine.map((r) => r.day));
-    const leaveDays = new Map<string, number>();
-    for (const l of (leaves ?? []).filter((x) => x.user_id === p.id)) for (const d of work) if (d >= l.from_day && d <= l.to_day) leaveDays.set(d, l.half_day ? 0.5 : 1);
+    const leaveDays = new Map<string, number>(), unpaid = new Map<string, number>();
+    for (const l of (leaves ?? []).filter((x) => x.user_id === p.id)) for (const d of work) if (d >= l.from_day && d <= l.to_day) (l.kind === "unpaid" ? unpaid : leaveDays).set(d, l.half_day ? 0.5 : 1);
+    for (const [d, n] of unpaid) leaveDays.set(d, n);
     const start = (p.joined_on ?? p.created_at.slice(0, 10)) > from ? (p.joined_on ?? p.created_at.slice(0, 10)) : from;
     return {
-      id: p.id, name: p.full_name || p.email || "-", code: p.employee_code ?? "", dept: depts?.find((d) => d.id === p.department_id)?.name ?? "",
+      id: p.id, name: p.full_name || p.email || "-", code: p.employee_code ?? "", dept: depts?.find((d) => d.id === p.department_id)?.name ?? "", joined: p.joined_on,
       present: present.size, late: mine.filter((r) => isLate(r.check_in!, s)).length, early: mine.filter((r) => isEarly(r.check_out, s) && !leaveDays.has(r.day)).length, wfh: mine.filter((r) => r.wfh).length,
-      leave: [...leaveDays.values()].reduce((a, x) => a + x, 0), absent: work.filter((d) => d >= start && d < today && !present.has(d) && !leaveDays.has(d)).length,
+      leave: [...leaveDays.values()].reduce((a, x) => a + x, 0), unpaid: [...unpaid.values()].reduce((a, x) => a + x, 0), absent: work.filter((d) => d >= start && d < today && !present.has(d) && !leaveDays.has(d)).length,
     };
   });
 }

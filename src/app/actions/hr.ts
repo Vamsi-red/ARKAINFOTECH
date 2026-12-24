@@ -10,7 +10,7 @@ import { todayIST } from "@/lib/enquiry-query";
 import { siteUrl } from "@/lib/email";
 import { notify, tell } from "@/lib/notify";
 import { HR_ONLY_DOCS, personalDetails, STAFF_DOC_KINDS, type StaffDocKind } from "@/lib/org";
-import { addDays, balances, holidaySet, hrSettings, isDay, istClock, istStamp, LEAVE_KINDS, LIMITED, niceDay, OPEN, REQUEST_KINDS, STAFF_ROLES, workingDays, type LeaveKind, type RequestKind } from "@/lib/hr";
+import { addDays, balances, distance, holidaySet, metres, hrSettings, isDay, istClock, istStamp, LEAVE_KINDS, LIMITED, niceDay, OPEN, REQUEST_KINDS, STAFF_ROLES, workingDays, type LeaveKind, type RequestKind } from "@/lib/hr";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -28,15 +28,24 @@ async function hrPeople() {
 }
 
 /* ---------- attendance: the person themselves, stamped with the server's clock ---------- */
+// When HR has set the office location, an office check-in must come from near it (the browser sends where it is and how sure it is).
 export async function checkIn(form: FormData) {
   const { user, profile } = await requireStaff();
-  const day = todayIST();
+  const day = todayIST(), here = meFor(profile.role), wfh = form.get("wfh") === "on";
   const db = createAdminClient();
-  const { data: row } = await db.from("staff_attendance").select("check_in").eq("user_id", user.id).eq("day", day).maybeSingle();
-  if (row?.check_in) go(meFor(profile.role), "You've already checked in today.", "error");
-  const { error } = await db.from("staff_attendance").upsert({ user_id: user.id, day, check_in: new Date().toISOString(), wfh: form.get("wfh") === "on" });
-  if (error) go(meFor(profile.role), error.message, "error");
-  refresh(); go(meFor(profile.role), "Checked in. Have a good day!");
+  const [{ data: row }, s] = await Promise.all([db.from("staff_attendance").select("check_in").eq("user_id", user.id).eq("day", day).maybeSingle(), hrSettings()]);
+  if (row?.check_in) go(here, "You've already checked in today.", "error");
+  let where = {};
+  if (s.office && !wfh) {
+    const lat = Number(str(form, "lat")), lng = Number(str(form, "lng")), sure = Math.min(1000, Math.max(0, Number(str(form, "accuracy")) || 0));
+    if (!str(form, "lat") || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) go(here, "Allow this site to use your location to check in at the office, or tick Working from home.", "error");
+    const m = metres({ lat, lng }, s.office);
+    if (m - sure > s.office.radius) go(here, `You're about ${distance(m)} from the office. Check in when you get there, or tick Working from home.`, "error");
+    where = { check_in_lat: Math.round(lat * 1e6) / 1e6, check_in_lng: Math.round(lng * 1e6) / 1e6, check_in_distance: m };
+  }
+  const { error } = await db.from("staff_attendance").upsert({ user_id: user.id, day, check_in: new Date().toISOString(), wfh, ...where });
+  if (error) go(here, error.message, "error");
+  refresh(); go(here, "Checked in. Have a good day!");
 }
 export async function checkOut() {
   const { user, profile } = await requireStaff();
@@ -158,7 +167,13 @@ export async function saveHrSettings(form: FormData) {
   if (end <= start) go("/hr/leave#settings", "The office must close after it opens.", "error");
   const weekOff = form.getAll("weekOff").map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
   if (weekOff.length > 3) go("/hr/leave#settings", "Pick at most 3 weekly off days.", "error");
-  const { error } = await createAdminClient().from("admin_settings").upsert({ key: "hr", value: { casual: n("casual"), sick: n("sick"), earned: n("earned"), start, end, grace: Math.min(120, n("grace")), weekOff, probation: Math.min(24, n("probation")), reportReminder: form.get("reportReminder") === "on" } });
+  // office location: both empty turns the check off
+  const lat = str(form, "office_lat"), lng = str(form, "office_lng"), radius = Math.round(Number(str(form, "office_radius")) || 0);
+  if ((lat || lng) && !(Math.abs(Number(lat)) <= 90 && Math.abs(Number(lng)) <= 180 && lat && lng)) go("/hr/leave#settings", "Enter the office latitude and longitude (or press Use where I am), or leave both empty.", "error");
+  if ((lat || lng) && !(radius >= 50 && radius <= 5000)) go("/hr/leave#settings", "Allow check-ins within 50 to 5,000 metres of the office.", "error");
+  const office = lat && lng ? { lat: Number(lat), lng: Number(lng), radius } : null;
+  const { error } = await createAdminClient().from("admin_settings").upsert({ key: "hr", value: { casual: n("casual"), sick: n("sick"), earned: n("earned"), start, end, grace: Math.min(120, n("grace")), weekOff,
+    probation: Math.min(24, n("probation")), reportReminder: form.get("reportReminder") === "on", notice: Math.min(180, n("notice")), office } });
   if (error) go("/hr/leave#settings", error.message, "error");
   refresh(); go("/hr/leave#settings", "Settings saved.");
 }

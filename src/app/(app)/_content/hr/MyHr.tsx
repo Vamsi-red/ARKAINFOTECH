@@ -1,7 +1,7 @@
 import { meFor, requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/enquiry-query";
-import { applyLeave, cancelLeave, checkIn, checkOut, saveMyProfile, toggleBreak } from "@/app/actions/hr";
+import { applyLeave, cancelLeave, checkOut, saveMyProfile, toggleBreak } from "@/app/actions/hr";
 import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES } from "@/lib/org";
 import StaffDocs from "./StaffDocs";
 import { balances, fmtHours, hrSettings, isEarly, isLate, istTime, LEAVE_KINDS, LEAVE_STATUS, niceDay, weekday, workedHours, type LeaveKind } from "@/lib/hr";
@@ -12,6 +12,9 @@ import { Flash, PageTitle, Status } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import LeaveRequest from "./LeaveRequest";
 import Claims from "./Claims";
+import CheckIn from "./CheckIn";
+import MyPay from "./MyPay";
+import MyExit from "./MyExit";
 
 // Every team member's own HR page: check in/out, leave balances, apply for leave, their requests,
 // leave waiting for their approval (people who report to them), this month's attendance and coming holidays.
@@ -47,10 +50,7 @@ export default async function MyHr({ sp }: { sp: { ok?: string; error?: string; 
         <section className="card">
           <h2 className="font-bold text-navy">Today · {niceDay(today)}</h2>
           {holidayToday || offToday ? <p className="muted mt-1 text-sm">{holidayToday ? `Holiday: ${holidayToday.name}.` : "Weekly off."} You can still check in if you&apos;re working.</p> : null}
-          {!t?.check_in ? <form action={checkIn} className="mt-4 flex flex-wrap items-center gap-4">
-            <button className="btn">Check in</button>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="wfh" /> Working from home</label>
-          </form>
+          {!t?.check_in ? <CheckIn office={!!s.office} />
             : !t.check_out ? <div className="mt-4 flex flex-wrap items-center gap-3">
               <p className="w-full text-sm">Checked in at <b>{istTime(t.check_in)}</b>{t.wfh ? " · from home" : ""}{isLate(t.check_in, s) ? <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Late</span> : null}
                 {t.break_start ? <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-800">On a break since {istTime(t.break_start)}</span> : t.break_minutes ? <span className="muted ml-2 text-xs">Breaks so far: {t.break_minutes} min</span> : null}</p>
@@ -118,6 +118,7 @@ export default async function MyHr({ sp }: { sp: { ok?: string; error?: string; 
       <MyRequests me={user.id} today={today} flash={sp.s === "requests" ? <Flash ok={sp.ok} error={sp.error} /> : null} />
       <MyInterviews me={user.id} flash={sp.s === "interviews" ? <Flash ok={sp.ok} error={sp.error} /> : null} />
       <MyReviews me={user.id} here={here} sp={sp} />
+      <MyPay me={user.id} />
 
       <section id="profile" className="card mt-6 max-w-3xl scroll-mt-6">
         <h2 className="font-bold text-navy">My profile</h2>
@@ -142,6 +143,7 @@ export default async function MyHr({ sp }: { sp: { ok?: string; error?: string; 
         </form>
       </section>
       <StaffDocs userId={user.id} me={user.id} isHr={false} back={here} flash={sp.s === "documents" ? <Flash ok={sp.ok} error={sp.error} /> : null} />
+      <MyExit me={user.id} notice={s.notice} flash={sp.s === "exit" ? <Flash ok={sp.ok} error={sp.error} /> : null} />
     </>
   );
 }

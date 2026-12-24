@@ -1027,6 +1027,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"payroll_runs": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"finalised_at": string | null,"finalised_by": string | null,"id": string,"month": string,"paid_by": string | null,"paid_on": string | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"finalised_at"?: string | null,"finalised_by"?: string | null,"id"?: string,"month": string,"paid_by"?: string | null,"paid_on"?: string | null,"status"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"finalised_at"?: string | null,"finalised_by"?: string | null,"id"?: string,"month"?: string,"paid_by"?: string | null,"paid_on"?: string | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payroll_runs_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payroll_runs_finalised_by_fkey"
+      columns: ["finalised_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payroll_runs_paid_by_fkey"
+      columns: ["paid_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payslips": {
+                  Row: {
+                    "basic": number,"bonus": number,"days": number,"employer_esi": number,"employer_pf": number,"esi": number,"gross": number,"hra": number,"id": string,"incentive": number,"lop": number,"month": string,"net": number,"note": string | null,"other_deduction": number,"pf": number,"pt": number,"run_id": string,"special": number,"tds": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "basic"?: number,"bonus"?: number,"days": number,"employer_esi"?: number,"employer_pf"?: number,"esi"?: number,"gross"?: number,"hra"?: number,"id"?: string,"incentive"?: number,"lop"?: number,"month": string,"net"?: number,"note"?: string | null,"other_deduction"?: number,"pf"?: number,"pt"?: number,"run_id": string,"special"?: number,"tds"?: number,"user_id": string
+                  }
+                  Update: {
+                    "basic"?: number,"bonus"?: number,"days"?: number,"employer_esi"?: number,"employer_pf"?: number,"esi"?: number,"gross"?: number,"hra"?: number,"id"?: string,"incentive"?: number,"lop"?: number,"month"?: string,"net"?: number,"note"?: string | null,"other_deduction"?: number,"pf"?: number,"pt"?: number,"run_id"?: string,"special"?: number,"tds"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payslips_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "payroll_runs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payslips_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"placements": {
                   Row: {
                     "company": string,"company_logo_url": string | null,"course_id": string | null,"created_at": string,"id": string,"kind": string,"linkedin_url": string | null,"name": string,"offer_date": string | null,"photo_url": string | null,"public": boolean,"role": string,"salary_band": string | null,"student_id": string | null
@@ -1259,6 +1317,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"resignations": {
+                  Row: {
+                    "access_removed": boolean,"assets": string | null,"assets_returned": boolean,"created_at": string,"decided_at": string | null,"decided_by": string | null,"exit_at": string | null,"exit_feedback": string | null,"exit_rating": number | null,"handover_done": boolean,"handover_notes": string | null,"handover_to": string | null,"id": string,"last_day": string | null,"last_day_asked": string,"note": string | null,"reason": string,"recorded_by": string | null,"settled_on": string | null,"settlement_amount": number | null,"settlement_note": string | null,"status": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "access_removed"?: boolean,"assets"?: string | null,"assets_returned"?: boolean,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"exit_at"?: string | null,"exit_feedback"?: string | null,"exit_rating"?: number | null,"handover_done"?: boolean,"handover_notes"?: string | null,"handover_to"?: string | null,"id"?: string,"last_day"?: string | null,"last_day_asked": string,"note"?: string | null,"reason": string,"recorded_by"?: string | null,"settled_on"?: string | null,"settlement_amount"?: number | null,"settlement_note"?: string | null,"status"?: string,"user_id": string
+                  }
+                  Update: {
+                    "access_removed"?: boolean,"assets"?: string | null,"assets_returned"?: boolean,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"exit_at"?: string | null,"exit_feedback"?: string | null,"exit_rating"?: number | null,"handover_done"?: boolean,"handover_notes"?: string | null,"handover_to"?: string | null,"id"?: string,"last_day"?: string | null,"last_day_asked"?: string,"note"?: string | null,"reason"?: string,"recorded_by"?: string | null,"settled_on"?: string | null,"settlement_amount"?: number | null,"settlement_note"?: string | null,"status"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "resignations_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "resignations_handover_to_fkey"
+      columns: ["handover_to"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "resignations_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "resignations_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"reviews": {
                   Row: {
                     "created_at": string,"created_by": string | null,"due_on": string,"goals": string | null,"id": string,"manager_at": string | null,"manager_by": string | null,"manager_note": string | null,"manager_rating": number | null,"period": string,"recorded_by": string | null,"reviewer_id": string | null,"self_at": string | null,"self_note": string | null,"self_rating": number | null,"status": string,"user_id": string
@@ -1303,6 +1399,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"salary_structures": {
+                  Row: {
+                    "basic": number,"created_at": string,"created_by": string | null,"effective_from": string,"esi": boolean,"hra": number,"id": string,"note": string | null,"pf": boolean,"pt": boolean,"special": number,"tds": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "basic": number,"created_at"?: string,"created_by"?: string | null,"effective_from": string,"esi"?: boolean,"hra"?: number,"id"?: string,"note"?: string | null,"pf"?: boolean,"pt"?: boolean,"special"?: number,"tds"?: number,"user_id": string
+                  }
+                  Update: {
+                    "basic"?: number,"created_at"?: string,"created_by"?: string | null,"effective_from"?: string,"esi"?: boolean,"hra"?: number,"id"?: string,"note"?: string | null,"pf"?: boolean,"pt"?: boolean,"special"?: number,"tds"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "salary_structures_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "salary_structures_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"sales_targets": {
                   Row: {
                     "enrolments": number,"month": string,"revenue": number,"user_id": string
@@ -1339,14 +1461,14 @@ isOneToOne: false
                   ]
                 },"staff_attendance": {
                   Row: {
-                    "break_minutes": number,"break_start": string | null,"check_in": string | null,"check_out": string | null,"day": string,"edited_by": string | null,"note": string | null,"user_id": string,"wfh": boolean
+                    "break_minutes": number,"break_start": string | null,"check_in": string | null,"check_in_distance": number | null,"check_in_lat": number | null,"check_in_lng": number | null,"check_out": string | null,"day": string,"edited_by": string | null,"note": string | null,"user_id": string,"wfh": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "break_minutes"?: number,"break_start"?: string | null,"check_in"?: string | null,"check_out"?: string | null,"day": string,"edited_by"?: string | null,"note"?: string | null,"user_id": string,"wfh"?: boolean
+                    "break_minutes"?: number,"break_start"?: string | null,"check_in"?: string | null,"check_in_distance"?: number | null,"check_in_lat"?: number | null,"check_in_lng"?: number | null,"check_out"?: string | null,"day": string,"edited_by"?: string | null,"note"?: string | null,"user_id": string,"wfh"?: boolean
                   }
                   Update: {
-                    "break_minutes"?: number,"break_start"?: string | null,"check_in"?: string | null,"check_out"?: string | null,"day"?: string,"edited_by"?: string | null,"note"?: string | null,"user_id"?: string,"wfh"?: boolean
+                    "break_minutes"?: number,"break_start"?: string | null,"check_in"?: string | null,"check_in_distance"?: number | null,"check_in_lat"?: number | null,"check_in_lng"?: number | null,"check_out"?: string | null,"day"?: string,"edited_by"?: string | null,"note"?: string | null,"user_id"?: string,"wfh"?: boolean
                   }
                   Relationships: [
                     {

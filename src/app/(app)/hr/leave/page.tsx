@@ -1,3 +1,4 @@
+import { UseMyLocation } from "@/app/(app)/_content/hr/CheckIn";
 import type { Metadata } from "next";
 import { requireHr } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -58,7 +59,7 @@ export default async function Leave({ searchParams }: { searchParams: Promise<{ 
         <div className="divide-y divide-line">{mgr.map((r) => r.user_id === user.id ? null : <LeaveRequest key={r.id} r={r} name={name(r.user_id)} back="/hr/leave" extra={`with ${name(r.manager_id)}`} />)}</div>
       </section> : null}
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-2">
+      <div className="mb-6 grid items-start gap-4 lg:grid-cols-2">
         <section className="card">
           <h2 className="font-bold text-navy">Away in the next 30 days</h2>
           {away?.length ? <ul className="mt-2 space-y-1.5 text-sm">{away.map((l, i) => (
@@ -82,6 +83,16 @@ export default async function Leave({ searchParams }: { searchParams: Promise<{ 
             <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="reportReminder" defaultChecked={s.reportReminder} />Remind people who miss a daily report</label>
           </div>
           <p className="muted text-xs">HR gets an alert a week before someone&apos;s probation ends and on the day (0 turns it off).</p>
+          <label className="block"><span className="label">Usual notice period (days)</span><input className="input" type="number" min={0} max={180} name="notice" defaultValue={s.notice} /></label>
+          <fieldset className="space-y-2 border-t border-line pt-3"><legend className="label pt-3">Office location for check-in</legend>
+            <div className="grid grid-cols-3 gap-3">
+              <label className="block"><span className="label">Latitude</span><input className="input" name="office_lat" inputMode="decimal" defaultValue={s.office?.lat ?? ""} placeholder="17.4401" /></label>
+              <label className="block"><span className="label">Longitude</span><input className="input" name="office_lng" inputMode="decimal" defaultValue={s.office?.lng ?? ""} placeholder="78.3489" /></label>
+              <label className="block"><span className="label">Within (metres)</span><input className="input" type="number" min={50} max={5000} name="office_radius" defaultValue={s.office?.radius ?? 200} /></label>
+            </div>
+            <UseMyLocation />
+            <p className="muted text-xs">When set, office check-ins only work from this close to the office (the phone or laptop shares its location once). Work from home check-ins work anywhere. Leave both empty to turn it off.</p>
+          </fieldset>
           <button className="btn">Save settings</button>
         </form>
       </div>

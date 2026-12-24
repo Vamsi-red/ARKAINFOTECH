@@ -9,6 +9,7 @@ import { workAlerts } from "@/lib/alerts";
 
 // Daily (vercel.json cron, 9:00 IST). Vercel sends "Authorization: Bearer $CRON_SECRET".
 // 1) Arka: leads due for follow-up today (or new and untouched 24h+). 2) Students: "your batch starts in 2 days".
+// 3) Students: fee due in 2 days, and overdue 1 and 7 days after.
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
@@ -42,6 +43,16 @@ export async function GET(req: NextRequest) {
     await sendEmail(d.profiles?.email ?? "", `Fee reminder: ${money(d.amount)} due on ${inTwo}`, [
       `Hi ${d.profiles?.full_name || "there"},`, `A friendly reminder that your ${d.courses?.title} instalment of ${money(d.amount)} is due on ${inTwo}.`,
       "Pay by UPI or bank transfer as before and reply with the reference, or message us on WhatsApp. Thank you!",
+    ], { label: "My payments", url: `${siteUrl()}/portal/payments` });
+  }
+  // ...and nudge the student the day after and a week after a missed due date (twice at most, no state needed)
+  const ago = (d: number) => new Date(Date.parse(today) - d * 864e5).toISOString().slice(0, 10);
+  const { data: missed } = await db.from("instalments").select("amount, due_on, profiles!instalments_student_id_fkey(full_name, email), courses(title)")
+    .is("payment_id", null).in("due_on", [ago(1), ago(7)]);
+  for (const d of missed ?? []) {
+    await sendEmail(d.profiles?.email ?? "", `Fee overdue: ${money(d.amount)} was due on ${d.due_on}`, [
+      `Hi ${d.profiles?.full_name || "there"},`, `Your ${d.courses?.title} instalment of ${money(d.amount)} was due on ${d.due_on} and we haven't received it yet.`,
+      "Please pay by UPI or bank transfer as before and reply with the reference, or message us on WhatsApp if you need more time. Already paid? Just send us the reference and we'll update it.",
     ], { label: "My payments", url: `${siteUrl()}/portal/payments` });
   }
   const { data: late } = await db.from("instalments").select("amount").is("payment_id", null).lt("due_on", today);
@@ -97,5 +108,5 @@ export async function GET(req: NextRequest) {
   }
   // 7) Work alerts: tasks and meetings today, missed check-ins and reports, probation ending, students missing classes.
   const alerts = await workAlerts(today);
-  return NextResponse.json({ ok: true, alerts, reassigned, digests, classMails, certificates: certs, followUps: due.length, batchReminders: starting?.length ?? 0, feeReminders: soon?.length ?? 0, overdueFees: late?.length ?? 0 });
+  return NextResponse.json({ ok: true, alerts, reassigned, digests, classMails, certificates: certs, followUps: due.length, batchReminders: starting?.length ?? 0, feeReminders: soon?.length ?? 0, overdueReminders: missed?.length ?? 0, overdueFees: late?.length ?? 0 });
 }

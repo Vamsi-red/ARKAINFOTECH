@@ -48,7 +48,7 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
                 <label className="block"><span className="label">Code</span><input className="input font-mono uppercase" name="code" defaultValue={c?.code} placeholder="ARKA10" required maxLength={30} /></label>
                 <label className="block"><span className="label">Discount</span><div className="flex gap-2">
                   <input className="input" name="value" type="number" min={1} defaultValue={c?.value ?? 10} required />
-                  <select className="input w-28" name="kind" defaultValue={c?.kind ?? "percent"}><option value="percent">%</option><option value="amount">₹ off</option></select></div></label>
+                  <select className="input w-28" name="kind" aria-label="Discount type" defaultValue={c?.kind ?? "percent"}><option value="percent">%</option><option value="amount">₹ off</option></select></div></label>
                 <label className="block"><span className="label">Course</span><select className="input" name="course_id" defaultValue={c?.course_id ?? ""}><option value="">Any course</option>{(courses ?? []).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}</select></label>
                 <label className="block"><span className="label">Referrer (optional)</span><input className="input" name="referrer" defaultValue={c?.referrer ?? ""} placeholder="e.g. Rahul (alumni)" /></label>
                 <label className="block"><span className="label">Max uses (optional)</span><input className="input" name="max_uses" type="number" min={1} defaultValue={c?.max_uses ?? ""} placeholder="Unlimited" /></label>

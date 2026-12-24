@@ -13,7 +13,9 @@ import { uniqueSlug } from "@/lib/slug";
 import { branchOf } from "@/lib/branches";
 import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
 import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES } from "@/lib/org";
-import { STAFF_ROLES } from "@/lib/hr";
+import { STAFF_ROLES, niceDay } from "@/lib/hr";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendEmail, siteUrl } from "@/lib/email";
 
 // Redirect back with a flash message; the query goes before any #anchor.
 const back = (target: string, msg: string, kind: "ok" | "error" = "ok"): never => {
@@ -224,6 +226,24 @@ export async function deleteEnquiry(form: FormData) {
 }
 
 /* ---------------- students ---------------- */
+// "You're in a batch": dates, schedule and the group link, to students just put into it.
+async function welcomeToBatch(studentIds: string[], batchId: string) {
+  if (!studentIds.length) return;
+  const db = createAdminClient();
+  const [{ data: b }, { data: people }] = await Promise.all([
+    db.from("batches").select("name, starts_on, schedule, group_url, courses(title, slug)").eq("id", batchId).maybeSingle(),
+    db.from("profiles").select("full_name, email").in("id", studentIds),
+  ]);
+  if (!b) return;
+  for (const p of people ?? []) {
+    await sendEmail(p.email ?? "", `You're in: ${b.courses?.title ?? b.name} batch`, [
+      `Hi ${p.full_name?.split(" ")[0] || "there"},`,
+      `You've been added to the batch “${b.name}”${b.starts_on ? `, starting ${niceDay(b.starts_on)}` : ""}${b.schedule ? ` (${b.schedule})` : ""}.`,
+      ...(b.group_url ? [`Join the batch group for class updates: ${b.group_url}`] : []),
+      "Your classes, recordings and materials will appear in the student portal.",
+    ], { label: "Open my course", url: `${siteUrl()}/portal/courses/${b.courses?.slug ?? ""}` });
+  }
+}
 export async function enrolStudent(form: FormData) {
   await requireAdminWrite();
   const student = str(form, "student_id"), course = str(form, "course_id"), here = `/admin/students/${student}`;
@@ -234,8 +254,10 @@ export async function enrolStudent(form: FormData) {
     const { data: b } = await sb.from("batches").select("course_id").eq("id", batch).maybeSingle();
     if (b?.course_id !== course) back(here, "That batch belongs to a different course", "error");
   }
+  const { data: before } = batch ? await sb.from("enrolments").select("batch_id").eq("student_id", student).eq("course_id", course).maybeSingle() : { data: null };
   const { error } = await sb.from("enrolments").upsert({ student_id: student, course_id: course, batch_id: batch, source: "manual", status: "active" }, { onConflict: "student_id,course_id" });
   if (!error) await markLeadsWon(student, course);
+  if (!error && batch && before?.batch_id !== batch) await welcomeToBatch([student], batch);
   if (error) back(here, error.message, "error");
   back(here, "Student enrolled.");
 }
@@ -253,8 +275,10 @@ export async function allocateBatch(form: FormData) {
     if (!b) back(here, "Batch not found", "error");
     q = q.eq("course_id", b!.course_id);
   }
-  const { data, error } = await q.select("id");
+  const { data: before } = batch ? await sb.from("enrolments").select("id, batch_id").in("id", ids) : { data: [] };
+  const { data, error } = await q.select("id, student_id");
   if (error) back(here, error.message, "error");
+  if (batch) await welcomeToBatch((data ?? []).filter((e) => before?.find((x) => x.id === e.id)?.batch_id !== batch).map((e) => e.student_id), batch);
   revalidatePath("/admin", "layout");
   back(here, batch ? `${data?.length ?? 0} student${data?.length === 1 ? "" : "s"} allocated to the batch.` : "Removed from the batch.");
 }

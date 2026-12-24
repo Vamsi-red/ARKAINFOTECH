@@ -2,7 +2,7 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { sendEmail, siteUrl } from "./email";
 import { notify } from "./notify";
-import { addDays, holidaySet, hrSettings, istTime, niceDay, STAFF_ROLES, weekday } from "./hr";
+import { addDays, holidaySet, hrSettings, istTime, niceDay, probationEnd, STAFF_ROLES, weekday } from "./hr";
 import { workFor } from "./work";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -62,10 +62,9 @@ export async function workAlerts(today: string) {
 
   // 4) Probation ending: a week before and on the day → HR (or the admins if there's no one in HR).
   if (s.probation > 0) {
-    const end = (joined: string) => { const d = new Date(`${joined}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + s.probation); return d.toISOString().slice(0, 10); };
     const hr = staff.filter((p) => p.role === "hr"), to = hr.length ? hr : staff.filter((p) => p.role === "admin");
     for (const p of staff.filter((x) => x.employment_status === "probation" && x.joined_on)) {
-      const e = end(p.joined_on!);
+      const e = probationEnd(p.joined_on!, s.probation);
       if (e !== today && e !== addDays(today, 7)) continue;
       const title = `${nm(p.id)}'s probation ${e === today ? "ends today" : `ends on ${niceDay(e)}`}`, url = `/hr/employees/${p.id}`;
       if (!(await notify(to.map((h) => ({ user_id: h.id, title, body: "Confirm them, extend it or end it on their employee page.", url, key: `probation:${p.id}:${e}:${e === today ? 0 : 7}:${h.id}` })))).length) continue;

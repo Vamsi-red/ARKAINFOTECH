@@ -37,6 +37,8 @@ export const isLate = (checkIn: string, s: HrSettings) => {
 };
 export const hoursBetween = (a: string | null, b: string | null) => (a && b ? (Date.parse(b) - Date.parse(a)) / 36e5 : null);
 export const fmtHours = (h: number | null) => (h == null ? "-" : `${Math.floor(h)}h ${String(Math.round((h % 1) * 60)).padStart(2, "0")}m`);
+// joined_on plus the probation months from HR settings
+export const probationEnd = (joined: string, months: number) => { const d = new Date(`${joined}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + months); return d.toISOString().slice(0, 10); };
 export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 export const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
 export const monthEnd = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10); // "YYYY-MM" → last day

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export const inr = (rupees: number) => "₹" + rupees.toLocaleString("en-IN");
+export const inr = (rupees: number) => (rupees < 0 ? "−₹" : "₹") + Math.abs(rupees).toLocaleString("en-IN");
 export const paise = (p: number) => inr(Math.round(p / 100));
 export const when = (d: string | null) => (d ? new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) : "-");
 export const day = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }) : "-");

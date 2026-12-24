@@ -7,7 +7,7 @@ import { toWebp } from "@/lib/to-webp";
 // then hands the stored URL/path to the surrounding form via a hidden input.
 // Photos are converted to WebP (max 1920px) in the browser first; `link` adds a "paste an image link" box.
 export default function Uploader({ bucket, folder, name, accept, label, current, link, onUploaded }: {
-  bucket: "public-media" | "course-files" | "work-files" | "accounts-files"; folder: string; name: string; accept: string; label: string; current?: string | null; link?: boolean;
+  bucket: "public-media" | "course-files" | "work-files" | "accounts-files" | "student-files"; folder: string; name: string; accept: string; label: string; current?: string | null; link?: boolean;
   onUploaded?: (value: string) => void; // e.g. save right away instead of waiting for the form's Save button
 }) {
   const [value, setValue] = useState(current ?? "");
@@ -41,7 +41,7 @@ export default function Uploader({ bucket, folder, name, accept, label, current,
   return (
     <span className="block">
       <span className="label">{label}</span>
-      <input className="input" type="file" accept={accept} onChange={onFile} disabled={busy} />
+      <input className="input" type="file" accept={accept} onChange={onFile} disabled={busy} aria-label={label} />
       {busy ? <span className="upbar mt-2" role="progressbar" aria-label="Uploading" aria-busy="true"><i /></span> : null}
       {link ? <input className="input mt-2" type="url" value={value.startsWith("https://") ? value : ""} onChange={(e) => { setValue(e.target.value); setState(""); }} placeholder="…or paste an image link (https://…)" aria-label={`${label} link`} /> : null}
       <input type="hidden" name={name} value={value} />

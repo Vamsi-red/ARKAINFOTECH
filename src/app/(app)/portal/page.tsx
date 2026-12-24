@@ -4,6 +4,9 @@ import type { Metadata } from "next";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Empty, Flash, PageTitle, Stat, Status, inr, paise, when } from "@/components/app/ui";
+import { todayIST } from "@/lib/enquiry-query";
+import { niceDay } from "@/lib/hr";
+import { batchProgress } from "@/lib/progress";
 
 import { lockedCourses } from "@/lib/register";
 import LockedCourses from "./LockedCourses";
@@ -16,21 +19,34 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const { profile } = await requireStudent();
   const locked = await lockedCourses(profile.id);
   const sb = await createClient();
-  const [{ data: enrolments }, { data: payments }, { data: courses }] = await Promise.all([
-    sb.from("enrolments").select("*, courses(*)").eq("student_id", profile.id).eq("status", "active").order("created_at", { ascending: false }),
+  const today = todayIST();
+  const [{ data: enrolments }, { data: payments }, { data: courses }, { data: dues }, { data: news }] = await Promise.all([
+    sb.from("enrolments").select("*, courses(*), batches(name)").eq("student_id", profile.id).eq("status", "active").order("created_at", { ascending: false }),
     sb.from("payments").select("*, courses(title)").eq("student_id", profile.id).order("created_at", { ascending: false }).limit(5),
     sb.from("courses").select("*").eq("published", true).order("sort_order"),
+    sb.from("instalments").select("amount, due_on").eq("student_id", profile.id).is("payment_id", null).order("due_on"),
+    // RLS shows only what's meant for this student: everyone, their courses or their batches
+    sb.from("announcements").select("id, title, body, created_at, courses(title), batches(name)").or(`until.is.null,until.gte.${today}`).order("created_at", { ascending: false }).limit(5),
   ]);
   const mine = new Set((enrolments ?? []).map((e) => e.course_id));
   const suggestions = (courses ?? []).filter((c) => !mine.has(c.id)).slice(0, 3);
-  const spent = (payments ?? []).filter((p) => p.status === "paid").reduce((a, p) => a + p.amount, 0);
   const batchIds = (enrolments ?? []).map((e) => e.batch_id).filter((b): b is string => !!b);
-  const { data: next } = batchIds.length ? await sb.from("class_sessions").select("starts_at, minutes, title, meet_url, batch_id").in("batch_id", batchIds).gte("starts_at", startOfToday()).order("starts_at").limit(1).maybeSingle() : { data: null };
+  const [{ data: next }, { data: tasks }, progress] = await Promise.all([
+    batchIds.length ? sb.from("class_sessions").select("starts_at, minutes, title, meet_url, batch_id").in("batch_id", batchIds).gte("starts_at", startOfToday()).order("starts_at").limit(1).maybeSingle() : Promise.resolve({ data: null }),
+    batchIds.length ? sb.from("assignments").select("id, title, due_on, batch_id").in("batch_id", batchIds).order("due_on", { ascending: true, nullsFirst: false }) : Promise.resolve({ data: [] }),
+    Promise.all(batchIds.map(async (b) => [b, (await batchProgress(sb, b, [profile.id])).progress.get(profile.id)!] as const)).then((r) => new Map(r)),
+  ]);
+  const { data: subs } = tasks?.length ? await sb.from("submissions").select("assignment_id, status").eq("student_id", profile.id).in("assignment_id", tasks.map((t) => t.id)) : { data: [] };
+  const done = new Map((subs ?? []).map((s) => [s.assignment_id, s.status]));
+  const todo = (tasks ?? []).filter((t) => !done.has(t.id) || done.get(t.id) === "changes"); // not handed in, or sent back for changes
+  const courseOfBatch = (b: string) => (enrolments ?? []).find((e) => e.batch_id === b)?.courses;
+  const taken = [...progress.values()].reduce((a, p) => a + p.taken, 0), attended = [...progress.values()].reduce((a, p) => a + p.attended, 0);
+  const due = (dues ?? []).reduce((a, d) => a + d.amount, 0), overdue = (dues ?? []).filter((d) => d.due_on < today);
   const rule = await referralRule();
   const myCode = rule.enabled ? await referralCode({ id: profile.id, full_name: profile.full_name }, rule) : null;
   const { data: refs } = myCode ? await sb.from("referrals").select("reward, status").eq("referrer_id", profile.id) : { data: [] };
   const shareText = myCode ? `I'm learning at Arka Infotech. Use my code ${myCode} for ₹${rule.discount.toLocaleString("en-IN")} off any course: ${siteUrl()}/courses?code=${myCode}` : "";
-  const nextCourse = next ? (enrolments ?? []).find((e) => e.batch_id === next.batch_id)?.courses : null;
+  const nextCourse = next ? courseOfBatch(next.batch_id) : null;
   return (
     <>
       <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"} 👋`} sub="Your learning at a glance." />
@@ -43,6 +59,24 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <span className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-navy">{next.meet_url ? "Open class page" : "Details"}</span>
         </a>
       ) : null}
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Stat label="Active courses" value={enrolments?.length ?? 0} hint={batchIds.length < (enrolments?.length ?? 0) ? `${(enrolments?.length ?? 0) - batchIds.length} waiting for a batch` : undefined} />
+        <Stat label="Attendance" value={taken ? `${Math.round((attended / taken) * 100)}%` : "-"} hint={taken ? `${attended} of ${taken} classes` : "Shows once classes are marked"} />
+        <Stat label="Assignments to do" value={todo.length ? <a href="#todo" className="hover:underline">{todo.length}</a> : 0} hint={tasks?.length ? `${tasks.length - todo.length} of ${tasks.length} handed in` : "None set yet"} />
+        <Stat label="Fee due" value={<a href="/portal/payments" className="whitespace-nowrap hover:underline">{paise(due)}</a>}
+          hint={overdue.length ? <b className="text-red-600">{paise(overdue.reduce((a, d) => a + d.amount, 0))} overdue</b> : dues?.length ? `Next: ${niceDay(dues[0].due_on)}` : "All paid"} />
+      </div>
+
+      {news?.length ? (
+        <section className="card mb-6"><h2 className="mb-3 font-bold text-navy">Announcements</h2>
+          <ul className="divide-y divide-line">{news.map((n) => (
+            <li key={n.id} className="py-3 first:pt-0 last:pb-0"><p className="font-semibold text-navy">{n.title}</p>
+              <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{n.body}</p>
+              <p className="muted mt-1 text-xs">{when(n.created_at)}{n.courses ? ` · ${n.courses.title}` : n.batches ? ` · ${n.batches.name}` : ""}</p></li>))}</ul>
+        </section>
+      ) : null}
+
       {myCode ? (
         <section className="card mb-6 flex flex-wrap items-center justify-between gap-4">
           <div><p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Refer a friend</p>
@@ -52,25 +86,31 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener">Share on WhatsApp</a>
         </section>
       ) : null}
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
-        <Stat label="Enrolled courses" value={enrolments?.length ?? 0} />
-        <Stat label="Payments" value={(payments ?? []).filter((p) => p.status === "paid").length} hint={spent ? `${paise(spent)} total` : undefined} />
-        <Stat label="Available courses" value={courses?.length ?? 0} />
-      </div>
 
       <h2 className="mb-3 text-lg font-bold text-navy">My courses</h2>
       <LockedCourses locked={locked} />
       {enrolments?.length ? (
         <div className="mb-10 grid gap-4 md:grid-cols-2">
-          {enrolments.map((e) => e.courses && (
+          {enrolments.map((e) => { const p = e.batch_id ? progress.get(e.batch_id) : undefined; return e.courses && (
             <a key={e.id} href={`/portal/courses/${e.courses.slug}`} className="card flex gap-4 transition hover:ring-brand">
               {e.courses.image_url ? <img src={e.courses.image_url.replace(/w=\d+/, "w=300")} alt="" className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : null}
-              <div><p className="font-semibold text-navy">{e.courses.title}</p><p className="muted mt-1">Enrolled {when(e.created_at)}</p>
-                <p className="mt-2 text-sm font-semibold text-brand-600">Open course →</p></div>
-            </a>
-          ))}
+              <div className="min-w-0 flex-1"><p className="font-semibold text-navy">{e.courses.title}</p>
+                <p className="muted mt-1">{e.batches ? e.batches.name : "We'll add you to a batch soon"}</p>
+                {p ? <div className="mt-2"><div className="flex justify-between text-xs text-slate-600"><span>Progress</span><span>{p.completion}%</span></div>
+                  <div className="mt-1 h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-brand" style={{ width: `${p.completion}%` }} /></div>
+                  <p className="muted mt-1 text-xs">Attendance {p.attendance ?? "-"}{p.attendance == null ? "" : "%"} · {p.approved} of {p.total} assignments approved</p></div>
+                  : <p className="mt-2 text-sm font-semibold text-brand-600">Open course →</p>}</div>
+            </a>); })}
         </div>
       ) : locked.length ? null : <div className="mb-10"><Empty>You are not enrolled in any course yet. <a className="font-semibold text-brand-600 underline" href="/portal/browse">Browse courses</a></Empty></div>}
+
+      {todo.length ? <section id="todo" className="card mb-10 scroll-mt-6"><h2 className="mb-3 font-bold text-navy">Assignments to do</h2>
+        <ul className="divide-y divide-line">{todo.map((t) => { const c = courseOfBatch(t.batch_id); return (
+          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <span><a className="font-semibold text-navy hover:underline" href={`/portal/courses/${c?.slug}#assignments`}>{t.title}</a> <span className="text-slate-500">· {c?.title}</span>
+              {done.get(t.id) === "changes" ? <span className="pill ml-2 bg-amber-50 text-amber-800">changes asked</span> : null}</span>
+            <span className={t.due_on && t.due_on < today ? "font-semibold text-red-600" : "text-slate-500"}>{t.due_on ? `Due ${niceDay(t.due_on)}` : "No due date"}</span></li>); })}</ul>
+      </section> : null}
 
       {suggestions.length ? <>
         <h2 className="mb-3 text-lg font-bold text-navy">Recommended for you</h2>

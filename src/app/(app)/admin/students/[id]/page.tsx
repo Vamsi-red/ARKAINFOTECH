@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { receiptWhatsApp } from "@/lib/templates";
 import { siteUrl } from "@/lib/email";
 import type { Metadata } from "next";
@@ -13,6 +14,9 @@ import { addPlan, deleteInstalment } from "@/app/actions/instalments";
 import { messageContext } from "@/lib/messaging";
 import { todayIST } from "@/lib/enquiry-query";
 import { batchProgress } from "@/lib/progress";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { DOC_KINDS, TICKET_STATUS } from "@/lib/support";
+import { verifyDocument } from "@/app/actions/support";
 
 export const metadata: Metadata = { title: "Student" };
 
@@ -30,6 +34,14 @@ export default async function Student({ params, searchParams }: { params: Promis
     messageContext(),
   ]);
   if (!s) notFound();
+  const db = createAdminClient();
+  const [{ data: docs }, { data: tickets }] = await Promise.all([
+    db.from("student_documents").select("id, kind, file_path, verified_at, created_at").eq("student_id", id).order("created_at", { ascending: false }),
+    db.from("tickets").select("id, subject, status, updated_at").eq("student_id", id).order("updated_at", { ascending: false }).limit(10),
+  ]);
+  const signed = docs?.length ? (await db.storage.from("student-files").createSignedUrls(docs.map((d) => d.file_path), 3600)).data ?? [] : [];
+  const about = ([["Date of birth", s.date_of_birth ? new Date(`${s.date_of_birth}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null], ["City", s.city], ["Address", s.address],
+    ["Qualification", [s.qualification, s.specialization].filter(Boolean).join(", ") || null], ["College", s.college], ["Year of passing", s.graduation_year]] as const).filter(([, v]) => v);
   const today = todayIST();
   const progressFor = new Map(await Promise.all((enrolments ?? []).filter((e) => e.batch_id).map(async (e) => [e.id, (await batchProgress(sb, e.batch_id!, [id])).progress.get(id)] as const)));
   const has = new Set((enrolments ?? []).filter((e) => e.status === "active").map((e) => e.course_id));
@@ -45,6 +57,10 @@ export default async function Student({ params, searchParams }: { params: Promis
           <label className="block"><span className="label">Phone</span><input className="input" name="phone" defaultValue={s.phone ?? ""} /></label>
           <div className="flex flex-wrap gap-2"><button className="btn">Save</button>
             {s.phone ? <a className="btn-ghost" href={`https://wa.me/${s.phone.replace(/\D/g, "").replace(/^(\d{10})$/, "91$1")}`} target="_blank" rel="noopener">WhatsApp</a> : null}</div>
+          {about.length || s.linkedin_url ? <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-line pt-3 text-sm">
+            {about.map(([k, v]) => <Fragment key={k}><dt className="text-slate-500">{k}</dt><dd>{v}</dd></Fragment>)}
+            {s.linkedin_url ? <><dt className="text-slate-500">LinkedIn</dt><dd><a className="text-brand-600 underline" href={s.linkedin_url} target="_blank" rel="noopener">Open profile</a></dd></> : null}</dl>
+            : <p className="muted border-t border-line pt-3 text-xs">The student hasn&apos;t added education or other details yet.</p>}
         </form>
         <section className="card">
           <h2 className="mb-3 font-bold text-navy">Enrolments</h2>
@@ -97,6 +113,23 @@ export default async function Student({ params, searchParams }: { params: Promis
         </form>
       </section>
       <div className="mt-6"><RecordPayment studentId={s.id} courses={courses ?? []} dues={(plan ?? []).filter((d) => !d.payment_id).map((d) => ({ id: d.id, course_id: d.course_id, amount: d.amount, due_on: d.due_on }))} /></div>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <section className="card"><h2 className="mb-2 font-bold text-navy">Documents</h2>
+          {docs?.length ? <ul className="divide-y divide-line">{docs.map((d) => { const url = signed.find((x) => x.path === d.file_path)?.signedUrl; return (
+            <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span><b className="text-navy">{DOC_KINDS[d.kind as keyof typeof DOC_KINDS] ?? d.kind}</b> <span className="text-slate-500">· {when(d.created_at)}</span></span>
+              <span className="flex items-center gap-3">{url ? <a className="font-semibold text-brand-600 underline" href={url} target="_blank" rel="noopener">View</a> : null}
+                <form action={verifyDocument}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="student_id" value={s.id} />{d.verified_at ? <input type="hidden" name="undo" value="1" /> : null}
+                  <button className={d.verified_at ? "pill bg-emerald-50 text-emerald-700" : "btn-ghost px-3 py-1 text-xs"} title={d.verified_at ? "Click to undo" : undefined}>{d.verified_at ? "✓ Verified" : "Mark verified"}</button></form></span></li>); })}</ul>
+            : <p className="muted text-sm">No documents uploaded. Students add them from their profile.</p>}
+        </section>
+        <section className="card"><h2 className="mb-2 font-bold text-navy">Support requests</h2>
+          {tickets?.length ? <ul className="divide-y divide-line">{tickets.map((t) => { const [label, tone] = TICKET_STATUS[t.status] ?? [t.status, ""]; return (
+            <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><a className="font-semibold text-navy underline" href={`/admin/support/${t.id}`}>{t.subject}</a>
+              <span className="flex items-center gap-2 text-slate-500">{when(t.updated_at)} <span className={`pill ${tone}`}>{label}</span></span></li>); })}</ul>
+            : <p className="muted text-sm">None.</p>}
+        </section>
+      </div>
       <section className="card mt-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Payments</h2>
         <table className="table mt-2"><thead><tr><th>Date</th><th>Course</th><th>Amount</th><th>Status</th><th>How</th><th>Receipt</th></tr></thead>
           <tbody>{(payments ?? []).map((p) => <tr key={p.id}><td>{when(p.paid_at ?? p.created_at)}</td><td>{p.courses?.title}</td><td>{paise(p.amount)}</td><td><Status s={p.status} /></td>

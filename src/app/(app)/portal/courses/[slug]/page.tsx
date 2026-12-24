@@ -9,6 +9,8 @@ import { progressOf } from "@/lib/progress-core";
 import { completionRule } from "@/lib/progress";
 import { submitWork } from "@/app/actions/teaching";
 import type { Module } from "@/lib/catalog";
+import { todayIST } from "@/lib/enquiry-query";
+import { niceDay } from "@/lib/hr";
 
 export const metadata: Metadata = { title: "Course" };
 const when = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -50,6 +52,12 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
     tasks?.length ? sb.from("submissions").select("*").eq("student_id", profile.id).in("assignment_id", tasks.map((t) => t.id)) : Promise.resolve({ data: [] }),
     completionRule(),
   ]);
+  // tests: RLS shows students only published ones in their batch (staff previewing see drafts, so filter)
+  const { data: tests } = bid ? await sb.from("assessments").select("id, title, mode, instructions, due_on, minutes, pass_percent, max_marks, published_at").eq("batch_id", bid).not("published_at", "is", null).order("created_at") : { data: [] };
+  const { data: myResults } = tests?.length ? await sb.from("assessment_results").select("assessment_id, started_at, submitted_at, score, max_score").eq("student_id", profile.id).in("assessment_id", tests.map((t) => t.id)) : { data: [] };
+  const scored = (myResults ?? []).filter((r) => r.score !== null && r.max_score);
+  const testAvg = scored.length ? Math.round(scored.reduce((a, r) => a + (Number(r.score) / r.max_score!) * 100, 0) / scored.length) : null;
+  const today = todayIST();
   const prog = progressOf({ held: heldIds, marked: new Set((att ?? []).map((a) => a.session_id)), present: new Set((att ?? []).filter((a) => a.present).map((a) => a.session_id)),
     assignments: (tasks ?? []).map((t) => t.id), subs: new Map((subs ?? []).map((x) => [x.assignment_id, x.status as "submitted" | "approved" | "changes"])), minAttendance: rule.minAttendance });
   const upcoming = (sessions ?? []).filter((x) => x.starts_at > now).slice(0, 5), past = (sessions ?? []).filter((x) => x.starts_at <= now).reverse();
@@ -92,6 +100,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-lg bg-mist p-3"><dt className="text-slate-500">Attendance</dt><dd className="text-xl font-bold text-navy">{prog.attendance === null ? "-" : `${prog.attendance}%`}</dd><dd className="text-xs text-slate-500">{prog.attended}/{prog.taken} classes</dd></div>
               <div className="rounded-lg bg-mist p-3"><dt className="text-slate-500">Assignments</dt><dd className="text-xl font-bold text-navy">{prog.approved}/{prog.total}</dd><dd className="text-xs text-slate-500">approved</dd></div>
+              {tests?.length ? <div className="col-span-2 rounded-lg bg-mist p-3"><dt className="text-slate-500">Tests</dt><dd className="text-xl font-bold text-navy">{testAvg === null ? "-" : `${testAvg}% average`}</dd><dd className="text-xs text-slate-500">{scored.length} of {tests.length} done</dd></div> : null}
             </dl>
             <p className="muted mt-3 text-xs">Certificate: at least {rule.minAttendance}% attendance and every assignment approved{batch.ends_on ? `, issued after the batch ends (${batch.ends_on})` : ""}.</p>
           </section>
@@ -114,6 +123,28 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
                     <input className="input" name="note" maxLength={1000} placeholder="Note for your trainer (optional)" aria-label="Note" />
                     <button className="btn">{mine ? "Resubmit" : "Submit"}</button></form>
                 ) : null}
+              </li>);
+          })}</ul></section>
+      ) : null}
+      {tests?.length ? (
+        <section id="tests" className="card mb-6 scroll-mt-6"><h2 className="mb-3 text-lg font-bold text-navy">Tests &amp; exams</h2>
+          <ul className="divide-y divide-line">{tests.map((t) => {
+            const r = (myResults ?? []).find((x) => x.assessment_id === t.id), closed = !!t.due_on && t.due_on < today;
+            const p = r?.score != null && r.max_score ? Math.round((Number(r.score) / r.max_score) * 100) : null;
+            const take = `${here}/tests/${t.id}`;
+            return (
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div><b className="text-navy">{t.title}</b>
+                  <p className="text-slate-500">{t.mode === "online" ? `Online test${t.minutes ? ` · ${t.minutes} min` : ""}${t.due_on ? ` · by ${niceDay(t.due_on)}` : ""}` : `Exam${t.due_on ? ` on ${niceDay(t.due_on)}` : ""} · ${t.max_marks} marks`} · pass {t.pass_percent}%</p></div>
+                <div className="flex items-center gap-3">
+                  {p !== null ? <><span className="font-semibold text-navy">{Number(r!.score)}/{r!.max_score} ({p}%)</span><span className={`pill ${p >= t.pass_percent ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{p >= t.pass_percent ? "Passed" : "Not passed"}</span>
+                    {t.mode === "online" ? <a className="text-brand-600 underline" href={take}>Review</a> : null}</>
+                    : t.mode === "offline" ? <span className="pill bg-mist text-slate-600">Marks not in yet</span>
+                    : r?.started_at ? <a className="btn !py-1.5" href={take}>Continue</a>
+                    : closed ? <span className="pill bg-mist text-slate-600">Missed</span>
+                    : preview ? <span className="muted text-xs">Students start it here</span>
+                    : <a className="btn !py-1.5" href={take}>Start test</a>}
+                </div>
               </li>);
           })}</ul></section>
       ) : null}

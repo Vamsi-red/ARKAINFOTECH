@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Empty, Flash, PageTitle, Stat, Status, inr, paise, when } from "@/components/app/ui";
 import { todayIST } from "@/lib/enquiry-query";
 import { niceDay } from "@/lib/hr";
-import { batchProgress } from "@/lib/progress";
+import { batchProgress, batchTests } from "@/lib/progress";
 
 import { lockedCourses } from "@/lib/register";
 import LockedCourses from "./LockedCourses";
@@ -36,6 +36,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     batchIds.length ? sb.from("assignments").select("id, title, due_on, batch_id").in("batch_id", batchIds).order("due_on", { ascending: true, nullsFirst: false }) : Promise.resolve({ data: [] }),
     Promise.all(batchIds.map(async (b) => [b, (await batchProgress(sb, b, [profile.id])).progress.get(profile.id)!] as const)).then((r) => new Map(r)),
   ]);
+  // online tests still to take: published (RLS), open, not submitted
+  const [{ data: openTests }, testAvg] = await Promise.all([
+    batchIds.length ? sb.from("assessments").select("id, title, due_on, batch_id").in("batch_id", batchIds).eq("mode", "online").not("published_at", "is", null).or(`due_on.is.null,due_on.gte.${today}`).order("due_on", { nullsFirst: false }) : Promise.resolve({ data: [] }),
+    Promise.all(batchIds.map(async (b) => [b, (await batchTests(sb, b, [profile.id])).get(profile.id)!] as const)).then((r) => new Map(r)),
+  ]);
+  const { data: doneTests } = openTests?.length ? await sb.from("assessment_results").select("assessment_id").eq("student_id", profile.id).not("submitted_at", "is", null).in("assessment_id", openTests.map((t) => t.id)) : { data: [] };
+  const testsTodo = (openTests ?? []).filter((t) => !(doneTests ?? []).some((d) => d.assessment_id === t.id));
   const { data: subs } = tasks?.length ? await sb.from("submissions").select("assignment_id, status").eq("student_id", profile.id).in("assignment_id", tasks.map((t) => t.id)) : { data: [] };
   const done = new Map((subs ?? []).map((s) => [s.assignment_id, s.status]));
   const todo = (tasks ?? []).filter((t) => !done.has(t.id) || done.get(t.id) === "changes"); // not handed in, or sent back for changes
@@ -63,7 +70,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Active courses" value={enrolments?.length ?? 0} hint={batchIds.length < (enrolments?.length ?? 0) ? `${(enrolments?.length ?? 0) - batchIds.length} waiting for a batch` : undefined} />
         <Stat label="Attendance" value={taken ? `${Math.round((attended / taken) * 100)}%` : "-"} hint={taken ? `${attended} of ${taken} classes` : "Shows once classes are marked"} />
-        <Stat label="Assignments to do" value={todo.length ? <a href="#todo" className="hover:underline">{todo.length}</a> : 0} hint={tasks?.length ? `${tasks.length - todo.length} of ${tasks.length} handed in` : "None set yet"} />
+        <Stat label="To do" value={todo.length + testsTodo.length ? <a href="#todo" className="hover:underline">{todo.length + testsTodo.length}</a> : 0}
+          hint={todo.length + testsTodo.length ? [todo.length ? `${todo.length} assignment${todo.length === 1 ? "" : "s"}` : "", testsTodo.length ? `${testsTodo.length} test${testsTodo.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") : tasks?.length ? "All handed in" : "Nothing set yet"} />
         <Stat label="Fee due" value={<a href="/portal/payments" className="whitespace-nowrap hover:underline">{paise(due)}</a>}
           hint={overdue.length ? <b className="text-red-600">{paise(overdue.reduce((a, d) => a + d.amount, 0))} overdue</b> : dues?.length ? `Next: ${niceDay(dues[0].due_on)}` : "All paid"} />
       </div>
@@ -98,16 +106,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <p className="muted mt-1">{e.batches ? e.batches.name : "We'll add you to a batch soon"}</p>
                 {p ? <div className="mt-2"><div className="flex justify-between text-xs text-slate-600"><span>Progress</span><span>{p.completion}%</span></div>
                   <div className="mt-1 h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-brand" style={{ width: `${p.completion}%` }} /></div>
-                  <p className="muted mt-1 text-xs">Attendance {p.attendance ?? "-"}{p.attendance == null ? "" : "%"} · {p.approved} of {p.total} assignments approved</p></div>
+                  <p className="muted mt-1 text-xs">Attendance {p.attendance ?? "-"}{p.attendance == null ? "" : "%"} · {p.approved} of {p.total} assignments approved{(() => { const x = testAvg.get(e.batch_id!); return x?.taken ? ` · tests avg ${x.avg}%` : ""; })()}</p></div>
                   : <p className="mt-2 text-sm font-semibold text-brand-600">Open course →</p>}</div>
             </a>); })}
         </div>
       ) : locked.length ? null : <div className="mb-10"><Empty>You are not enrolled in any course yet. <a className="font-semibold text-brand-600 underline" href="/portal/browse">Browse courses</a></Empty></div>}
 
-      {todo.length ? <section id="todo" className="card mb-10 scroll-mt-6"><h2 className="mb-3 font-bold text-navy">Assignments to do</h2>
-        <ul className="divide-y divide-line">{todo.map((t) => { const c = courseOfBatch(t.batch_id); return (
+      {todo.length + testsTodo.length ? <section id="todo" className="card mb-10 scroll-mt-6"><h2 className="mb-3 font-bold text-navy">To do</h2>
+        <ul className="divide-y divide-line">{testsTodo.map((t) => { const c = courseOfBatch(t.batch_id); return (
           <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-            <span><a className="font-semibold text-navy hover:underline" href={`/portal/courses/${c?.slug}#assignments`}>{t.title}</a> <span className="text-slate-500">· {c?.title}</span>
+            <span><span className="pill mr-2 bg-sky-50 text-navy">Test</span><a className="font-semibold text-navy hover:underline" href={`/portal/courses/${c?.slug}/tests/${t.id}`}>{t.title}</a> <span className="text-slate-500">· {c?.title}</span></span>
+            <span className="text-slate-500">{t.due_on ? `By ${niceDay(t.due_on)}` : "No last date"}</span></li>); })}
+        {todo.map((t) => { const c = courseOfBatch(t.batch_id); return (
+          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <span><span className="pill mr-2 bg-mist text-slate-600">Assignment</span><a className="font-semibold text-navy hover:underline" href={`/portal/courses/${c?.slug}#assignments`}>{t.title}</a> <span className="text-slate-500">· {c?.title}</span>
               {done.get(t.id) === "changes" ? <span className="pill ml-2 bg-amber-50 text-amber-800">changes asked</span> : null}</span>
             <span className={t.due_on && t.due_on < today ? "font-semibold text-red-600" : "text-slate-500"}>{t.due_on ? `Due ${niceDay(t.due_on)}` : "No due date"}</span></li>); })}</ul>
       </section> : null}

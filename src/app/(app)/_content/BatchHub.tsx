@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireBatchArea, type BatchBase } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { batchProgress } from "@/lib/progress";
+import { batchProgress, batchTests } from "@/lib/progress";
+import Tests from "./Tests";
 import { completeEnrolments, undoCompletion } from "@/app/actions/completion";
 import { addAssignment, addMaterial, addSessions, deleteAssignment, deleteMaterial, deleteSession, reviewSubmission, saveAttendance, saveGroupLink, updateSession } from "@/app/actions/teaching";
 import { Flash, PageTitle, paise } from "@/components/app/ui";
@@ -14,12 +15,12 @@ import { signId } from "@/lib/signed";
 import { siteUrl } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Batch" };
-const TABS = [["students", "Students & progress"], ["classes", "Classes & attendance"], ["materials", "Materials"], ["assignments", "Assignments"]] as const;
+const TABS = [["students", "Students & progress"], ["classes", "Classes & attendance"], ["materials", "Materials"], ["assignments", "Assignments"], ["tests", "Tests"]] as const;
 const ist = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", ...o });
 const when = (d: string) => ist(d, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const nowIso = () => new Date().toISOString();
 
-export async function BatchHub({ params, searchParams, base }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string; tab?: string }>; base: BatchBase }) {
+export async function BatchHub({ params, searchParams, base }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string; tab?: string; open?: string }>; base: BatchBase }) {
   const { isAdmin } = await requireBatchArea(base);
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
@@ -29,7 +30,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
   if (!b) notFound(); // RLS: trainers only get their own batches
   const { data: rows } = await sb.from("enrolments").select("id, student_id, status, created_at, completed_at, certificate_code, profiles(full_name, email, phone)").eq("batch_id", id).order("created_at");
   const active = (rows ?? []).filter((r) => r.status === "active");
-  const { progress, minAttendance, held } = await batchProgress(sb, id, active.map((r) => r.student_id));
+  const [{ progress, minAttendance, held }, tests] = await Promise.all([batchProgress(sb, id, active.map((r) => r.student_id)), batchTests(sb, id, active.map((r) => r.student_id))]);
   const hidden = (name: string, v: string) => <input type="hidden" name={name} value={v} />;
   const bid = hidden("batch_id", id);
   const link = (t: string) => `${base}/batches/${id}?tab=${t}`;
@@ -50,7 +51,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
     body = (
       <>
         <section className="card mb-6 overflow-x-auto p-0">
-          <table className="table"><thead><tr><th>Student</th><th>Attendance</th><th>Assignments</th><th>Progress</th>{isAdmin ? <th>Fees</th> : null}<th>Status</th>{isAdmin ? <th></th> : null}</tr></thead>
+          <table className="table"><thead><tr><th>Student</th><th>Attendance</th><th>Assignments</th><th>Tests</th><th>Progress</th>{isAdmin ? <th>Fees</th> : null}<th>Status</th>{isAdmin ? <th></th> : null}</tr></thead>
             <tbody>{(rows ?? []).map((r) => {
               const p = progress.get(r.student_id);
               return (
@@ -59,6 +60,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
                     <p className="muted text-xs">{r.profiles?.phone ? <a className="underline" href={`https://wa.me/${waNumber(r.profiles.phone)}`} target="_blank" rel="noopener">{r.profiles.phone}</a> : r.profiles?.email}</p></td>
                   <td className="whitespace-nowrap">{p?.taken ? <>{p.attendance}% <span className="muted text-xs">({p.attended}/{p.taken})</span></> : "-"}{p?.missedTwo ? <p className="pill mt-1 bg-red-50 text-xs text-red-700">Missed last 2</p> : null}</td>
                   <td>{p?.total ? `${p.approved}/${p.total} approved` : "-"}{p && p.submitted > p.approved ? <p className="muted text-xs">{p.submitted - p.approved} waiting</p> : null}</td>
+                  <td className="whitespace-nowrap">{(() => { const x = tests.get(r.student_id); return x?.taken ? <>avg {x.avg}% <span className="muted text-xs">({x.passed}/{x.total} passed)</span></> : x?.total ? <span className="muted text-xs">0/{x.total} taken</span> : "-"; })()}</td>
                   <td className="min-w-28"><div className="h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-navy" style={{ width: `${p?.completion ?? 0}%` }} /></div><span className="text-xs text-slate-500">{p?.completion ?? 0}%</span></td>
                   {isAdmin ? <td className="whitespace-nowrap">{due(r.student_id) > 0 ? <span className="text-xs font-semibold text-amber-700">{paise(due(r.student_id))} due</span> : <span className="text-xs text-emerald-700">Paid</span>}</td> : null}
                   <td>{r.status === "active" ? (() => {
@@ -241,6 +243,8 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
       </div>
     );
   }
+
+  if (tab === "tests") body = <Tests sb={sb} batchId={id} students={active} open={sp.open} />;
 
   return (
     <>

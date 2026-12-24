@@ -38,3 +38,20 @@ export async function batchProgress(db: DB, batchId: string, studentIds: string[
   }
   return { progress: out, minAttendance: rule.minAttendance, held: held.length };
 }
+
+// Published tests in a batch and each student's results: how many have a score, the average %, how many passed.
+// Kept apart from completion %, so certificate rules don't change.
+export type TestSummary = { total: number; taken: number; avg: number | null; passed: number };
+export async function batchTests(db: DB, batchId: string, studentIds: string[]) {
+  const { data: tests } = await db.from("assessments").select("id, pass_percent").eq("batch_id", batchId).not("published_at", "is", null);
+  const { data: res } = tests?.length && studentIds.length
+    ? await db.from("assessment_results").select("assessment_id, student_id, score, max_score").in("assessment_id", tests.map((t) => t.id)).in("student_id", studentIds).not("score", "is", null)
+    : { data: [] };
+  const pass = new Map((tests ?? []).map((t) => [t.id, t.pass_percent]));
+  const out = new Map<string, TestSummary>();
+  for (const sid of studentIds) {
+    const pct = (res ?? []).filter((r) => r.student_id === sid && r.max_score).map((r) => ({ p: (Number(r.score) / r.max_score!) * 100, need: pass.get(r.assessment_id) ?? 0 }));
+    out.set(sid, { total: tests?.length ?? 0, taken: pct.length, avg: pct.length ? Math.round(pct.reduce((a, x) => a + x.p, 0) / pct.length) : null, passed: pct.filter((x) => x.p >= x.need).length });
+  }
+  return out;
+}

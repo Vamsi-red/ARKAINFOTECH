@@ -13,7 +13,7 @@ import WhatsAppPicker from "@/components/app/WhatsAppPicker";
 import { addPlan, deleteInstalment } from "@/app/actions/instalments";
 import { messageContext } from "@/lib/messaging";
 import { todayIST } from "@/lib/enquiry-query";
-import { batchProgress } from "@/lib/progress";
+import { batchProgress, batchTests } from "@/lib/progress";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DOC_KINDS, TICKET_STATUS } from "@/lib/support";
 import { verifyDocument } from "@/app/actions/support";
@@ -44,6 +44,7 @@ export default async function Student({ params, searchParams }: { params: Promis
     ["Qualification", [s.qualification, s.specialization].filter(Boolean).join(", ") || null], ["College", s.college], ["Year of passing", s.graduation_year]] as const).filter(([, v]) => v);
   const today = todayIST();
   const progressFor = new Map(await Promise.all((enrolments ?? []).filter((e) => e.batch_id).map(async (e) => [e.id, (await batchProgress(sb, e.batch_id!, [id])).progress.get(id)] as const)));
+  const testsFor = new Map(await Promise.all((enrolments ?? []).filter((e) => e.batch_id).map(async (e) => [e.id, (await batchTests(sb, e.batch_id!, [id])).get(id)] as const)));
   const has = new Set((enrolments ?? []).filter((e) => e.status === "active").map((e) => e.course_id));
   return (
     <>
@@ -67,7 +68,7 @@ export default async function Student({ params, searchParams }: { params: Promis
           {enrolments?.length ? <ul className="mb-5 divide-y divide-line">{enrolments.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
               <div><p className="font-medium">{e.courses?.title}{e.batches ? <span className="muted"> · {e.batches.name}</span> : null}</p><p className="muted">{e.source === "manual" ? "Added manually" : "Paid online"} · {when(e.created_at)}</p>
-                {progressFor.get(e.id) ? (() => { const p = progressFor.get(e.id)!; return <p className="mt-1 text-xs text-slate-600"><a className="underline" href={`/admin/batches/${e.batch_id}`}>Progress {p.completion}%</a> · attendance {p.attendance === null ? "-" : `${p.attendance}%`} · assignments {p.approved}/{p.total}{p.missedTwo ? <b className="ml-1 text-red-600">· missed last 2 classes</b> : null}</p>; })() : null}</div>
+                {progressFor.get(e.id) ? (() => { const p = progressFor.get(e.id)!; return <p className="mt-1 text-xs text-slate-600"><a className="underline" href={`/admin/batches/${e.batch_id}`}>Progress {p.completion}%</a> · attendance {p.attendance === null ? "-" : `${p.attendance}%`} · assignments {p.approved}/{p.total}{(() => { const x = testsFor.get(e.id); return x?.total ? <> · <a className="underline" href={`/admin/batches/${e.batch_id}?tab=tests`}>tests {x.taken ? `avg ${x.avg}%, ${x.passed}/${x.total} passed` : `0/${x.total} taken`}</a></> : null; })()}{p.missedTwo ? <b className="ml-1 text-red-600">· missed last 2 classes</b> : null}</p>; })() : null}</div>
               <div className="flex flex-wrap items-center gap-3">
                 {(() => { const bs = (courses ?? []).find((c) => c.id === e.course_id)?.batches ?? []; return bs.length ? (
                   <form action={allocateBatch} className="flex items-center gap-1"><input type="hidden" name="enrolment_id" value={e.id} /><input type="hidden" name="back" value={`/admin/students/${s.id}`} />

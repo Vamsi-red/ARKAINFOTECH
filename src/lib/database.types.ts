@@ -69,6 +69,84 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"assessment_questions": {
+                  Row: {
+                    "answer": number,"assessment_id": string,"id": string,"marks": number,"options": (string)[],"prompt": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer": number,"assessment_id": string,"id"?: string,"marks"?: number,"options": (string)[],"prompt": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "answer"?: number,"assessment_id"?: string,"id"?: string,"marks"?: number,"options"?: (string)[],"prompt"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assessment_questions_assessment_id_fkey"
+      columns: ["assessment_id"]
+isOneToOne: false
+      referencedRelation: "assessments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"assessment_results": {
+                  Row: {
+                    "answers": (number)[] | null,"assessment_id": string,"id": string,"late": boolean,"marked_by": string | null,"max_score": number | null,"score": number | null,"started_at": string | null,"student_id": string,"submitted_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answers"?: (number)[] | null,"assessment_id": string,"id"?: string,"late"?: boolean,"marked_by"?: string | null,"max_score"?: number | null,"score"?: number | null,"started_at"?: string | null,"student_id": string,"submitted_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "answers"?: (number)[] | null,"assessment_id"?: string,"id"?: string,"late"?: boolean,"marked_by"?: string | null,"max_score"?: number | null,"score"?: number | null,"started_at"?: string | null,"student_id"?: string,"submitted_at"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assessment_results_assessment_id_fkey"
+      columns: ["assessment_id"]
+isOneToOne: false
+      referencedRelation: "assessments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assessment_results_marked_by_fkey"
+      columns: ["marked_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assessment_results_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"assessments": {
+                  Row: {
+                    "batch_id": string,"created_at": string,"created_by": string | null,"due_on": string | null,"id": string,"instructions": string | null,"max_marks": number | null,"minutes": number | null,"mode": string,"pass_percent": number,"published_at": string | null,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id": string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"id"?: string,"instructions"?: string | null,"max_marks"?: number | null,"minutes"?: number | null,"mode"?: string,"pass_percent"?: number,"published_at"?: string | null,"title": string
+                  }
+                  Update: {
+                    "batch_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"id"?: string,"instructions"?: string | null,"max_marks"?: number | null,"minutes"?: number | null,"mode"?: string,"pass_percent"?: number,"published_at"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assessments_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assessments_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"assignments": {
                   Row: {
                     "batch_id": string,"created_at": string,"due_on": string | null,"id": string,"instructions": string,"title": string

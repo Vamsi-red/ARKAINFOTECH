@@ -7,7 +7,8 @@ import { meFor, requireHr, requireStaff, safeNext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
-import { sendEmail, siteUrl } from "@/lib/email";
+import { siteUrl } from "@/lib/email";
+import { tell } from "@/lib/notify";
 import { addDays, balances, holidaySet, hrSettings, isDay, istStamp, LEAVE_KINDS, LIMITED, niceDay, OPEN, STAFF_ROLES, workingDays, type LeaveKind } from "@/lib/hr";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -18,9 +19,11 @@ const go = (to: string, msg: string, kind: "ok" | "error" = "ok"): never => {
 };
 const refresh = () => { for (const p of ["/hr", "/hr/attendance", "/hr/leave", "/sales/me", "/trainer/me", "/manager/me", "/hr/me"]) revalidatePath(p); };
 const span = (from: string, to: string) => (from === to ? niceDay(from) : `${niceDay(from)} – ${niceDay(to)}`);
-async function hrEmails() {
-  const { data } = await createAdminClient().from("profiles").select("email").eq("role", "hr").eq("is_demo", false);
-  return (data ?? []).map((p) => p.email).filter((e): e is string => !!e);
+// HR staff, or the admins if there's no one in HR yet
+async function hrPeople() {
+  const { data } = await createAdminClient().from("profiles").select("id, email, role").in("role", ["hr", "admin"]).eq("is_demo", false);
+  const hr = (data ?? []).filter((p) => p.role === "hr");
+  return hr.length ? hr : data ?? [];
 }
 
 /* ---------- attendance: the person themselves, stamped with the server's clock ---------- */
@@ -70,8 +73,8 @@ export async function applyLeave(form: FormData) {
   if (error) go(here, error.message, "error");
   const who = profile.full_name || profile.email || "A team member";
   const lines = [`${who} has asked for ${LEAVE_KINDS[kind].toLowerCase()}: ${span(from, to)} (${days} day${days === 1 ? "" : "s"}${half ? ", half day" : ""}).`, `Reason: ${reason}`];
-  if (manager?.email) await sendEmail(manager.email, `Leave request from ${who}`, [...lines, "It needs your approval first, then HR's."], { label: "Review it", url: `${siteUrl()}${meFor(manager.role)}#approvals` });
-  else await sendEmail(await hrEmails(), `Leave request from ${who}`, lines, { label: "Review it", url: `${siteUrl()}/hr/leave` });
+  if (manager) await tell(manager, `Leave request from ${who}`, [...lines, "It needs your approval first, then HR's."], { label: "Review it", url: `${siteUrl()}${meFor(manager.role)}#approvals` });
+  else await tell(await hrPeople(), `Leave request from ${who}`, lines, { label: "Review it", url: `${siteUrl()}/hr/leave` });
   refresh(); go(here, manager ? `Sent to ${manager.full_name || "your manager"} for approval, then HR.` : "Sent to HR for approval.");
 }
 
@@ -104,10 +107,10 @@ export async function decideLeave(form: FormData) {
     status, note, ...(asManager ? { manager_at: now } : {}), ...(status === "hr" ? {} : { decided_by: user.id, decided_at: now }),
   }).eq("id", id).eq("status", r!.status); // still in the state we read: a double click can't decide twice
   if (error) go(back, error.message, "error");
-  const { data: p } = await db.from("profiles").select("full_name, email, role").eq("id", r!.user_id).maybeSingle();
+  const { data: p } = await db.from("profiles").select("id, full_name, email, role").eq("id", r!.user_id).maybeSingle();
   const what = `${LEAVE_KINDS[r!.kind as LeaveKind].toLowerCase()} for ${span(r!.from_day, r!.to_day)}`, by = profile.full_name || "your manager";
-  if (status === "hr") await sendEmail(await hrEmails(), `Leave for ${p?.full_name || "a team member"} approved by their manager`, [`${by} approved ${p?.full_name || "their"} ${what}. It now needs HR's approval.`], { label: "Review it", url: `${siteUrl()}/hr/leave` });
-  else if (p?.email) await sendEmail(p.email, `Your leave was ${status}`, [`Your ${what} was ${status} by ${by}.`, ...(note ? [`Note: ${note}`] : [])], { label: "See your leave", url: `${siteUrl()}${meFor(p.role)}#leave` });
+  if (status === "hr") await tell(await hrPeople(), `Leave for ${p?.full_name || "a team member"} approved by their manager`, [`${by} approved ${p?.full_name || "their"} ${what}. It now needs HR's approval.`], { label: "Review it", url: `${siteUrl()}/hr/leave` });
+  else if (p) await tell(p, `Your leave was ${status}`, [`Your ${what} was ${status} by ${by}.`, ...(note ? [`Note: ${note}`] : [])], { label: "See your leave", url: `${siteUrl()}${meFor(p.role)}#leave` });
   refresh(); go(back, status === "hr" ? "Approved. It goes to HR next." : status === "approved" ? "Leave approved." : "Leave rejected.");
 }
 
@@ -136,7 +139,7 @@ export async function saveHrSettings(form: FormData) {
   if (!/^\d{2}:\d{2}$/.test(start)) go("/hr/leave#settings", "Enter the office start time like 10:00.", "error");
   const weekOff = form.getAll("weekOff").map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
   if (weekOff.length > 3) go("/hr/leave#settings", "Pick at most 3 weekly off days.", "error");
-  const { error } = await createAdminClient().from("admin_settings").upsert({ key: "hr", value: { casual: n("casual"), sick: n("sick"), earned: n("earned"), start, grace: Math.min(120, n("grace")), weekOff } });
+  const { error } = await createAdminClient().from("admin_settings").upsert({ key: "hr", value: { casual: n("casual"), sick: n("sick"), earned: n("earned"), start, grace: Math.min(120, n("grace")), weekOff, probation: Math.min(24, n("probation")), reportReminder: form.get("reportReminder") === "on" } });
   if (error) go("/hr/leave#settings", error.message, "error");
   refresh(); go("/hr/leave#settings", "Settings saved.");
 }

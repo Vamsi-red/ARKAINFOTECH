@@ -59,6 +59,11 @@ export default async function Leave({ searchParams }: { searchParams: Promise<{ 
           <fieldset><legend className="label">Weekly off</legend><div className="flex flex-wrap gap-2">{WEEKDAYS.map((d, i) => (
             <label key={d} className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm ring-1 ring-line"><input type="checkbox" name="weekOff" value={i} defaultChecked={s.weekOff.includes(i)} />{d}</label>))}</div></fieldset>
           <p className="muted text-xs">Unpaid leave and work from home have no limit. Weekly offs and holidays aren&apos;t counted as leave days.</p>
+          <div className="grid grid-cols-2 items-end gap-3 border-t border-line pt-3">
+            <label className="block"><span className="label">Probation (months)</span><input className="input" type="number" min={0} max={24} name="probation" defaultValue={s.probation} /></label>
+            <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="reportReminder" defaultChecked={s.reportReminder} />Remind people who miss a daily report</label>
+          </div>
+          <p className="muted text-xs">HR gets an alert a week before someone&apos;s probation ends and on the day (0 turns it off).</p>
           <button className="btn">Save settings</button>
         </form>
       </div>

@@ -4,7 +4,7 @@ import type { createClient } from "@/lib/supabase/server";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { addDays, isDay, istTime, niceDay } from "@/lib/hr";
 import { meetingInput, meetingWhen, TASK_STATUS, type TaskStatus } from "@/lib/work";
-import { addActionItem, cancelMeeting, commentReport, deleteProject, saveMeeting, saveNotes, saveProject, saveReport } from "@/app/actions/work";
+import { addActionItem, cancelMeeting, commentReport, deleteProject, markAllRead, saveMeeting, saveNotes, saveProject, saveReport } from "@/app/actions/work";
 import { when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import type { Tables } from "@/lib/database.types";
@@ -231,5 +231,26 @@ export async function Projects({ c }: { c: Ctx }) {
       </div>
       <section className="card self-start xl:sticky xl:top-6"><h2 className={`${H} mb-3`}>New project</h2>{form()}<p className="muted mt-3 text-xs">Anyone on the team can see projects. Add tasks to one from the Tasks tab.</p></section>
     </div>
+  );
+}
+
+// ---------- notifications (opening one goes through /n/<id>, which marks it read) ----------
+export async function Alerts({ c, unread }: { c: Ctx; unread: number }) {
+  const { data } = await c.sb.from("notifications").select("*").order("created_at", { ascending: false }).limit(60);
+  return (
+    <section className="card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className={H}>Notifications{unread ? <span className="ml-2 text-sm font-normal text-slate-500">{unread} unread</span> : null}</h2>
+        {unread ? <form action={markAllRead}><button className="btn-ghost !h-9 text-sm">Mark all as read</button></form> : null}
+      </div>
+      {data?.length ? <ul className="mt-2 divide-y divide-line">{data.map((n) => (
+        <li key={n.id}><a href={`/n/${n.id}`} className="flex gap-3 rounded-lg px-2 py-3 hover:bg-mist">
+          <span className={`mt-2 size-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-brand-600"}`} aria-label={n.read_at ? undefined : "Unread"} />
+          <span className="min-w-0"><span className={`block ${n.read_at ? "text-slate-600" : "font-semibold text-navy"}`}>{n.title}</span>
+            {n.body && n.body !== n.title ? <span className="block line-clamp-2 text-sm text-slate-500">{n.body}</span> : null}
+            <span className="text-xs text-slate-400">{when(n.created_at)}</span></span>
+        </a></li>))}</ul> : <p className="muted mt-2 text-sm">Nothing yet. New leads, tasks, comments, meetings, leave and daily alerts show up here.</p>}
+      <p className="muted mt-3 text-xs">Notifications are kept for 60 days.</p>
+    </section>
   );
 }

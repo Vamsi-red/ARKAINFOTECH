@@ -8,7 +8,8 @@ import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail, siteUrl } from "@/lib/email";
+import { siteUrl } from "@/lib/email";
+import { tell } from "@/lib/notify";
 import { todayIST } from "@/lib/enquiry-query";
 import { addDays, isDay, istStamp, niceDay, STAFF_ROLES } from "@/lib/hr";
 import { meetingWhen, PRIORITY, TASK_STATUS, workFor, type Priority, type TaskStatus } from "@/lib/work";
@@ -59,8 +60,8 @@ export async function saveTask(form: FormData) {
   const row = { title, details, assignee_id: assignee, due_on: due || null, priority, project_id: project || null };
   const { data: saved, error } = before ? await db.from("tasks").update(row).eq("id", before.id).select("id").single() : await db.from("tasks").insert({ ...row, created_by: user.id }).select("id").single();
   if (error || !saved) go(here, error?.message ?? "Could not save the task.", "error");
-  if (assignee !== user.id && before?.assignee_id !== assignee && to!.email) {
-    await sendEmail(to!.email, `New task from ${profile.full_name || "your manager"}: ${title}`, [
+  if (assignee !== user.id && before?.assignee_id !== assignee) {
+    await tell(to!, `New task from ${profile.full_name || "your manager"}: ${title}`, [
       `${profile.full_name || "Your manager"} gave you a task: ${title}.`, ...(due ? [`Due ${niceDay(due)}.`] : []), ...(priority === "high" ? ["Marked high priority."] : []), ...(details ? [details] : []),
     ], open(to!.role, `#task-${saved!.id}`));
   }
@@ -75,7 +76,7 @@ export async function setTaskStatus(form: FormData) {
   await createAdminClient().from("tasks").update({ status, done_at: status === "done" ? new Date().toISOString() : null }).eq("id", t.id);
   if (status === "done" && t.created_by && t.created_by !== user.id) {
     const { data: by } = await person(t.created_by);
-    if (by?.email) await sendEmail(by.email, `Done: ${t.title}`, [`${profile.full_name || "Someone"} marked “${t.title}” as done.`], open(by.role, `#task-${t.id}`));
+    if (by) await tell(by, `Done: ${t.title}`, [`${profile.full_name || "Someone"} marked “${t.title}” as done.`], open(by.role, `#task-${t.id}`));
   }
   refresh(); go(`${str(form, "back") || here}#task-${t.id}`, status === "done" ? "Marked as done." : status === "doing" ? "Started." : "Moved back to to do.");
 }
@@ -100,7 +101,7 @@ export async function addComment(form: FormData) {
   await createAdminClient().from("task_comments").insert({ task_id: id, author_id: user.id, body, file_path: file || null });
   for (const pid of new Set([seen!.assignee_id, seen!.created_by].filter((x): x is string => !!x && x !== user.id))) {
     const { data: p } = await person(pid);
-    if (p?.email) await sendEmail(p.email, `Comment on “${seen!.title}”`, [`${profile.full_name || "Someone"}: ${body || "attached a file."}`], open(p.role, `#task-${id}`));
+    if (p) await tell(p, `Comment on “${seen!.title}”`, [`${profile.full_name || "Someone"}: ${body || "attached a file."}`], open(p.role, `#task-${id}`));
   }
   refresh(); go(`${here}#task-${id}`, file ? "File attached." : "Comment added.");
 }
@@ -125,7 +126,7 @@ export async function commentReport(form: FormData) {
   const { data } = await createAdminClient().from("daily_reports").update({ comment, comment_by: user.id, comment_at: new Date().toISOString() }).eq("user_id", uid).eq("day", day).select("user_id");
   if (!data?.length) go(back, "That report was not found.", "error");
   const { data: p } = await person(uid);
-  if (comment && p?.email) await sendEmail(p.email, `${profile.full_name || "Your manager"} commented on your report for ${niceDay(day)}`, [comment], open(p.role, "?tab=reports"));
+  if (comment && p) await tell(p, `${profile.full_name || "Your manager"} commented on your report for ${niceDay(day)}`, [comment], open(p.role, "?tab=reports"));
   refresh(); go(`${back}#report-${uid}`, "Comment saved.");
 }
 
@@ -187,8 +188,8 @@ export async function saveMeeting(form: FormData) {
   await db.from("meeting_people").upsert(keep.map((user_id) => ({ meeting_id: m!.id, user_id })), { onConflict: "meeting_id,user_id", ignoreDuplicates: true });
   const moved = before && (before.starts_at !== startsAt || before.place !== row.place);
   const lines = [`When: ${meetingWhen(startsAt)} (${minutes} min)`, ...(row.place ? [`Where: ${row.place}`] : []), ...(row.agenda ? [`Agenda: ${row.agenda}`] : [])];
-  for (const p of people.filter((p) => p.email && (!was.includes(p.id) || moved)))
-    await sendEmail(p.email!, `${was.includes(p.id) ? "Meeting changed" : "Meeting invite"}: ${title}`, [`${profile.full_name || "Someone"} ${was.includes(p.id) ? "changed" : "invited you to"} “${title}”.`, ...lines], open(p.role, `?tab=meetings#meeting-${m!.id}`));
+  for (const p of people.filter((p) => !was.includes(p.id) || moved))
+    await tell(p, `${was.includes(p.id) ? "Meeting changed" : "Meeting invite"}: ${title}`, [`${profile.full_name || "Someone"} ${was.includes(p.id) ? "changed" : "invited you to"} “${title}”.`, ...lines], open(p.role, `?tab=meetings#meeting-${m!.id}`));
   refresh(); go(`${back}#meeting-${m!.id}`, before ? "Meeting saved." : `Meeting set up. ${people.length} invite${people.length === 1 ? "" : "s"} sent.`);
 }
 
@@ -199,7 +200,7 @@ export async function cancelMeeting(form: FormData) {
   const people = await staff((await meetingPeople(m.id)).filter((x) => x !== user.id));
   await createAdminClient().from("meetings").delete().eq("id", m.id); // action items stay as tasks
   if (Date.parse(m.starts_at) > Date.now())
-    for (const p of people.filter((p) => p.email)) await sendEmail(p.email!, `Cancelled: ${m.title}`, [`${profile.full_name || "Someone"} cancelled “${m.title}” on ${meetingWhen(m.starts_at)}.`]);
+    for (const p of people) await tell(p, `Cancelled: ${m.title}`, [`${profile.full_name || "Someone"} cancelled “${m.title}” on ${meetingWhen(m.starts_at)}.`]);
   refresh(); go(back, "Meeting cancelled.");
 }
 
@@ -221,7 +222,14 @@ export async function addActionItem(form: FormData) {
   if (![m.created_by, ...(await meetingPeople(m.id))].includes(assignee)) go(`${back}#meeting-${m.id}`, "Action items go to someone in the meeting.", "error");
   const { data: t } = await createAdminClient().from("tasks").insert({ title, assignee_id: assignee, created_by: user.id, due_on: due || null, meeting_id: m.id }).select("id").single();
   const { data: to } = await person(assignee);
-  if (to?.email && assignee !== user.id)
-    await sendEmail(to.email, `Action item from “${m.title}”: ${title}`, [`${profile.full_name || "Someone"} gave you an action item from the meeting “${m.title}”: ${title}.`, ...(due ? [`Due ${niceDay(due)}.`] : [])], open(to.role, `#task-${t?.id}`));
+  if (to && assignee !== user.id)
+    await tell(to, `Action item from “${m.title}”: ${title}`, [`${profile.full_name || "Someone"} gave you an action item from the meeting “${m.title}”: ${title}.`, ...(due ? [`Due ${niceDay(due)}.`] : [])], open(to.role, `#task-${t?.id}`));
   refresh(); go(`${back}#meeting-${m.id}`, "Action item added. It's in their tasks.");
+}
+
+// ---------- notifications ----------
+export async function markAllRead() {
+  const { here } = await who();
+  await (await createClient()).from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null); // RLS: only their own
+  go(`${here}?tab=alerts`, "All marked as read.");
 }

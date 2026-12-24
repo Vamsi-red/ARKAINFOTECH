@@ -1,5 +1,6 @@
 import Shell from "@/components/app/Shell";
 import { requireEditor } from "@/lib/auth";
+import { workFor } from "@/lib/work";
 
 // Content portal for Arka's content team: courses, blog, trainers, testimonials, website text.
 // No enquiries, students, payments or coupons here; those stay in /admin.
@@ -10,7 +11,7 @@ export default async function ManagerLayout({ children }: { children: React.Reac
   if (profile.role === "manager") nav.push(["/manager/me", "My HR"]);
   if (profile.role === "admin") nav.push(["/admin", "← Admin dashboard"]);
   return (
-    <Shell search="/manager/search" area="Content manager" nav={nav} name={profile.full_name || profile.email || "Manager"}>
+    <Shell bell={`${workFor(profile.role)}?tab=alerts`} search="/manager/search" area="Content manager" nav={nav} name={profile.full_name || profile.email || "Manager"}>
       {children}
     </Shell>
   );

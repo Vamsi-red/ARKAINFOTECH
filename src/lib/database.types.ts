@@ -623,6 +623,11 @@ isOneToOne: false
                   Insert: { "created_at"?: string,"created_by"?: string | null,"details"?: string | null,"due_on"?: string | null,"id"?: string,"name": string,"owner_id"?: string | null,"status"?: string,"updated_at"?: string }
                   Update: { "created_at"?: string,"created_by"?: string | null,"details"?: string | null,"due_on"?: string | null,"id"?: string,"name"?: string,"owner_id"?: string | null,"status"?: string,"updated_at"?: string }
                   Relationships: []
+                },"notifications": {
+                  Row: { "body": string | null,"created_at": string,"id": string,"key": string | null,"read_at": string | null,"title": string,"url": string | null,"user_id": string }
+                  Insert: { "body"?: string | null,"created_at"?: string,"id"?: string,"key"?: string | null,"read_at"?: string | null,"title": string,"url"?: string | null,"user_id": string }
+                  Update: { "body"?: string | null,"created_at"?: string,"id"?: string,"key"?: string | null,"read_at"?: string | null,"title"?: string,"url"?: string | null,"user_id"?: string }
+                  Relationships: []
                 },"daily_reports": {
                   Row: { "blockers": string | null,"comment": string | null,"comment_at": string | null,"comment_by": string | null,"created_at": string,"day": string,"doing": string | null,"done": string,"tomorrow": string | null,"updated_at": string,"user_id": string }
                   Insert: { "blockers"?: string | null,"comment"?: string | null,"comment_at"?: string | null,"comment_by"?: string | null,"created_at"?: string,"day": string,"doing"?: string | null,"done": string,"tomorrow"?: string | null,"updated_at"?: string,"user_id": string }

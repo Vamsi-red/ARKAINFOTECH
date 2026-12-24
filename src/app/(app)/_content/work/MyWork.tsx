@@ -11,26 +11,27 @@ import { Flash, PageTitle, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import Uploader from "@/components/app/Uploader";
 import LeaveRequest from "../hr/LeaveRequest";
-import { Meetings, Projects, Reports, Team, type Ctx } from "./Ops";
+import { Alerts, Meetings, Projects, Reports, Team, type Ctx } from "./Ops";
 import type { Tables } from "@/lib/database.types";
 
 type Task = Tables<"tasks">;
 type Sp = { ok?: string; error?: string; tab?: string; project?: string; day?: string };
 
 // Everyone's daily page, in tabs: tasks (with what's waiting for their approval), daily report, their team (managers and admins),
-// meetings and projects.
+// meetings, projects and notifications.
 export default async function MyWork({ sp }: { sp: Sp }) {
   const { user, profile } = await requireStaff();
   const sb = await createClient(), db = createAdminClient();
   const isAdmin = profile.role === "admin", here = workFor(profile.role), today = todayIST();
-  const [{ data: people }, { data: reportsData }] = await Promise.all([
+  const [{ data: people }, { data: reportsData }, { count: unread }] = await Promise.all([
     sb.from("profiles").select("id, full_name, email, role").in("role", [...STAFF_ROLES]).eq("is_demo", false).order("full_name"),
     isAdmin ? Promise.resolve({ data: null }) : sb.rpc("my_reports"),
+    sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
   ]);
   const team = people ?? [], reports = reportsData ?? [];
   const name = (id: string | null) => { const p = team.find((x) => x.id === id); return p ? p.full_name || p.email || "-" : "someone"; };
   const ctx: Ctx = { me: user.id, profile, role: profile.role, isAdmin, reports, team, name, here, today, sb, db };
-  const tabs: [string, string][] = [["tasks", "Tasks"], ["reports", "Daily report"], ...(isAdmin || reports.length ? [["team", "Team"] as [string, string]] : []), ["meetings", "Meetings"], ["projects", "Projects"]];
+  const tabs: [string, string][] = [["tasks", "Tasks"], ["reports", "Daily report"], ...(isAdmin || reports.length ? [["team", "Team"] as [string, string]] : []), ["meetings", "Meetings"], ["projects", "Projects"], ["alerts", unread ? `Notifications (${unread})` : "Notifications"]];
   const tab = tabs.some(([k]) => k === sp.tab) ? sp.tab! : "tasks";
   return (
     <>
@@ -41,7 +42,7 @@ export default async function MyWork({ sp }: { sp: Sp }) {
       </nav>
       <Flash ok={sp.ok} error={sp.error} />
       {tab === "reports" ? <Reports c={ctx} day={sp.day} /> : tab === "team" ? <Team c={ctx} day={sp.day} /> : tab === "meetings" ? <Meetings c={ctx} />
-        : tab === "projects" ? <Projects c={ctx} /> : <Tasks c={ctx} project={sp.project} />}
+        : tab === "projects" ? <Projects c={ctx} /> : tab === "alerts" ? <Alerts c={ctx} unread={unread ?? 0} /> : <Tasks c={ctx} project={sp.project} />}
     </>
   );
 }

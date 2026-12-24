@@ -11,8 +11,9 @@ export const STAFF_ROLES = ["admin", "manager", "counsellor", "trainer", "hr"] a
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 // Company-wide leave allowances per calendar year, office start time (late = after start + grace) and weekly off days.
-export type HrSettings = { casual: number; sick: number; earned: number; start: string; grace: number; weekOff: number[] };
-export const DEFAULT_HR: HrSettings = { casual: 12, sick: 6, earned: 12, start: "10:00", grace: 15, weekOff: [0] };
+// probation: months after joining (0 = no alert); reportReminder: nudge people who miss a daily report
+export type HrSettings = { casual: number; sick: number; earned: number; start: string; grace: number; weekOff: number[]; probation: number; reportReminder: boolean };
+export const DEFAULT_HR: HrSettings = { casual: 12, sick: 6, earned: 12, start: "10:00", grace: 15, weekOff: [0], probation: 6, reportReminder: false };
 export async function hrSettings(): Promise<HrSettings> {
   const { data } = await createAdminClient().from("admin_settings").select("value").eq("key", "hr").maybeSingle();
   const v = (data?.value ?? {}) as Partial<HrSettings>;
@@ -21,6 +22,7 @@ export async function hrSettings(): Promise<HrSettings> {
     casual: n(v.casual, DEFAULT_HR.casual), sick: n(v.sick, DEFAULT_HR.sick), earned: n(v.earned, DEFAULT_HR.earned),
     start: typeof v.start === "string" && /^\d{2}:\d{2}$/.test(v.start) ? v.start : DEFAULT_HR.start, grace: n(v.grace, DEFAULT_HR.grace),
     weekOff: Array.isArray(v.weekOff) ? v.weekOff.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : DEFAULT_HR.weekOff,
+    probation: Math.min(24, n(v.probation, DEFAULT_HR.probation)), reportReminder: v.reportReminder === true,
   };
 }
 

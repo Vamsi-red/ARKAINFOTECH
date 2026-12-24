@@ -5,6 +5,7 @@ import { todayIST } from "@/lib/enquiry-query";
 import { completionRule } from "@/lib/progress";
 import { eligibleInBatch, issueCertificates } from "@/lib/certificates";
 import { daysLeft, monthOf, monthStats, sweepStaleLeads } from "@/lib/sales-team";
+import { workAlerts } from "@/lib/alerts";
 
 // Daily (vercel.json cron, 9:00 IST). Vercel sends "Authorization: Bearer $CRON_SECRET".
 // 1) Arka: leads due for follow-up today (or new and untouched 24h+). 2) Students: "your batch starts in 2 days".
@@ -94,5 +95,7 @@ export async function GET(req: NextRequest) {
     ], { label: "Start calling", url: `${siteUrl()}/sales/next` });
     digests++;
   }
-  return NextResponse.json({ ok: true, reassigned, digests, classMails, certificates: certs, followUps: due.length, batchReminders: starting?.length ?? 0, feeReminders: soon?.length ?? 0, overdueFees: late?.length ?? 0 });
+  // 7) Work alerts: tasks and meetings today, missed check-ins and reports, probation ending, students missing classes.
+  const alerts = await workAlerts(today);
+  return NextResponse.json({ ok: true, alerts, reassigned, digests, classMails, certificates: certs, followUps: due.length, batchReminders: starting?.length ?? 0, feeReminders: soon?.length ?? 0, overdueFees: late?.length ?? 0 });
 }

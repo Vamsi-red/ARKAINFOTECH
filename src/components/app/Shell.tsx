@@ -1,15 +1,18 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import NavLinks from "./NavLinks";
+import Bell from "./Bell";
 
 // Shared frame for the student portal and the admin dashboard.
-export default function Shell({ area, nav, name, children, search }: { area: string; nav: [string, string][]; name: string; children: ReactNode; search?: string }) {
+// `bell`: where the notifications bell links (staff portals).
+export default function Shell({ area, nav, name, children, search, bell }: { area: string; nav: [string, string][]; name: string; children: ReactNode; search?: string; bell?: string }) {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[250px_1fr]">
       <aside className="border-b border-line bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0">
-        <div className="flex items-center justify-between gap-3 px-5 py-4 lg:block">
-          <a href="/" className="flex items-center gap-2" aria-label="Arka Infotech website">
+        <div className="flex items-center justify-between gap-3 px-5 py-4">
+          <a href="/" className="flex min-w-0 items-center gap-2 lg:flex-col lg:items-start lg:gap-1.5" aria-label="Arka Infotech website">
             <img src="/assets/arka-logo.png" alt="ARKA" className="h-6 w-auto" /><span className="text-sm font-bold text-navy">{area}</span></a>
-          <form action="/auth/signout" method="post" className="lg:hidden"><button className="text-sm font-semibold text-slate-500" data-track="logout">Sign out</button></form>
+          <div className="flex items-center gap-3">{bell ? <Suspense><Bell href={bell} /></Suspense> : null}
+            <form action="/auth/signout" method="post" className="lg:hidden"><button className="whitespace-nowrap text-sm font-semibold text-slate-500" data-track="logout">Sign out</button></form></div>
         </div>
         {search ? <form action={search} role="search" className="px-4 pb-3"><input className="input !h-10 text-sm" name="q" placeholder="Search…" aria-label="Search everything" /></form> : null}
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-3"><NavLinks nav={nav} /></div>

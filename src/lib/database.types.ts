@@ -598,6 +598,16 @@ isOneToOne: false
                   Insert: { "check_in"?: string | null,"check_out"?: string | null,"day": string,"edited_by"?: string | null,"note"?: string | null,"user_id": string,"wfh"?: boolean }
                   Update: { "check_in"?: string | null,"check_out"?: string | null,"day"?: string,"edited_by"?: string | null,"note"?: string | null,"user_id"?: string,"wfh"?: boolean }
                   Relationships: []
+                },"task_comments": {
+                  Row: { "author_id": string | null,"body": string,"created_at": string,"id": string,"task_id": string }
+                  Insert: { "author_id"?: string | null,"body": string,"created_at"?: string,"id"?: string,"task_id": string }
+                  Update: { "author_id"?: string | null,"body"?: string,"created_at"?: string,"id"?: string,"task_id"?: string }
+                  Relationships: []
+                },"tasks": {
+                  Row: { "assignee_id": string,"created_at": string,"created_by": string | null,"details": string | null,"done_at": string | null,"due_on": string | null,"id": string,"priority": string,"status": string,"title": string,"updated_at": string }
+                  Insert: { "assignee_id": string,"created_at"?: string,"created_by"?: string | null,"details"?: string | null,"done_at"?: string | null,"due_on"?: string | null,"id"?: string,"priority"?: string,"status"?: string,"title": string,"updated_at"?: string }
+                  Update: { "assignee_id"?: string,"created_at"?: string,"created_by"?: string | null,"details"?: string | null,"done_at"?: string | null,"due_on"?: string | null,"id"?: string,"priority"?: string,"status"?: string,"title"?: string,"updated_at"?: string }
+                  Relationships: []
                 },"profiles": {
                   Row: {
                     "is_team_lead": boolean,"on_leave": boolean,"sales_level": string,"reports_to": string | null,"employee_code": string | null,"department_id": string | null,"designation": string | null,"joined_on": string | null,"employment_type": string,"employment_status": string,
@@ -778,6 +788,9 @@ isOneToOne: false
                            },
 "is_hr":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"my_reports":
+{ Args: Record<PropertyKey, never>; Returns: string[]
                            },
 "is_content_reader":
 { Args: Record<PropertyKey, never>; Returns: boolean

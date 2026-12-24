@@ -1,14 +1,16 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
+import { todayIST } from "./enquiry-query";
 
 export type Assignment = { mode: "off" | "balanced" | "by_course"; members: string[]; courses: Record<string, string> };
 export const NO_ASSIGN: Assignment = { mode: "off", members: [], courses: {} };
 
 export async function getAssignment(includeAway = false): Promise<Assignment> { // Team page edits the full list
   const db = createAdminClient();
-  const [{ data }, { data: away }] = await Promise.all([db.from("admin_settings").select("value").eq("key", "lead_assignment").maybeSingle(), db.from("profiles").select("id").eq("on_leave", true)]);
+  const [{ data }, { data: away }, { data: onLeave }] = await Promise.all([db.from("admin_settings").select("value").eq("key", "lead_assignment").maybeSingle(), db.from("profiles").select("id").eq("on_leave", true),
+    db.from("leave_requests").select("user_id").eq("status", "approved").neq("kind", "wfh").lte("from_day", todayIST()).gte("to_day", todayIST())]);
   const v = (data?.value ?? {}) as Partial<Assignment>;
-  const off = new Set((away ?? []).map((p) => p.id)); // people on leave get no new leads
+  const off = new Set([...(away ?? []).map((p) => p.id), ...(onLeave ?? []).map((l) => l.user_id)]); // people on leave (flag or approved leave today) get no new leads
   return { mode: v.mode === "balanced" || v.mode === "by_course" ? v.mode : "off", members: Array.isArray(v.members) ? v.members.filter((m) => includeAway || !off.has(m)) : [], courses: v.courses && typeof v.courses === "object" ? v.courses : {} };
 }
 

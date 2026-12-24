@@ -2,6 +2,7 @@ import { levelOf, monthOf, monthRange, monthStats } from "@/lib/sales-team";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES } from "@/lib/org";
 import { PageTitle } from "@/components/app/ui";
+import { STAFF_ROLES } from "@/lib/hr";
 import OrgTree, { type OrgDept, type OrgNode } from "./OrgTree";
 
 // Org chart page body. Admin (tree = null): the whole company, grouped by department, with each salesperson's month.
@@ -17,7 +18,7 @@ export default async function OrgChart({ tree, viewer }: { tree: string[] | null
     const db = createAdminClient();
     const [{ data: staff }, { data: deps }] = await Promise.all([
       db.from("profiles").select("id, full_name, email, phone, role, created_at, reports_to, on_leave, sales_level, employee_code, department_id, designation, joined_on, employment_type, employment_status")
-        .in("role", ["admin", "manager", "counsellor", "trainer"]).eq("is_demo", false).order("full_name"),
+        .in("role", [...STAFF_ROLES]).eq("is_demo", false).order("full_name"),
       db.from("departments").select("id, name, head_id").order("sort_order").order("name"),
     ]);
     const all = staff ?? [];

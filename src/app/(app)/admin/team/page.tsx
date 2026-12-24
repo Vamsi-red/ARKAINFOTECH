@@ -8,16 +8,17 @@ import { getAssignment } from "@/lib/assign";
 import { Flash, PageTitle, Status, day } from "@/components/app/ui";
 import { LEVELS, LEVEL_ORDER, levelOf, rank } from "@/lib/sales-team";
 import Confirm from "@/components/app/Confirm";
+import { STAFF_ROLES } from "@/lib/hr";
 
 export const metadata: Metadata = { title: "Team" };
-const ROLE_TONE: Record<string, string> = { admin: "active", manager: "interested", counsellor: "contacted", trainer: "published" };
+const ROLE_TONE: Record<string, string> = { admin: "active", manager: "interested", counsellor: "contacted", trainer: "published", hr: "new" };
 
 export default async function Team({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
   const sb = await createClient();
   const [{ data: staff }, { data: courses }, assign, { data: depts }] = await Promise.all([
-    sb.from("profiles").select("id, full_name, email, role, created_at, sales_level, reports_to, on_leave, employee_code, department_id, designation, joined_on").in("role", ["admin", "manager", "counsellor", "trainer"]).order("role").order("created_at"),
+    sb.from("profiles").select("id, full_name, email, role, created_at, sales_level, reports_to, on_leave, employee_code, department_id, designation, joined_on").in("role", [...STAFF_ROLES]).order("role").order("created_at"),
     sb.from("courses").select("id, title").eq("published", true).order("sort_order"),
     getAssignment(true),
     sb.from("departments").select("id, name, head_id").order("sort_order").order("name"),
@@ -28,11 +29,11 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
   const nameOf = (id: string | null) => { const p = sales.find((x) => x.id === id); return p ? p.full_name || p.email : "Admin"; };
   return (
     <>
-      <PageTitle title="Team" sub="Admins see everything. Sales (counsellor accounts) see only their own leads and unassigned ones, plus their targets and incentives; in the sales hierarchy (BDA → Team Leader → Senior Team Leader → Sales Manager → Admin) each leader also sees everyone below them and approves their discounts. Trainers see only the batches they teach: classes, attendance, materials and assignments. Content managers edit courses, blog and website text, not leads or payments." />
+      <PageTitle title="Team" sub="Admins see everything. Sales (counsellor accounts) see only their own leads and unassigned ones, plus their targets and incentives; in the sales hierarchy (BDA → Team Leader → Senior Team Leader → Sales Manager → Admin) each leader also sees everyone below them and approves their discounts. Trainers see only the batches they teach: classes, attendance, materials and assignments. Content managers edit courses, blog and website text, not leads or payments. HR keeps employee records, attendance, leave and holidays. Everyone on the team checks in and applies for leave from their own My HR page." />
       <Flash ok={sp.ok} error={sp.error} />
       <form action={addManager} className="card mb-6 flex flex-wrap items-end gap-3">
         <label className="block min-w-64 flex-1"><span className="label">Add a team member (email they registered with)</span><input className="input" name="email" type="email" required placeholder="name@example.com" /></label>
-        <label className="block"><span className="label">As</span><select className="input" name="role" defaultValue="counsellor"><option value="counsellor">Sales / counsellor (leads)</option><option value="trainer">Trainer (their batches)</option><option value="manager">Content manager</option></select></label>
+        <label className="block"><span className="label">As</span><select className="input" name="role" defaultValue="counsellor"><option value="counsellor">Sales / counsellor (leads)</option><option value="trainer">Trainer (their batches)</option><option value="manager">Content manager</option><option value="hr">HR (attendance, leave, employee records)</option></select></label>
         <button className="btn">Add</button>
         <p className="muted w-full">They need an account first: send them <b>/register</b> (or they can sign in with Google once), then add their email here.</p>
       </form>

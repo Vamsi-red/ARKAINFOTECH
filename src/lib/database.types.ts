@@ -583,6 +583,21 @@ isOneToOne: false
                   Insert: { "created_at"?: string,"head_id"?: string | null,"id"?: string,"name": string,"sort_order"?: number }
                   Update: { "created_at"?: string,"head_id"?: string | null,"id"?: string,"name"?: string,"sort_order"?: number }
                   Relationships: []
+                },"holidays": {
+                  Row: { "day": string,"name": string }
+                  Insert: { "day": string,"name": string }
+                  Update: { "day"?: string,"name"?: string }
+                  Relationships: []
+                },"leave_requests": {
+                  Row: { "created_at": string,"days": number,"decided_at": string | null,"decided_by": string | null,"from_day": string,"half_day": boolean,"id": string,"kind": string,"manager_at": string | null,"manager_id": string | null,"note": string | null,"reason": string,"status": string,"to_day": string,"user_id": string }
+                  Insert: { "created_at"?: string,"days": number,"decided_at"?: string | null,"decided_by"?: string | null,"from_day": string,"half_day"?: boolean,"id"?: string,"kind": string,"manager_at"?: string | null,"manager_id"?: string | null,"note"?: string | null,"reason": string,"status"?: string,"to_day": string,"user_id": string }
+                  Update: { "created_at"?: string,"days"?: number,"decided_at"?: string | null,"decided_by"?: string | null,"from_day"?: string,"half_day"?: boolean,"id"?: string,"kind"?: string,"manager_at"?: string | null,"manager_id"?: string | null,"note"?: string | null,"reason"?: string,"status"?: string,"to_day"?: string,"user_id"?: string }
+                  Relationships: []
+                },"staff_attendance": {
+                  Row: { "check_in": string | null,"check_out": string | null,"day": string,"edited_by": string | null,"note": string | null,"user_id": string,"wfh": boolean }
+                  Insert: { "check_in"?: string | null,"check_out"?: string | null,"day": string,"edited_by"?: string | null,"note"?: string | null,"user_id": string,"wfh"?: boolean }
+                  Update: { "check_in"?: string | null,"check_out"?: string | null,"day"?: string,"edited_by"?: string | null,"note"?: string | null,"user_id"?: string,"wfh"?: boolean }
+                  Relationships: []
                 },"profiles": {
                   Row: {
                     "is_team_lead": boolean,"on_leave": boolean,"sales_level": string,"reports_to": string | null,"employee_code": string | null,"department_id": string | null,"designation": string | null,"joined_on": string | null,"employment_type": string,"employment_status": string,
@@ -761,6 +776,9 @@ isOneToOne: false
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_hr":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "is_content_reader":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -787,7 +805,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "student"|"admin"|"manager"|"counsellor"|"trainer","enquiry_status": "new"|"contacted"|"interested"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
+            "app_role": "student"|"admin"|"manager"|"counsellor"|"trainer"|"hr","enquiry_status": "new"|"contacted"|"interested"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -907,7 +925,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["student", "admin", "manager", "counsellor", "trainer"],"enquiry_status": ["new", "contacted", "interested", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
+            "app_role": ["student", "admin", "manager", "counsellor", "trainer", "hr"],"enquiry_status": ["new", "contacted", "interested", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
           }
         }
 } as const

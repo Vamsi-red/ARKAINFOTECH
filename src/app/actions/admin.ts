@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
-import { requireAdminWrite, requireEditorWrite, safeNext } from "@/lib/auth";
+import { requireAdminWrite, requireEditorWrite, requireHr, safeNext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { CONTENT_SCHEMA } from "@/lib/content-schema";
 import { mediaUsage, usedBy } from "@/lib/media";
@@ -13,6 +13,7 @@ import { uniqueSlug } from "@/lib/slug";
 import { branchOf } from "@/lib/branches";
 import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
 import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES } from "@/lib/org";
+import { STAFF_ROLES } from "@/lib/hr";
 
 // Redirect back with a flash message; the query goes before any #anchor.
 const back = (target: string, msg: string, kind: "ok" | "error" = "ok"): never => {
@@ -418,10 +419,10 @@ export async function deleteCoupon(form: FormData) {
 }
 
 /* ---------------- team (managers, counsellors) ---------------- */
-const TEAM_ROLES = { manager: "a content manager. They'll land in /manager", counsellor: "a salesperson. They'll land in /sales", trainer: "a trainer. Pick them on their batches; they'll land in /trainer" } as const;
+const TEAM_ROLES = { manager: "a content manager. They'll land in /manager", counsellor: "a salesperson. They'll land in /sales", trainer: "a trainer. Pick them on their batches; they'll land in /trainer", hr: "on the HR team. They'll land in /hr" } as const;
 export async function addManager(form: FormData) {
   const { user } = await requireAdminWrite();
-  const email = str(form, "email").toLowerCase(), r = str(form, "role"), role = r === "counsellor" || r === "trainer" ? r : "manager";
+  const email = str(form, "email").toLowerCase(), r = str(form, "role"), role = r === "counsellor" || r === "trainer" || r === "hr" ? r : "manager";
   if (!z.email().safeParse(email).success) back("/admin/team", "Enter the email they registered with", "error");
   const sb = await createClient();
   const { data: p } = await sb.from("profiles").select("id, role").ilike("email", email).maybeSingle();
@@ -434,24 +435,24 @@ export async function addManager(form: FormData) {
 export async function removeManager(form: FormData) {
   await requireAdminWrite();
   const sb = await createClient();
-  const { data } = await sb.from("profiles").update({ role: "student" }).eq("id", str(form, "id")).in("role", ["manager", "counsellor", "trainer"]).select("email").maybeSingle();
+  const { data } = await sb.from("profiles").update({ role: "student" }).eq("id", str(form, "id")).in("role", ["manager", "counsellor", "trainer", "hr"]).select("email").maybeSingle();
   back("/admin/team", data ? `${data.email} is no longer on the team (their leads stay assigned; reassign them from Leads).` : "Nothing changed.");
 }
 
 /* ---------------- organisation: employee details, departments ---------------- */
-const STAFF = ["admin", "manager", "counsellor", "trainer"] as const;
+const STAFF = STAFF_ROLES;
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/.test(v);
 
 // Employee ID, department, designation, joining date, type, status and (not for sales or admins) who they report to.
 // Sales reporting lines are set in the Sales hierarchy, which also checks levels.
 export async function saveEmployee(form: FormData) {
-  await requireAdminWrite();
-  const id = str(form, "id"), here = `/admin/team/${id}`;
-  if (!isUuid(id)) redirect("/admin/team");
+  const { isAdmin } = await requireHr();
+  const id = str(form, "id"), base = isAdmin && str(form, "base") === "/admin/team" ? "/admin/team" : "/hr/employees", here = `${base}/${id}`;
+  if (!isUuid(id)) redirect(base);
   const sb = await createClient();
   const { data: staff } = await sb.from("profiles").select("id, role, reports_to").in("role", [...STAFF]);
   const me = (staff ?? []).find((s) => s.id === id);
-  if (!me) back("/admin/team", "That person isn't on the team.", "error");
+  if (!me) back(base, "That person isn't on the team.", "error");
   const code = str(form, "employee_code"), dept = str(form, "department_id"), joined = str(form, "joined_on");
   const type = str(form, "employment_type"), status = str(form, "employment_status");
   if (!/^[A-Za-z0-9-]{1,20}$/.test(code)) back(here, "Employee ID: up to 20 letters, digits or dashes.", "error");
@@ -461,7 +462,7 @@ export async function saveEmployee(form: FormData) {
   const row: TablesUpdate<"profiles"> = {
     employee_code: code, department_id: dept || null, designation: str(form, "designation").slice(0, 80) || null, joined_on: joined || null, employment_type: type, employment_status: status,
   };
-  if (me!.role !== "counsellor" && me!.role !== "admin") {
+  if (isAdmin && me!.role !== "counsellor" && me!.role !== "admin") { // reporting lines: admins only
     const boss = str(form, "reports_to");
     if (boss) {
       // not themselves, and not someone who already reports to them (directly or further down)
@@ -473,7 +474,7 @@ export async function saveEmployee(form: FormData) {
   }
   const { error } = await sb.from("profiles").update(row).eq("id", id);
   if (error) back(here, error.code === "23505" ? `Employee ID ${code} is already taken.` : error.message, "error");
-  revalidatePath("/admin/team"); revalidatePath("/admin/org");
+  revalidatePath("/admin/team"); revalidatePath("/admin/org"); revalidatePath("/hr/employees");
   back(here, "Saved.");
 }
 

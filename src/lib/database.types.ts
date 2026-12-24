@@ -485,17 +485,23 @@ isOneToOne: false
                   ]
                 },"courses": {
                   Row: {
-                    "created_at": string,"description": string,"duration": string,"fee": number,"id": string,"image_url": string | null,"included": (string)[],"mode": string,"original_fee": number | null,"published": boolean,"sample_url": string | null,"seo_description": string | null,"seo_title": string | null,"skills": (string)[],"slug": string,"sort_order": number,"summary": string,"syllabus": NonNullable<Json>,"syllabus_pdf_url": string | null,"title": string,"track": string,"updated_at": string
+                    "created_at": string,"description": string,"duration": string,"fee": number,"id": string,"image_url": string | null,"included": (string)[],"mode": string,"original_fee": number | null,"published": boolean,"review_at": string | null,"review_by": string | null,"review_note": string | null,"sample_url": string | null,"seo_description": string | null,"seo_title": string | null,"skills": (string)[],"slug": string,"sort_order": number,"summary": string,"syllabus": NonNullable<Json>,"syllabus_pdf_url": string | null,"title": string,"track": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string,"duration"?: string,"fee": number,"id"?: string,"image_url"?: string | null,"included"?: (string)[],"mode"?: string,"original_fee"?: number | null,"published"?: boolean,"sample_url"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"skills"?: (string)[],"slug": string,"sort_order"?: number,"summary"?: string,"syllabus"?: NonNullable<Json>,"syllabus_pdf_url"?: string | null,"title": string,"track": string,"updated_at"?: string
+                    "created_at"?: string,"description"?: string,"duration"?: string,"fee": number,"id"?: string,"image_url"?: string | null,"included"?: (string)[],"mode"?: string,"original_fee"?: number | null,"published"?: boolean,"review_at"?: string | null,"review_by"?: string | null,"review_note"?: string | null,"sample_url"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"skills"?: (string)[],"slug": string,"sort_order"?: number,"summary"?: string,"syllabus"?: NonNullable<Json>,"syllabus_pdf_url"?: string | null,"title": string,"track": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string,"duration"?: string,"fee"?: number,"id"?: string,"image_url"?: string | null,"included"?: (string)[],"mode"?: string,"original_fee"?: number | null,"published"?: boolean,"sample_url"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"skills"?: (string)[],"slug"?: string,"sort_order"?: number,"summary"?: string,"syllabus"?: NonNullable<Json>,"syllabus_pdf_url"?: string | null,"title"?: string,"track"?: string,"updated_at"?: string
+                    "created_at"?: string,"description"?: string,"duration"?: string,"fee"?: number,"id"?: string,"image_url"?: string | null,"included"?: (string)[],"mode"?: string,"original_fee"?: number | null,"published"?: boolean,"review_at"?: string | null,"review_by"?: string | null,"review_note"?: string | null,"sample_url"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"skills"?: (string)[],"slug"?: string,"sort_order"?: number,"summary"?: string,"syllabus"?: NonNullable<Json>,"syllabus_pdf_url"?: string | null,"title"?: string,"track"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "courses_review_by_fkey"
+      columns: ["review_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "courses_track_fkey"
       columns: ["track"]
 isOneToOne: false
@@ -939,19 +945,25 @@ isOneToOne: false
                   ]
                 },"posts": {
                   Row: {
-                    "author_name": string,"body": string,"cover_url": string | null,"created_at": string,"created_by": string | null,"excerpt": string,"id": string,"published": boolean,"published_at": string | null,"seo_description": string | null,"seo_title": string | null,"slug": string,"tags": (string)[],"title": string,"updated_at": string
+                    "author_name": string,"body": string,"cover_url": string | null,"created_at": string,"created_by": string | null,"excerpt": string,"id": string,"published": boolean,"published_at": string | null,"review_at": string | null,"review_by": string | null,"review_note": string | null,"seo_description": string | null,"seo_title": string | null,"slug": string,"tags": (string)[],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_name"?: string,"body"?: string,"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"excerpt"?: string,"id"?: string,"published"?: boolean,"published_at"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"slug": string,"tags"?: (string)[],"title": string,"updated_at"?: string
+                    "author_name"?: string,"body"?: string,"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"excerpt"?: string,"id"?: string,"published"?: boolean,"published_at"?: string | null,"review_at"?: string | null,"review_by"?: string | null,"review_note"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"slug": string,"tags"?: (string)[],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "author_name"?: string,"body"?: string,"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"excerpt"?: string,"id"?: string,"published"?: boolean,"published_at"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"slug"?: string,"tags"?: (string)[],"title"?: string,"updated_at"?: string
+                    "author_name"?: string,"body"?: string,"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"excerpt"?: string,"id"?: string,"published"?: boolean,"published_at"?: string | null,"review_at"?: string | null,"review_by"?: string | null,"review_note"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"slug"?: string,"tags"?: (string)[],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "posts_created_by_fkey"
       columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "posts_review_by_fkey"
+      columns: ["review_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]

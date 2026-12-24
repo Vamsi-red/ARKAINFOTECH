@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { requireEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { deletePost, savePost } from "@/app/actions/posts";
-import { Flash, PageTitle, Status } from "@/components/app/ui";
+import { Flash, PageTitle } from "@/components/app/ui";
+import Review, { ReviewPill } from "./Review";
 import Confirm from "@/components/app/Confirm";
 import Uploader from "@/components/app/Uploader";
 import BodyEditor from "./BodyEditor";
@@ -20,13 +21,16 @@ export async function EditPost({ params, searchParams, base }: { params: Promise
   const sb = await createClient();
   const post = isNew ? null : (await sb.from("posts").select("*").eq("id", id).maybeSingle()).data;
   if (!isNew && !post) notFound();
+  const isAdmin = profile.role === "admin";
+  const by = isAdmin && post?.review_by ? (await sb.from("profiles").select("full_name").eq("id", post.review_by).maybeSingle()).data?.full_name : null;
   const F = "block";
   return (
     <>
-      <PageTitle title={post ? post.title : "New post"} sub={<><a className="underline" href={`${base}/blog`}>← All posts</a>{post ? <> · <Status s={post.published ? "published" : "draft"} /></> : null}</>}>
+      <PageTitle title={post ? post.title : "New post"} sub={<><a className="underline" href={`${base}/blog`}>← All posts</a>{post ? <> · <ReviewPill row={post} /></> : null}</>}>
         {post ? <a className="btn-ghost" href={`/blog/${post.slug}`} target="_blank" rel="noopener">{post.published ? "View on website" : "Preview draft"}</a> : null}
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
+      {post ? <Review kind="post" row={post} base={base} isAdmin={isAdmin} by={by} /> : null}
       <form action={savePost} className="grid gap-6 xl:grid-cols-[1fr_320px]"><UnsavedGuard />
         <input type="hidden" name="base" value={base} />{post ? <input type="hidden" name="id" value={post.id} /> : null}
         <div className="card space-y-4">
@@ -36,7 +40,8 @@ export async function EditPost({ params, searchParams, base }: { params: Promise
         </div>
         <div className="space-y-4">
           <div className="card space-y-3">
-            <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="published" className="h-4 w-4" defaultChecked={post?.published ?? false} /> Published (visible at /blog)</label>
+            {isAdmin || post?.published ? <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="published" className="h-4 w-4" defaultChecked={post?.published ?? false} /> Published (visible at /blog)</label>
+              : <p className="muted text-sm">An admin puts posts on the website: save it, then send it for approval at the top of the page.</p>}
             <button className="btn w-full">Save post</button>
           </div>
           <div className="card space-y-3">

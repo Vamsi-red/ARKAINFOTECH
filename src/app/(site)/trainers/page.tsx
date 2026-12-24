@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/content";
 import { notFound } from "next/navigation";
 import { getCourses, getTrainers } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 import { Crumbs, PageHead } from "@/components/site/ui";
 import { Cta, Trainers } from "@/components/site/sections";
 
-export const metadata: Metadata = { title: "Trainers", description: "Meet the Arka Infotech trainers: working professionals who teach Data Science, DevOps, Full Stack, Cloud and Cyber Security." };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta("trainers", { title: "Trainers", description: "Meet the Arka Infotech trainers: working professionals who teach Data Science, DevOps, Full Stack, Cloud and Cyber Security." });
+}
 
 // Only exists once at least one trainer is shown on the website (Admin → Trainers).
 export default async function TrainersPage() {

@@ -14,7 +14,9 @@ import { branchOf } from "@/lib/branches";
 import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
 import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES } from "@/lib/org";
 import { STAFF_ROLES } from "@/lib/hr";
-import { welcomeToBatch } from "@/lib/notify";
+import { tell, welcomeToBatch } from "@/lib/notify";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { siteUrl } from "@/lib/email";
 
 // Redirect back with a flash message; the query goes before any #anchor.
 const back = (target: string, msg: string, kind: "ok" | "error" = "ok"): never => {
@@ -136,7 +138,8 @@ export async function setPublished(form: FormData) {
   await requireEditorWrite();
   const sb = await createClient();
   const published = form.get("published") === "true";
-  await sb.from("courses").update({ published }).eq("id", str(form, "id"));
+  const { error } = await sb.from("courses").update({ published }).eq("id", str(form, "id"));
+  if (error) back(safeNext(str(form, "back"), `${area(form)}/courses`), error.message, "error");
   revalidatePath("/", "layout");
   back(safeNext(str(form, "back"), `${area(form)}/courses`), published ? "Course published." : "Course unpublished.");
 }
@@ -337,6 +340,11 @@ export async function saveContent(form: FormData) {
   } else {
     value = Object.fromEntries(def!.fields.map((f) => [f.name, f.type === "image" ? (str(form, `${f.name}__url`) || str(form, f.name)) : str(form, f.name)]));
   }
+  if (key === "announcement") {
+    const a = value as Record<string, string>;
+    if (a.ends_at && !/^\d{4}-\d{2}-\d{2}$/.test(a.ends_at)) back(here, "Show until needs a date like 2027-01-31.", "error");
+    if (a.link && !/^\/(?!\/)|^https:\/\//.test(a.link)) back(here, "The link must be a page of this website (starting with /) or a full https:// address.", "error");
+  }
   for (const f of def!.fields) if (f.type === "url" || f.type === "image") {
     const vals = Array.isArray(value) ? value.map((r) => (r as Record<string, string>)[f.name]) : [(value as Record<string, string>)[f.name]];
     if (vals.some((u) => !httpUrl.safeParse(u ?? "").success)) back(here, `${f.label} must start with https://`, "error");
@@ -527,4 +535,47 @@ export async function removeVacancy(form: FormData) {
   if (isUuid(id)) await (await createClient()).from("vacancies").delete().eq("id", id);
   revalidatePath("/admin/org"); revalidatePath("/sales/org");
   back("/admin/org#vacancies", str(form, "filled") ? "Marked as filled." : "Vacant position removed.");
+}
+
+// Publishing approval for courses and blog posts: a content manager sends a draft for approval,
+// an admin approves it (it goes live) or sends it back with a note. The database lets only admins publish.
+const REVIEW = { course: { table: "courses", path: "courses", what: "course", site: "courses" }, post: { table: "posts", path: "blog", what: "blog post", site: "blog" } } as const;
+const reviewOf = (form: FormData) => { const kind = form.get("kind") === "post" ? "post" : "course"; return { kind, ...REVIEW[kind], id: str(form, "id") }; };
+
+export async function askToPublish(form: FormData) {
+  const { profile } = await requireEditorWrite();
+  const r = reviewOf(form), here = `${area(form)}/${r.path}/${r.id}`, withdraw = form.get("withdraw") === "1";
+  const sb = await createClient();
+  const { data: row } = await sb.from(r.table as "courses").select("title, published, review_at").eq("id", r.id).maybeSingle();
+  if (!row) back(`${area(form)}/${r.path}`, "Not found.", "error");
+  if (row!.published) back(here, "It's already published.", "error");
+  const { error } = await sb.from(r.table as "courses").update(withdraw ? { review_at: null, review_by: null } : { review_at: new Date().toISOString(), review_by: profile.id, review_note: null }).eq("id", r.id);
+  if (error) back(here, error.message, "error");
+  if (!withdraw && !row!.review_at) {
+    const { data: admins } = await createAdminClient().from("profiles").select("id, email").eq("role", "admin").eq("is_demo", false);
+    await tell(admins ?? [], `${profile.full_name || "The content manager"} asked to publish “${row!.title}”`,
+      [`A ${r.what} is waiting for your approval. Read it, then approve it to put it on the website, or send it back saying what to change.`], { label: "Review it", url: `${siteUrl()}/admin/${r.path}/${r.id}` });
+  }
+  revalidatePath(here);
+  back(here, withdraw ? "Taken out of the approval queue." : "Sent to the admins for approval.");
+}
+
+export async function decidePublish(form: FormData) {
+  await requireAdminWrite();
+  const r = reviewOf(form), here = `/admin/${r.path}/${r.id}`, approve = form.get("decision") === "approve", note = str(form, "note").slice(0, 500);
+  if (!approve && !note) back(here, "Say what to change, so they know what to fix.", "error");
+  const sb = await createClient();
+  const { data: row } = await sb.from(r.table as "courses").select("title, slug, review_by").eq("id", r.id).maybeSingle();
+  if (!row) back(`/admin/${r.path}`, "Not found.", "error");
+  const upd = approve ? { published: true } : { review_at: null, review_note: note };
+  const { error } = r.kind === "post"
+    ? await sb.from("posts").update(approve ? { ...upd, published_at: (await sb.from("posts").select("published_at").eq("id", r.id).maybeSingle()).data?.published_at ?? new Date().toISOString() } : upd).eq("id", r.id)
+    : await sb.from("courses").update(upd).eq("id", r.id);
+  if (error) back(here, error.message, "error");
+  const { data: who } = row!.review_by ? await createAdminClient().from("profiles").select("id, email, role").eq("id", row!.review_by).maybeSingle() : { data: null };
+  if (who) await tell(who, approve ? `“${row!.title}” is live` : `“${row!.title}” was sent back`,
+    approve ? [`An admin approved your ${r.what}. It's on the website now.`] : [`An admin sent your ${r.what} back: ${note}`, "Make the changes, then send it for approval again."],
+    approve ? { label: "View it", url: `${siteUrl()}/${r.site}/${row!.slug}` } : { label: "Open it", url: `${siteUrl()}${who.role === "admin" ? "/admin" : "/manager"}/${r.path}/${r.id}` });
+  revalidatePath(approve ? "/" : here, approve ? "layout" : undefined);
+  back(here, approve ? "Approved. It's live on the website." : "Sent back with your note.");
 }

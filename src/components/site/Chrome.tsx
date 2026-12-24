@@ -3,6 +3,15 @@ import { getPlacements, getCourses, getTracks, getTrainers, inr, type Track } fr
 import { getSession } from "@/lib/auth";
 import { Arr, SearchIcon, U, acc } from "./ui";
 import { byBranch } from "@/lib/branches";
+import { todayIST } from "@/lib/enquiry-query";
+
+// The strip across the top of every page (Website content → Website announcement), until its end date. Links only to our pages or https.
+export async function Announcement() {
+  const { announcement: a } = await getContent();
+  const text = a.text?.trim(), href = a.link?.trim() ?? "";
+  if (!text || (a.ends_at && a.ends_at.trim() < todayIST())) return null;
+  return <div className="annc" role="region" aria-label="Announcement"><p>{text}</p>{/^\/(?!\/)|^https:\/\//.test(href) ? <a href={href}>{a.link_text?.trim() || "Find out more"}</a> : null}</div>;
+}
 
 const chev = <svg className="chev-r" width="16" height="16" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>;
 const ACCENTS = ["var(--plt)", "var(--cpd)", "var(--psc)"];

@@ -2,6 +2,9 @@
 export type Field = { name: string; label: string; type?: "text" | "textarea" | "url" | "image" };
 export type Section = { key: string; label: string; help?: string; list?: boolean; fields: Field[] };
 
+// Public pages whose Google title and description can be changed (Website content → Google titles). Courses and blog posts have their own.
+export const SEO_PAGES = [["home", "Home"], ["courses", "Courses"], ["about", "About"], ["trainers", "Trainers"], ["placements", "Placements"], ["blog", "Blog"], ["careers", "Careers"], ["contact", "Contact"], ["faqs", "FAQs"]] as const;
+
 export const CONTENT_SCHEMA: Section[] = [
   { key: "contact", label: "Contact details", help: "Used in the header, footer, contact page and every WhatsApp button.", fields: [
     { name: "phone", label: "Phone" }, { name: "whatsapp", label: "WhatsApp number with country code (e.g. 918688872742)" },
@@ -36,6 +39,11 @@ export const CONTENT_SCHEMA: Section[] = [
     { name: "ends_at", label: "Offer ends (YYYY-MM-DD, optional; shows a countdown and hides the popup after)" }, { name: "button", label: "Button text" },
     { name: "scroll_percent", label: "Show after scrolling this % of the page" }, { name: "delay_seconds", label: "…or after this many seconds" },
     { name: "show_again_days", label: "Show again to the same visitor after (days)" }] },
+  { key: "announcement", label: "Website announcement", help: "One line in a strip across the top of every page of the website, e.g. a new batch or an offer. Empty the text to hide it; it also hides itself after the end date.", fields: [
+    { name: "text", label: "Announcement (one short line)" }, { name: "link", label: "Link (optional: a page like /courses/devops, or a full https:// address)" },
+    { name: "link_text", label: "Link text (e.g. See batches)" }, { name: "ends_at", label: "Show until (YYYY-MM-DD, optional)" }] },
+  { key: "seo", label: "Google titles and descriptions", help: "What Google, WhatsApp and LinkedIn show for each page. Titles up to about 60 characters (shown as typed), descriptions up to about 160. Leave a box empty to keep the page's own. Courses and blog posts have theirs on their edit pages.",
+    fields: SEO_PAGES.flatMap(([k, l]) => [{ name: `${k}_title`, label: `${l}: title` }, { name: `${k}_description`, label: `${l}: description` }]) },
   { key: "stats", label: "Stats (counters)", list: true, fields: [{ name: "value", label: "Value (e.g. 500+)" }, { name: "label", label: "Label" }] },
   { key: "why", label: "Why Arka points", list: true, fields: [{ name: "title", label: "Title" }, { name: "text", label: "Text", type: "textarea" }] },
   { key: "skills", label: "Skills tiles", list: true, fields: [{ name: "name", label: "Skill" }] },

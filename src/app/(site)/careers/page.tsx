@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { getContent, waLink } from "@/lib/content";
+import { getContent, waLink, pageMeta } from "@/lib/content";
 import { Crumbs, PageHead, SecHead, WaBtn } from "@/components/site/ui";
 import { Cta } from "@/components/site/sections";
 
-export const metadata: Metadata = { title: "Careers", description: "Work with Arka Infotech: trainer, mentor, counsellor and internship roles. See open positions and apply." };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta("careers", { title: "Careers", description: "Work with Arka Infotech: trainer, mentor, counsellor and internship roles. See open positions and apply." });
+}
 
 const PERKS = [
   { h: "Teach what you use", p: "Share real industry skills with students who want to get job-ready." },

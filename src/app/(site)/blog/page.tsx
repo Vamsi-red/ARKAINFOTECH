@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/content";
 import { getPosts } from "@/lib/blog";
 import { Crumbs, PageHead } from "@/components/site/ui";
 import PostCard from "@/components/site/PostCard";
 import { Cta } from "@/components/site/sections";
 
-export const metadata: Metadata = { title: "Blog", description: "Career guides, roadmaps and practical tips for IT learners: Data Science, DevOps, Full Stack, Cloud and Cyber Security." };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta("blog", { title: "Blog", description: "Career guides, roadmaps and practical tips for IT learners: Data Science, DevOps, Full Stack, Cloud and Cyber Security." });
+}
 
 export default async function Blog({ searchParams }: { searchParams: Promise<{ tag?: string }> }) {
   const tag = (await searchParams).tag ?? "";

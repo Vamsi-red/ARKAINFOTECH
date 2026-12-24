@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { getContent, waHello } from "@/lib/content";
+import { getContent, waHello, pageMeta } from "@/lib/content";
 import { Crumbs, PageHead, SecHead, WaBtn } from "@/components/site/ui";
 import { Enquiry } from "@/components/site/sections";
 
-export const metadata: Metadata = { title: "Contact", description: "Say hello or enrol. Email, phone, WhatsApp, Instagram and LinkedIn." };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta("contact", { title: "Contact", description: "Say hello or enrol. Email, phone, WhatsApp, Instagram and LinkedIn." });
+}
 
 export default async function Contact() {
   const { contact } = await getContent();

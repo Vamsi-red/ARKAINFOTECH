@@ -4,7 +4,8 @@ import { requireEditor } from "@/lib/auth";
 import type { Area } from "./area";
 import { createClient } from "@/lib/supabase/server";
 import { addResource, deleteBatch, deleteCourse, deleteResource, saveBatch, setPublished } from "@/app/actions/admin";
-import { Flash, PageTitle, Status } from "@/components/app/ui";
+import { Flash, PageTitle } from "@/components/app/ui";
+import Review, { ReviewPill } from "./Review";
 import Confirm from "@/components/app/Confirm";
 import CourseForm from "./CourseForm";
 import Uploader from "@/components/app/Uploader";
@@ -12,7 +13,8 @@ import Uploader from "@/components/app/Uploader";
 export const metadata: Metadata = { title: "Edit course" };
 
 export async function EditCourse({ params, searchParams, base }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }>; base: Area }) {
-  await requireEditor(base);
+  const { profile } = await requireEditor(base);
+  const isAdmin = profile.role === "admin";
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const sb = await createClient();
@@ -25,16 +27,18 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
   ]);
   const taken = (b: string) => (batchEnrol ?? []).filter((e) => e.batch_id === b).length;
   if (!course) notFound();
+  const by = isAdmin && course.review_by ? (await sb.from("profiles").select("full_name").eq("id", course.review_by).maybeSingle()).data?.full_name : null;
   return (
     <>
-      <PageTitle title={course.title} sub={<><a className="underline" href={`${base}/courses`}>← All courses</a> · <Status s={course.published ? "published" : "draft"} /></>}>
+      <PageTitle title={course.title} sub={<><a className="underline" href={`${base}/courses`}>← All courses</a> · <ReviewPill row={course} /></>}>
         <a className="btn-ghost" href={`/courses/${course.slug}`} target="_blank" rel="noopener">{course.published ? "View on website" : "Preview draft"}</a>
         <a className="btn-ghost" href={`/portal/courses/${course.slug}`} target="_blank" rel="noopener">View as student</a>
-        <form action={setPublished}><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={course.id} /><input type="hidden" name="published" value={String(!course.published)} /><input type="hidden" name="back" value={`${base}/courses/${course.id}`} />
-          <button className="btn">{course.published ? "Unpublish" : "Publish"}</button></form>
+        {course.published || (isAdmin && !course.review_at) ? <form action={setPublished}><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={course.id} /><input type="hidden" name="published" value={String(!course.published)} /><input type="hidden" name="back" value={`${base}/courses/${course.id}`} />
+          <button className="btn">{course.published ? "Unpublish" : "Publish"}</button></form> : null}
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
-      <CourseForm base={base} course={course} tracks={tracks ?? []} trainers={trainers ?? []} assigned={(assigned ?? []).map((a) => a.trainer_id)} />
+      <Review kind="course" row={course} base={base} isAdmin={isAdmin} by={by} />
+      <CourseForm base={base} canPublish={isAdmin || course.published} course={course} tracks={tracks ?? []} trainers={trainers ?? []} assigned={(assigned ?? []).map((a) => a.trainer_id)} />
 
       <section id="batches" className="mt-10">
         <h2 className="mb-1 text-lg font-bold text-navy">Batches</h2>

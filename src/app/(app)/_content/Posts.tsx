@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { requireEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { Empty, Flash, PageTitle, Status, day } from "@/components/app/ui";
+import { Empty, Flash, PageTitle, day } from "@/components/app/ui";
+import { ReviewPill } from "./Review";
 import type { Area } from "./area";
 
 export const metadata: Metadata = { title: "Blog" };
@@ -10,7 +11,7 @@ export async function Posts({ searchParams, base }: { searchParams: Promise<{ ok
   await requireEditor(base);
   const sp = await searchParams;
   const sb = await createClient();
-  const { data: posts } = await sb.from("posts").select("id, slug, title, excerpt, published, published_at, updated_at, tags, cover_url").order("updated_at", { ascending: false });
+  const { data: posts } = await sb.from("posts").select("id, slug, title, excerpt, published, published_at, updated_at, tags, cover_url, review_at, review_note").order("updated_at", { ascending: false });
   return (
     <>
       <PageTitle title="Blog" sub="Articles shown at /blog. Drafts are only visible to the Arka team."><a className="btn" href={`${base}/blog/new`}>+ New post</a></PageTitle>
@@ -20,7 +21,7 @@ export async function Posts({ searchParams, base }: { searchParams: Promise<{ ok
           <a key={p.id} href={`${base}/blog/${p.id}`} className="card flex flex-col overflow-hidden p-0 transition hover:ring-brand">
             {p.cover_url ? <img src={p.cover_url} alt="" className="aspect-[16/9] w-full object-cover" /> : <div className="aspect-[16/9] w-full bg-gradient-to-br from-brand to-navy" />}
             <div className="flex flex-1 flex-col p-5">
-              <div className="mb-2 flex items-center gap-2"><Status s={p.published ? "published" : "draft"} /><span className="muted">{p.published ? day(p.published_at) : `edited ${day(p.updated_at)}`}</span></div>
+              <div className="mb-2 flex items-center gap-2"><ReviewPill row={p} /><span className="muted">{p.published ? day(p.published_at) : `edited ${day(p.updated_at)}`}</span></div>
               <p className="font-semibold text-navy">{p.title}</p>
               <p className="muted mt-1 line-clamp-2 flex-1">{p.excerpt}</p>
               {p.tags.length ? <p className="mt-3 text-xs text-slate-500">{p.tags.map((t) => `#${t}`).join(" ")}</p> : null}

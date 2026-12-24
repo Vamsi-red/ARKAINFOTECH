@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { getContent } from "@/lib/content";
+import { getContent, pageMeta } from "@/lib/content";
 import { getTrainers } from "@/lib/catalog";
 import { Cards, Crumbs, MediaText, PageHead, Tiles, Timeline } from "@/components/site/ui";
 import { Cta, Stats, Testimonials, Trainers } from "@/components/site/sections";
 
-export const metadata: Metadata = { title: "About us", description: "Bridging college theory and workplace readiness through hands-on projects." };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta("about", { title: "About us", description: "Bridging college theory and workplace readiness through hands-on projects." });
+}
 
 export default async function About() {
   const [{ about, pillars, contact }, trainers] = await Promise.all([getContent(), getTrainers()]);

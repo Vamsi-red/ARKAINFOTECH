@@ -23,7 +23,7 @@ export default async function AdminHome() {
   const count = (q: PromiseLike<{ count: number | null }>) => q.then((r) => r.count ?? 0);
   const [fin, s, students, students30, leads, leadsWeek, leadsMonth, waiting24, noFollowUp, enrolments, stageCounts, leads90, dueLeads, fees, starting,
     activeBatches, classesWeek, courses, staff, att, usesCheckIn, away, holidayToday, leaveWaiting, discounts, cash, claims, refunds, openTasks, lateTasks,
-    meetingsToday, depts, placedFy, broadcastsMonth, paidByCourse, recentEnq, recentPay, issues, ticketsOpen] = await Promise.all([
+    meetingsToday, depts, placedFy, broadcastsMonth, paidByCourse, recentEnq, recentPay, issues, ticketsOpen, postsWaiting] = await Promise.all([
     financeYear(fy),
     hrSettings(),
     count(db.from("profiles").select("id", head).eq("role", "student")),
@@ -41,7 +41,7 @@ export default async function AdminHome() {
     db.from("batches").select("id, name, starts_on, courses(title)").gte("starts_on", today).lte("starts_on", week).order("starts_on").then((r) => r.data ?? []),
     count(db.from("batches").select("id", head).lte("starts_on", today).or(`ends_on.is.null,ends_on.gte.${today}`)),
     count(db.from("class_sessions").select("id", head).gte("starts_at", new Date().toISOString()).lt("starts_at", `${week}T00:00:00+05:30`)),
-    db.from("courses").select("id, title, published").order("sort_order").then((r) => r.data ?? []),
+    db.from("courses").select("id, title, published, review_at").order("sort_order").then((r) => r.data ?? []),
     db.from("profiles").select("id, full_name, email, role, department_id, employment_status, joined_on").in("role", [...STAFF_ROLES]).eq("is_demo", false).then((r) => r.data ?? []),
     db.from("staff_attendance").select("user_id, check_in").eq("day", today).not("check_in", "is", null).then((r) => r.data ?? []),
     // people who use check-in (in at least once in 14 days), so a team that doesn't use it isn't flagged as absent
@@ -64,6 +64,7 @@ export default async function AdminHome() {
     db.from("payments").select("*, courses(title), profiles!payments_student_id_fkey(full_name, email)").order("created_at", { ascending: false }).limit(6).then((r) => r.data ?? []),
     contentHealth("/admin"),
     count(db.from("tickets").select("id", head).eq("status", "open")),
+    count(db.from("posts").select("id", head).not("review_at", "is", null)),
   ]);
 
   // money (cash basis, same numbers as Accounts)
@@ -85,7 +86,8 @@ export default async function AdminHome() {
   const probation = s.probation > 0 ? team.filter((p) => p.employment_status === "probation" && p.joined_on && probationEnd(p.joined_on, s.probation) <= addDays(today, 30)) : [];
   // learning
   const published = courses.filter((c) => c.published).length, drafts = courses.length - published;
-  const approvals = [[leaveWaiting, "leave request"], [discounts, "discount"], [cash, "cash payment"], [claims, "expense claim"], [refunds, "refund"]] as const;
+  const coursesWaiting = courses.filter((c) => c.review_at).length;
+  const approvals = [[leaveWaiting, "leave request"], [discounts, "discount"], [cash, "cash payment"], [claims, "expense claim"], [refunds, "refund"], [coursesWaiting, "course"], [postsWaiting, "blog post"]] as const;
   const waitingApprovals = approvals.reduce((a, [n]) => a + n, 0);
 
   const alerts = [

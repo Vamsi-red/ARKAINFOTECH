@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./site.css";
 import { jakarta } from "@/lib/fonts";
-import { Header, Footer, Symbols } from "@/components/site/Chrome";
+import { Announcement, Header, Footer, Symbols } from "@/components/site/Chrome";
 import SiteEffects from "@/components/site/SiteEffects";
 import AnalyticsSlot from "@/components/AnalyticsSlot";
 import Script from "next/script";
@@ -29,6 +29,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Script id="a11y-prefs" strategy="beforeInteractive">{A11Y}</Script>
         <Symbols />
+        <Announcement />
         <Header />
         <main id="main">{children}</main>
         <Footer />

@@ -979,3 +979,12 @@ html.a11y-motion .recog-card{translate:none;rotate:none;scale:none}
 .reg-chips button{padding:7px 13px;font-size:13px;background:#f1f6fe;border-color:transparent}
 .reg-chips button.on{background:var(--blue);border-color:var(--blue)}
 .mrail .hub-card img{display:none}
+
+/* ---------- announcement strip (Website content → Website announcement); the floating header sits below it until you scroll ---------- */
+.annc{position:relative;z-index:51;display:flex;align-items:center;justify-content:center;gap:14px;height:42px;padding:0 16px;background:var(--navy);color:#fff;font-size:14px}
+.annc p{margin:0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.annc a{flex:none;color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.annc a:hover{color:var(--plt)}
+body:not(.scrolled) .annc~.hdr{top:58px}
+@media (max-width:560px){.annc{height:54px;font-size:13px;line-height:1.35;justify-content:space-between}.annc p{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}body:not(.scrolled) .annc~.hdr{top:70px}}
+@media print{.annc{display:none}}

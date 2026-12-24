@@ -7,12 +7,14 @@ import type { Area } from "./area";
 import { createClient } from "@/lib/supabase/server";
 import { deleteTrack, saveTrack, setPublished } from "@/app/actions/admin";
 import { BRANCHES, branchOf } from "@/lib/branches";
-import { Flash, PageTitle, Status, inr } from "@/components/app/ui";
+import { Flash, PageTitle, inr } from "@/components/app/ui";
+import { ReviewPill } from "./Review";
 
 export const metadata: Metadata = { title: "Courses" };
 
 export async function CoursesList({ searchParams, base }: { searchParams: Promise<{ ok?: string; error?: string }>; base: Area }) {
-  await requireEditor(base);
+  const { profile } = await requireEditor(base);
+  const isAdmin = profile.role === "admin";
   const sp = await searchParams;
   const sb = await createClient();
   const [{ data: courses }, { data: tracks }, { data: enrol }] = await Promise.all([
@@ -32,10 +34,11 @@ export async function CoursesList({ searchParams, base }: { searchParams: Promis
             <td>{tracks?.find((t) => t.slug === c.track)?.name}</td>
             <td>{inr(c.fee)}{c.original_fee ? <s className="ml-1 text-xs text-slate-400">{inr(c.original_fee)}</s> : null}</td>
             <td>{c.duration || "-"}</td><td>{students(c.id)}</td>
-            <td><Status s={c.published ? "published" : "draft"} /></td>
+            <td><ReviewPill row={c} /></td>
             <td className="whitespace-nowrap"><a className="mr-3 text-sm text-brand-600 underline" href={`${base}/courses/${c.id}`}>Edit</a>
-              <form action={setPublished} className="inline"><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={c.id} /><input type="hidden" name="published" value={String(!c.published)} />
-                <button className="text-sm text-slate-600 underline">{c.published ? "Unpublish" : "Publish"}</button></form></td>
+              {isAdmin && c.review_at ? <a className="text-sm font-semibold text-amber-700 underline" href={`${base}/courses/${c.id}#review`}>Review</a>
+              : c.published || isAdmin ? <form action={setPublished} className="inline"><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={c.id} /><input type="hidden" name="published" value={String(!c.published)} />
+                <button className="text-sm text-slate-600 underline">{c.published ? "Unpublish" : "Publish"}</button></form> : null}</td>
           </tr>
         ))}</tbody></table></div>
 

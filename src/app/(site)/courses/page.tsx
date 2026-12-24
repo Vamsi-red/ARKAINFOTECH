@@ -2,12 +2,14 @@ import TrackOnMount from "@/components/TrackOnMount";
 import { courseItem } from "@/lib/analytics";
 import type { Metadata } from "next";
 import { getCourses, getTracks, inr } from "@/lib/catalog";
-import { getContent } from "@/lib/content";
+import { getContent, pageMeta } from "@/lib/content";
 import { Crumbs, Faqs, PhotoHead, SearchIcon, SecHead, TextTable } from "@/components/site/ui";
 import { CompareTable, Enquiry } from "@/components/site/sections";
 import { byBranch } from "@/lib/branches";
 
-export const metadata: Metadata = { title: "Courses", description: "Pick Data Science or DevOps, and learn self-paced or live with a mentor." };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta("courses", { title: "Courses", description: "Pick Data Science or DevOps, and learn self-paced or live with a mentor." });
+}
 
 export default async function Courses({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   const code = ((await searchParams).code ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 30);

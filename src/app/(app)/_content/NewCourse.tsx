@@ -8,14 +8,14 @@ import CourseForm from "./CourseForm";
 export const metadata: Metadata = { title: "New course" };
 
 export async function NewCourse({ searchParams, base }: { searchParams: Promise<{ error?: string }>; base: Area }) {
-  await requireEditor(base);
+  const { profile } = await requireEditor(base);
   const sb = await createClient();
   const [{ data: tracks }, { data: trainers }] = await Promise.all([sb.from("tracks").select("*").order("sort_order"), sb.from("trainers").select("*").order("sort_order")]);
   return (
     <>
       <PageTitle title="New course" sub={<a className="underline" href={`${base}/courses`}>← All courses</a>} />
       <Flash error={(await searchParams).error} />
-      <CourseForm base={base} tracks={tracks ?? []} trainers={trainers ?? []} assigned={[]} />
+      <CourseForm base={base} canPublish={profile.role === "admin"} tracks={tracks ?? []} trainers={trainers ?? []} assigned={[]} />
     </>
   );
 }

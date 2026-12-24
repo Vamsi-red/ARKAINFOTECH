@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import type { Metadata } from "next";
 import { createClient } from "./supabase/server";
 
 // Editable website content (admin → Website content). Shapes match supabase/seed.sql.
@@ -21,6 +22,8 @@ export type OfferPopup = {
 };
 export type ContentMap = {
   offer_popup: OfferPopup | null;
+  announcement: { text?: string; link?: string; link_text?: string; ends_at?: string };
+  seo: Record<string, string | undefined>;
   recognitions: { name: string; logo: string; link: string }[];
   partners: { name: string; logo: string; kind?: string; link?: string }[];
   careers: { title?: string; intro?: string; email?: string };
@@ -45,7 +48,7 @@ export const getContent = cache(async (): Promise<ContentMap> => {
     brand: { name: "Arka Infotech", legal_name: "Arka Infotech Pvt. Ltd", tagline: "Learn. Grow. Shine.", footer_blurb: "", ...map.brand },
     contact: { email: "", phone: "", whatsapp: "", instagram: "", instagram_handle: "", linkedin: "", linkedin_name: "", location: "", google_review_url: "", ...map.contact },
     home: map.home ?? {},
-    offer_popup: map.offer_popup ?? null,
+    offer_popup: map.offer_popup ?? null, announcement: map.announcement ?? {}, seo: map.seo ?? {},
     recognitions: (map.recognitions ?? []).filter((r: { logo?: string }) => r.logo),
     partners: (map.partners ?? []).filter((r: { logo?: string; name?: string }) => r.logo && r.name),
     careers: map.careers ?? {}, jobs: (map.jobs ?? []).filter((j: { title?: string }) => j.title),
@@ -54,6 +57,13 @@ export const getContent = cache(async (): Promise<ContentMap> => {
     faqs: map.faqs ?? [], pillars: map.pillars ?? [], privacy: map.privacy ?? [], disclaimer: map.disclaimer ?? [],
   } as ContentMap;
 });
+
+// A public page's metadata: its own, with the title and description typed in Website content → Google titles on top.
+export async function pageMeta(page: string, own: Metadata = {}): Promise<Metadata> {
+  const { seo } = await getContent();
+  const title = seo[`${page}_title`]?.trim(), description = seo[`${page}_description`]?.trim();
+  return { ...own, ...(title ? { title: { absolute: title } } : {}), ...(description ? { description } : {}) };
+}
 
 export const waLink = (c: Contact, text: string) => `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(text)}`;
 export const waHello = (c: Contact) => waLink(c, "Hi Arka Infotech, I would like to know more about your courses and enrolment process.");

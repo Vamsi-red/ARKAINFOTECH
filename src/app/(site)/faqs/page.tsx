@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { getContent } from "@/lib/content";
+import { getContent, pageMeta } from "@/lib/content";
 import { Crumbs, Faqs, PageHead, TextTable } from "@/components/site/ui";
 import { CompareTable, Cta } from "@/components/site/sections";
 
-export const metadata: Metadata = { title: "FAQs", description: "Quick answers about courses, modes, internships, enrolment and certificates." };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta("faqs", { title: "FAQs", description: "Quick answers about courses, modes, internships, enrolment and certificates." });
+}
 
 export default async function FaqPage() {
   const { faqs } = await getContent();

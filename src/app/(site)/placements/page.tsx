@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/content";
 import { notFound } from "next/navigation";
 import { getPlacements, getTrainers } from "@/lib/catalog";
 import { Crumbs, PageHead } from "@/components/site/ui";
 import { Cta, PlacedCards, CompanyChips, companyList, Testimonials, Trainers } from "@/components/site/sections";
 
-export const metadata: Metadata = { title: "Placements", description: "Where Arka Infotech students work: real jobs and internships, shared with their permission." };
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta("placements", { title: "Placements", description: "Where Arka Infotech students work: real jobs and internships, shared with their permission." });
+}
 
 // Only exists once at least one student has agreed to be shown (Admin → Placements).
 export default async function Placements() {

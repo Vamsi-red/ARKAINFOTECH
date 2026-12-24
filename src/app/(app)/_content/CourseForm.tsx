@@ -11,7 +11,7 @@ function F({ label, children, wide, id }: { label: string; children: React.React
   return <label id={id} className={`block scroll-mt-24 ${wide ? "sm:col-span-2" : ""}`}><span className="label">{label}</span>{children}</label>;
 }
 
-export default function CourseForm({ course, tracks, trainers, assigned, base }: { course?: Course; tracks: Tables<"tracks">[]; trainers: Tables<"trainers">[]; assigned: string[]; base: Area }) {
+export default function CourseForm({ course, tracks, trainers, assigned, base, canPublish }: { canPublish: boolean; course?: Course; tracks: Tables<"tracks">[]; trainers: Tables<"trainers">[]; assigned: string[]; base: Area }) {
   const syllabus = ((course?.syllabus ?? []) as Module[]).map((m) => (m.description ? `${m.title}: ${m.description}` : m.title)).join("\n");
   return (
     <form action={saveCourse} className="card grid gap-5 sm:grid-cols-2"><input type="hidden" name="base" value={base} /><UnsavedGuard />
@@ -44,7 +44,8 @@ export default function CourseForm({ course, tracks, trainers, assigned, base }:
       <span id="f-trainer" className="block scroll-mt-24 sm:col-span-2" />{trainers.length ? <fieldset className="sm:col-span-2"><legend className="label">Trainers on this course</legend><div className="flex flex-wrap gap-4">
         {trainers.map((t) => <label key={t.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="trainers" value={t.id} defaultChecked={assigned.includes(t.id)} /> {t.name}</label>)}</div></fieldset> : null}
       <F label="Sort order (lower shows first)"><input className="input" name="sort_order" type="number" defaultValue={course?.sort_order ?? 0} /></F>
-      <label className="flex items-center gap-2 self-end text-sm font-semibold"><input type="checkbox" name="published" defaultChecked={course?.published ?? false} className="h-4 w-4" /> Published (visible on the website and buyable)</label>
+      {canPublish ? <label className="flex items-center gap-2 self-end text-sm font-semibold"><input type="checkbox" name="published" defaultChecked={course?.published ?? false} className="h-4 w-4" /> Published (visible on the website and buyable)</label>
+        : <p className="muted self-end text-sm">An admin puts courses on the website: save it, then send it for approval at the top of its page.</p>}
       <div className="sm:col-span-2"><button className="btn">{course ? "Save course" : "Create course"}</button></div>
     </form>
   );

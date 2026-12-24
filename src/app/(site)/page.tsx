@@ -1,4 +1,5 @@
-import { getContent, waHello } from "@/lib/content";
+import type { Metadata } from "next";
+import { getContent, pageMeta, waHello } from "@/lib/content";
 import { getCourses, getTracks, getTrainers } from "@/lib/catalog";
 import { byBranch } from "@/lib/branches";
 import { BranchIcon } from "@/components/site/Chrome";
@@ -6,6 +7,11 @@ import { Features, Tiles, U, WaBtn, acc } from "@/components/site/ui";
 import { Placed, Cta, Enquiry, Partners, Recognitions, Stats, Testimonials, Trainers, UpcomingBatches } from "@/components/site/sections";
 import { getPosts } from "@/lib/blog";
 import PostCard from "@/components/site/PostCard";
+
+// the layout's title and description, unless Website content → Google titles has the home page's
+export async function generateMetadata(): Promise<Metadata> {
+  return pageMeta("home");
+}
 
 const ACCENTS = ["var(--plt)", "var(--cpd)", "var(--psc)", "var(--yellow)"];
 

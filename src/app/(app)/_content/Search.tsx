@@ -3,6 +3,8 @@ import { requireEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageTitle, Status, paise, when } from "@/components/app/ui";
 import type { Area } from "./area";
+import { workFor } from "@/lib/work";
+import { niceDay } from "@/lib/hr";
 
 export const metadata: Metadata = { title: "Search" };
 type Hit = { href: string; title: string; sub: string; tag?: string };
@@ -18,7 +20,7 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
   const groups: [string, Hit[]][] = [];
   if (q.length >= 2) {
     const receipt = /^(arka-?)?\d{3,}$/i.test(q) ? Number(q.replace(/\D/g, "")) : null;
-    const [leads, students, pays, courses, batches, posts, trainers] = await Promise.all([
+    const [leads, students, pays, courses, batches, posts, trainers, tasks] = await Promise.all([
       admin ? sb.from("enquiries").select("id, name, phone, email, college, status, course_label").or(`name.ilike.${like},phone.ilike.%${digits || q}%,email.ilike.${like},college.ilike.${like}`).order("created_at", { ascending: false }).limit(10) : null,
       admin ? sb.from("profiles").select("id, full_name, email, phone, role").or(`full_name.ilike.${like},email.ilike.${like}${digits.length >= 4 ? `,phone.ilike.%${digits}%` : ""}`).limit(10) : null,
       admin ? sb.from("payments").select("id, amount, status, receipt_no, reference, created_at, profiles!payments_student_id_fkey(full_name)")
@@ -27,6 +29,7 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
       sb.from("batches").select("id, name, starts_on, courses(title)").ilike("name", like).limit(10),
       sb.from("posts").select("id, title, published").ilike("title", like).limit(10),
       sb.from("trainers").select("id, name, title").ilike("name", like).limit(10),
+      sb.from("tasks").select("id, title, status, due_on, profiles!tasks_assignee_id_fkey(full_name, email)").ilike("title", like).order("created_at", { ascending: false }).limit(10),
     ]);
     if (leads?.data?.length) groups.push(["Leads", leads.data.map((l) => ({ href: `/admin/enquiries/${l.id}`, title: l.name, sub: [l.phone, l.email, l.college, l.course_label].filter(Boolean).join(" · "), tag: l.status }))]);
     if (students?.data?.length) groups.push(["People", students.data.map((s) => ({ href: s.role === "student" ? `/admin/students/${s.id}` : "/admin/team", title: s.full_name || s.email || "No name", sub: [s.email, s.phone].filter(Boolean).join(" · "), tag: s.role }))]);
@@ -34,12 +37,14 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
     if (courses.data?.length) groups.push(["Courses", courses.data.map((c) => ({ href: `${base}/courses/${c.id}`, title: c.title, sub: `/courses/${c.slug}`, tag: c.published ? "published" : "draft" }))]);
     if (batches.data?.length) groups.push(["Batches", batches.data.map((b) => ({ href: admin ? `/admin/batches/${b.id}` : `${base}/batches`, title: `${b.courses?.title} · ${b.name}`, sub: `starts ${b.starts_on}` }))]);
     if (posts.data?.length) groups.push(["Blog posts", posts.data.map((p) => ({ href: `${base}/blog/${p.id}`, title: p.title, sub: "", tag: p.published ? "published" : "draft" }))]);
+    if (tasks.data?.length) groups.push(["Tasks", tasks.data.map((t) => ({ href: `${workFor(profile.role)}#task-${t.id}`, title: t.title,
+      sub: [t.profiles?.full_name || t.profiles?.email, t.due_on ? `due ${niceDay(t.due_on)}` : ""].filter(Boolean).join(" · "), tag: t.status === "todo" ? "to do" : t.status.replace("_", " ") }))]);
     if (trainers.data?.length) groups.push(["Trainers", trainers.data.map((t) => ({ href: `${base}/trainers`, title: t.name, sub: t.title ?? "" }))]);
   }
   return (
     <>
-      <PageTitle title="Search" sub={admin ? "Leads, students, receipts, courses, batches, blog posts and trainers." : "Courses, batches, blog posts and trainers."} />
-      <form className="card mb-6 flex gap-2" role="search"><input className="input" name="q" defaultValue={raw} autoFocus placeholder={admin ? "Name, phone, email, college, receipt no. (e.g. ARKA-1001), course…" : "Course, batch, post or trainer…"} aria-label="Search" /><button className="btn">Search</button></form>
+      <PageTitle title="Search" sub={admin ? "Leads, students, receipts, courses, batches, blog posts, trainers and tasks." : "Courses, batches, blog posts, trainers and tasks."} />
+      <form className="card mb-6 flex gap-2" role="search"><input className="input" name="q" defaultValue={raw} autoFocus placeholder={admin ? "Name, phone, email, college, receipt no. (e.g. ARKA-1001), course…" : "Course, batch, post, trainer or task…"} aria-label="Search" /><button className="btn">Search</button></form>
       {q.length >= 2 && !groups.length ? <p className="muted card text-center">Nothing found for “{raw}”.</p> : null}
       <div className="space-y-6">{groups.map(([g, hits]) => (
         <section key={g} className="card p-0"><h2 className="px-5 pt-4 text-sm font-bold uppercase tracking-wide text-slate-500">{g}</h2>

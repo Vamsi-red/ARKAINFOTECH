@@ -6,6 +6,7 @@ import { requireAdminWrite } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { markLeadsWon } from "@/lib/hot-lead";
+import { welcomeToBatch } from "@/lib/notify";
 import { creditReferral } from "@/lib/referrals";
 import { linkOfInstalment, settleManual } from "@/lib/payments";
 import { creditFor } from "@/lib/sales-team";
@@ -86,8 +87,10 @@ export async function recordPayment(form: FormData) {
   await creditReferral(pay!.id);
   await settleManual(pay!.id, v.student_id, v.course_id, v.instalment_id || null, linkCode);
   if (form.get("enrol") === "on") {
+    const { data: was } = await db.from("enrolments").select("batch_id").eq("student_id", v.student_id).eq("course_id", v.course_id).maybeSingle();
     await db.from("enrolments").upsert({ student_id: v.student_id, course_id: v.course_id, payment_id: pay!.id, batch_id: v.batch_id || null, source: "payment", status: "active" }, { onConflict: "student_id,course_id" });
     await markLeadsWon(v.student_id, v.course_id);
+    if (v.batch_id && was?.batch_id !== v.batch_id) await welcomeToBatch([v.student_id], v.batch_id);
   }
   const { data: s } = await db.from("profiles").select("full_name, email").eq("id", v.student_id).single();
   await sendEmail(s?.email ?? "", `Payment received, receipt ARKA-${pay!.receipt_no}`, [

@@ -13,9 +13,8 @@ import { uniqueSlug } from "@/lib/slug";
 import { branchOf } from "@/lib/branches";
 import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
 import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES } from "@/lib/org";
-import { STAFF_ROLES, niceDay } from "@/lib/hr";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { sendEmail, siteUrl } from "@/lib/email";
+import { STAFF_ROLES } from "@/lib/hr";
+import { welcomeToBatch } from "@/lib/notify";
 
 // Redirect back with a flash message; the query goes before any #anchor.
 const back = (target: string, msg: string, kind: "ok" | "error" = "ok"): never => {
@@ -226,24 +225,6 @@ export async function deleteEnquiry(form: FormData) {
 }
 
 /* ---------------- students ---------------- */
-// "You're in a batch": dates, schedule and the group link, to students just put into it.
-async function welcomeToBatch(studentIds: string[], batchId: string) {
-  if (!studentIds.length) return;
-  const db = createAdminClient();
-  const [{ data: b }, { data: people }] = await Promise.all([
-    db.from("batches").select("name, starts_on, schedule, group_url, courses(title, slug)").eq("id", batchId).maybeSingle(),
-    db.from("profiles").select("full_name, email").in("id", studentIds),
-  ]);
-  if (!b) return;
-  for (const p of people ?? []) {
-    await sendEmail(p.email ?? "", `You're in: ${b.courses?.title ?? b.name} batch`, [
-      `Hi ${p.full_name?.split(" ")[0] || "there"},`,
-      `You've been added to the batch “${b.name}”${b.starts_on ? `, starting ${niceDay(b.starts_on)}` : ""}${b.schedule ? ` (${b.schedule})` : ""}.`,
-      ...(b.group_url ? [`Join the batch group for class updates: ${b.group_url}`] : []),
-      "Your classes, recordings and materials will appear in the student portal.",
-    ], { label: "Open my course", url: `${siteUrl()}/portal/courses/${b.courses?.slug ?? ""}` });
-  }
-}
 export async function enrolStudent(form: FormData) {
   await requireAdminWrite();
   const student = str(form, "student_id"), course = str(form, "course_id"), here = `/admin/students/${student}`;

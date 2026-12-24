@@ -1,10 +1,10 @@
 import { Suspense, type ReactNode } from "react";
-import NavLinks from "./NavLinks";
+import NavLinks, { type Nav } from "./NavLinks";
 import Bell from "./Bell";
 
 // Shared frame for the student portal and the admin dashboard.
 // `bell`: where the notifications bell links (staff portals).
-export default function Shell({ area, nav, name, children, search, bell }: { area: string; nav: [string, string][]; name: string; children: ReactNode; search?: string; bell?: string }) {
+export default function Shell({ area, nav, name, children, search, bell }: { area: string; nav: Nav; name: string; children: ReactNode; search?: string; bell?: string }) {
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[250px_1fr]">
       <aside className="border-b border-line bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0">

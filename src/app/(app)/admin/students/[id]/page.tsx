@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { allocateBatch, enrolStudent, setEnrolmentStatus, updateStudent } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
 import RecordPayment from "./RecordPayment";
+import Timeline from "./Timeline";
 import Confirm from "@/components/app/Confirm";
 import WhatsAppPicker from "@/components/app/WhatsAppPicker";
 import { addPlan, deleteInstalment } from "@/app/actions/instalments";
@@ -46,9 +47,14 @@ export default async function Student({ params, searchParams }: { params: Promis
   const progressFor = new Map(await Promise.all((enrolments ?? []).filter((e) => e.batch_id).map(async (e) => [e.id, (await batchProgress(sb, e.batch_id!, [id])).progress.get(id)] as const)));
   const testsFor = new Map(await Promise.all((enrolments ?? []).filter((e) => e.batch_id).map(async (e) => [e.id, (await batchTests(sb, e.batch_id!, [id])).get(id)] as const)));
   const has = new Set((enrolments ?? []).filter((e) => e.status === "active").map((e) => e.course_id));
+  const batchIds = (enrolments ?? []).filter((e) => e.status === "active" && e.batch_id).map((e) => e.batch_id!);
+  const [{ data: work }, { data: sent }] = batchIds.length ? await Promise.all([
+    sb.from("assignments").select("id, title, due_on, batch_id, batches(name, courses(title))").in("batch_id", batchIds).order("due_on", { nullsFirst: false }),
+    sb.from("submissions").select("assignment_id, status").eq("student_id", id),
+  ]) : [{ data: [] }, { data: [] }];
   return (
     <>
-      <PageTitle title={s.full_name || s.email || "Student"} sub={<><a className="underline" href="/admin/students">← All students</a> · joined {when(s.created_at)}</>} />
+      <PageTitle title={s.full_name || s.email || "Student"} sub={<><a className="underline" href="/admin/students">← All students</a> · joined {when(s.created_at)} · <a className="underline" href="#timeline">Timeline ↓</a></>} />
       <Flash ok={sp.ok} error={sp.error} />
       <div className="grid gap-6 xl:grid-cols-[1fr_1.5fr]">
         <form action={updateStudent} className="card space-y-3">
@@ -73,7 +79,7 @@ export default async function Student({ params, searchParams }: { params: Promis
                 {(() => { const bs = (courses ?? []).find((c) => c.id === e.course_id)?.batches ?? []; return bs.length ? (
                   <form action={allocateBatch} className="flex items-center gap-1"><input type="hidden" name="enrolment_id" value={e.id} /><input type="hidden" name="back" value={`/admin/students/${s.id}`} />
                     <select className="input py-1 text-sm" name="batch_id" defaultValue={e.batch_id ?? ""} aria-label={`Batch for ${e.courses?.title}`}><option value="">No batch</option>{bs.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.starts_on})</option>)}</select>
-                    <button className="text-sm underline">Allocate</button></form>) : null; })()}
+                    <button className="text-sm underline">{e.batch_id ? "Move" : "Allocate"}</button></form>) : null; })()}
                 <Status s={e.status} />
                 <form action={setEnrolmentStatus}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="student_id" value={s.id} />
                   <input type="hidden" name="status" value={e.status === "active" ? "revoked" : "active"} />
@@ -114,6 +120,13 @@ export default async function Student({ params, searchParams }: { params: Promis
         </form>
       </section>
       <div className="mt-6"><RecordPayment studentId={s.id} courses={courses ?? []} dues={(plan ?? []).filter((d) => !d.payment_id).map((d) => ({ id: d.id, course_id: d.course_id, amount: d.amount, due_on: d.due_on }))} /></div>
+      {work?.length ? <section className="card mt-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Assignments</h2>
+        <table className="table mt-2"><thead><tr><th>Assignment</th><th>Batch</th><th>Due</th><th>Status</th></tr></thead>
+          <tbody>{work.map((a) => { const st = sent?.find((x) => x.assignment_id === a.id)?.status; const missing = !st && !!a.due_on && a.due_on < today; return (
+            <tr key={a.id}><td><a className="font-medium text-navy underline-offset-4 hover:underline" href={`/admin/batches/${a.batch_id}?tab=assignments`}>{a.title}</a></td>
+              <td className="text-sm">{a.batches?.courses?.title} · {a.batches?.name}</td><td className="whitespace-nowrap text-sm">{a.due_on ?? "-"}</td>
+              <td><span className={`pill ${st === "approved" ? "bg-emerald-50 text-emerald-700" : st === "changes" ? "bg-amber-50 text-amber-800" : missing ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>
+                {st === "approved" ? "Approved" : st === "changes" ? "Sent back" : st === "submitted" ? "Waiting for review" : missing ? "Missing" : "Not sent yet"}</span></td></tr>); })}</tbody></table></section> : null}
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="card"><h2 className="mb-2 font-bold text-navy">Documents</h2>
           {docs?.length ? <ul className="divide-y divide-line">{docs.map((d) => { const url = signed.find((x) => x.path === d.file_path)?.signedUrl; return (
@@ -139,6 +152,7 @@ export default async function Student({ params, searchParams }: { params: Promis
               {p.status === "paid" && s.phone ? <a className="mt-1 flex w-fit items-center gap-1 text-xs font-semibold text-emerald-700 underline" target="_blank" rel="noopener"
                 href={receiptWhatsApp({ phone: s.phone, name: s.full_name, receiptNo: p.receipt_no, amountPaise: p.amount, course: p.courses?.title, site: siteUrl() })}><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2"/></svg> Send on WhatsApp</a> : null}</> : "-"}</td></tr>)}</tbody></table>
         {!payments?.length ? <p className="muted p-5">No payments.</p> : null}</section>
+      <Timeline id={s.id} joined={s.created_at} />
     </>
   );
 }

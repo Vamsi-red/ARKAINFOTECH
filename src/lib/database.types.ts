@@ -199,6 +199,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"batch_moves": {
+                  Row: {
+                    "at": string,"enrolment_id": string,"from_batch": string | null,"id": string,"moved_by": string | null,"student_id": string,"to_batch": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"enrolment_id": string,"from_batch"?: string | null,"id"?: string,"moved_by"?: string | null,"student_id": string,"to_batch"?: string | null
+                  }
+                  Update: {
+                    "at"?: string,"enrolment_id"?: string,"from_batch"?: string | null,"id"?: string,"moved_by"?: string | null,"student_id"?: string,"to_batch"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "batch_moves_enrolment_id_fkey"
+      columns: ["enrolment_id"]
+isOneToOne: false
+      referencedRelation: "enrolments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "batch_moves_from_batch_fkey"
+      columns: ["from_batch"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "batch_moves_moved_by_fkey"
+      columns: ["moved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "batch_moves_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "batch_moves_to_batch_fkey"
+      columns: ["to_batch"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"batches": {
                   Row: {
                     "course_id": string,"created_at": string,"ends_on": string | null,"group_url": string | null,"id": string,"name": string,"published": boolean,"schedule": string,"seats": number | null,"starts_on": string,"trainer_id": string | null

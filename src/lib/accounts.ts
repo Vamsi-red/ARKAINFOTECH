@@ -9,10 +9,8 @@ export const REFUND_METHODS = { razorpay: "Razorpay", upi: "UPI", bank: "Bank tr
 export const EXPENSE_STATUS: Record<string, [string, string]> = { submitted: ["Waiting for approval", "new"], approved: ["To pay", "created"], paid: ["Paid", "paid"], rejected: ["Rejected", "failed"] };
 export const REFUND_STATUS: Record<string, [string, string]> = { pending: ["To pay out", "created"], paid: ["Paid", "paid"], cancelled: ["Cancelled", "closed"] };
 
-// Indian financial year, April to March: fyOf("2026-12-24") = 2026, i.e. FY 2026–27.
-export const fyOf = (day: string) => { const [y, m] = day.split("-").map(Number); return m >= 4 ? y : y - 1; };
-export const fyLabel = (fy: number) => `FY ${fy}–${String(fy + 1).slice(2)}`;
-export const fyMonths = (fy: number) => Array.from({ length: 12 }, (_, i) => `${i < 9 ? fy : fy + 1}-${String(((i + 3) % 12) + 1).padStart(2, "0")}`);
+import { fyMonths } from "./periods";
+export { fyLabel, fyMonths, fyOf } from "./periods";
 export const monthLabel = (ym: string) => new Date(`${ym}-15T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 export const nextMonthStart = (ym: string) => { const [y, m] = ym.split("-").map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`; };
 const istMonth = (ts: string) => new Date(Date.parse(ts) + 330 * 60_000).toISOString().slice(0, 7);

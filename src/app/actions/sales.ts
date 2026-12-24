@@ -8,7 +8,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { linkOfInstalment, settleManual } from "@/lib/payments";
-import { below, CALL_OUTCOMES, DEFAULT_RULES, LEVELS, levelOf, rank, salesTeam, SOURCES, isMonth, type SalesRules } from "@/lib/sales-team";
+import { spread } from "@/lib/periods";
+import { below, CALL_OUTCOMES, DEFAULT_RULES, LEVELS, levelOf, rank, salesTeam, SOURCES, isMonth, monthOf, periodOf, type SalesRules } from "@/lib/sales-team";
 import { linkPaid } from "@/lib/register";
 import { istStamp } from "@/lib/hr";
 import { meetingWhen } from "@/lib/work";
@@ -188,15 +189,30 @@ export async function decideLink(form: FormData) {
 
 export async function saveTargets(form: FormData) {
   await requireAdminWrite();
-  const month = str(form, "month"), back = `/admin/sales?month=${month}#targets`;
-  if (!isMonth(month)) redirect("/admin/sales");
-  const rows = form.getAll("member").map(String).filter(isId).map((id) => ({
-    user_id: id, month, revenue: Math.max(0, Math.round(Number(str(form, `rev:${id}`)) * 100) || 0), enrolments: Math.max(0, Math.floor(Number(str(form, `enr:${id}`))) || 0),
-  }));
-  const { error } = await createAdminClient().from("sales_targets").upsert(rows, { onConflict: "user_id,month" });
+  const p = periodOf(str(form, "period") || str(form, "month")), back = `/admin/sales?period=${p.key}#targets`;
+  const db = createAdminClient();
+  const num = (k: string, unit: number) => Math.max(0, Math.round((Number(str(form, k)) || 0) * unit));
+  const members = form.getAll("member").map(String).filter(isId);
+  let rows: { user_id: string; month: string; revenue: number; enrolments: number }[];
+  if (p.kind === "month") rows = members.map((id) => ({ user_id: id, month: p.key, revenue: num(`rev:${id}`, 100), enrolments: Math.floor(num(`enr:${id}`, 1)) }));
+  else {
+    // a quarter or year total: what the months already over don't cover is spread evenly over the rest
+    const open = p.months.filter((m) => m >= monthOf());
+    if (!open.length) go(back, `${p.label} is over. To change a target, pick one of its months.`, "error");
+    const { data: cur } = await db.from("sales_targets").select("*").in("month", p.months).in("user_id", members.length ? members : ["00000000-0000-0000-0000-000000000000"]);
+    rows = members.flatMap((id) => {
+      const mine = (cur ?? []).filter((t) => t.user_id === id), sum = (k: "revenue" | "enrolments", past = false) => mine.filter((t) => !past || !open.includes(t.month)).reduce((a, t) => a + t[k], 0);
+      const rev = num(`rev:${id}`, 100), enr = Math.floor(num(`enr:${id}`, 1));
+      if (rev === sum("revenue") && enr === sum("enrolments")) return []; // unchanged: keep each month as it is
+      const r = spread(Math.max(0, rev - sum("revenue", true)), open.length, 100), e = spread(Math.max(0, enr - sum("enrolments", true)), open.length, 1);
+      const keep = (m: string, k: "revenue" | "enrolments") => mine.find((t) => t.month === m)?.[k] ?? 0;
+      return open.map((m, i) => ({ user_id: id, month: m, revenue: rev === sum("revenue") ? keep(m, "revenue") : r[i], enrolments: enr === sum("enrolments") ? keep(m, "enrolments") : e[i] }));
+    });
+  }
+  const { error } = rows.length ? await db.from("sales_targets").upsert(rows, { onConflict: "user_id,month" }) : { error: null };
   if (error) go(back, error.message, "error");
   revalidatePath("/admin/sales"); revalidatePath("/sales");
-  go(back, "Targets saved.");
+  go(back, rows.length ? "Targets saved." : "No targets changed.");
 }
 
 export async function saveRules(form: FormData) {

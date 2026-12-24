@@ -9,7 +9,7 @@ export default async function SalesLayout({ children }: { children: React.ReactN
   const { profile, isLead } = await requireLeads("/sales");
   return (
     <Shell bell={`${workFor(profile.role)}?tab=alerts`} area={isLead ? `Sales · ${LEVELS[levelOf(profile.sales_level)]}` : "Sales"} name={profile.full_name || profile.email || "Sales"} nav={[
-      ["/sales", "Dashboard"], ["/sales/work", "My Work"], ["/sales/next", "Next lead"], ["/sales/enquiries", "Leads"], ["/sales/add", "Add lead"], ["/sales/collections", "Collections"], ["/sales/incentives", "My incentives"], ["/sales/me", "My HR"],
+      ["/sales", "Dashboard"], ["/sales/work", "My Work"], ["/sales/next", "Next lead"], ["/sales/enquiries", "Leads"], ["/sales/add", "Add lead"], ["/sales/collections", "Collections"], ["/sales/incentives", "My performance"], ["/sales/me", "My HR"],
       ...(isLead ? [["/sales/team", "Team"], ["/sales/org", "Org chart"]] as [string, string][] : [])]}>
       {children}
     </Shell>

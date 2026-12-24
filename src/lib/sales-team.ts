@@ -2,6 +2,9 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { getAssignment } from "./assign";
 import { OPEN_STAGES } from "./stages";
+import { allRows } from "./accounts";
+import { monthOf, monthRange, type Period } from "./periods";
+export { isMonth, monthOf, monthRange, periodOf, periodOptions, quarterOf, type Period } from "./periods";
 
 /* Sales team = counsellor accounts (shown as "Sales"). Everything here uses the service client,
    so callers must already have checked who may see whose numbers. Money is in paise, before GST. */
@@ -23,14 +26,6 @@ export async function getRules(): Promise<SalesRules> {
   return Object.fromEntries(Object.entries(DEFAULT_RULES).map(([k, d]) => [k, n(v[k as keyof SalesRules], d)])) as SalesRules;
 }
 
-// Months are IST calendar months, stored as their first day ("2026-12-01").
-export const monthOf = (d = new Date()) => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 7) + "-01";
-export const isMonth = (m?: string | null): m is string => !!m && /^\d{4}-\d{2}-01$/.test(m);
-export function monthRange(month: string) {
-  const [y, m] = month.split("-").map(Number);
-  const next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-  return { from: `${month}T00:00:00+05:30`, to: `${next}T00:00:00+05:30`, label: new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) };
-}
 export function daysLeft(month: string) {
   const end = Date.parse(monthRange(month).to), now = Date.now();
   return Math.max(0, Math.ceil((end - now) / 864e5));
@@ -88,36 +83,63 @@ export type MonthRow = Member & {
   calls: number; leads: number; contacted: number; won: number; firstContactMins: number | null;
 };
 
-// One row per salesperson for a month: collections, enrolments, target, incentive, calls, lead funnel.
-export async function monthStats(month: string, only?: string): Promise<MonthRow[]> {
+// One row per salesperson for one or more months: collections, enrolments, target, incentive, calls, lead funnel.
+// Targets add up over the months; the incentive is worked out month by month (each month has its own target) and added up.
+export async function periodStats(months: string[], only?: string): Promise<MonthRow[]> {
   const db = createAdminClient();
-  const { from, to } = monthRange(month);
-  const [team, rules, { data: pays }, { data: targets }, { data: payouts }, { data: calls }, { data: leads }] = await Promise.all([
+  const from = monthRange(months[0]).from, to = monthRange(months[months.length - 1]).to;
+  const own = (col: string) => (only ? { [col]: only } : {});
+  const [team0, rules, pays, { data: targets }, { data: payouts }, leads] = await Promise.all([
     salesTeam(), getRules(),
-    db.from("payments").select("id, credited_to, amount, gst_amount").eq("status", "paid").not("credited_to", "is", null).gte("paid_at", from).lt("paid_at", to),
-    db.from("sales_targets").select("*").eq("month", month),
-    db.from("incentive_payouts").select("user_id, amount").eq("month", month),
-    db.from("call_logs").select("user_id").gte("created_at", from).lt("created_at", to),
-    db.from("enquiries").select("owner_id, status, created_at, first_contact_at").not("owner_id", "is", null).gte("created_at", from).lt("created_at", to),
+    allRows((a, b) => db.from("payments").select("id, credited_to, amount, gst_amount, paid_at").eq("status", "paid").not("credited_to", "is", null).match(own("credited_to")).gte("paid_at", from).lt("paid_at", to).order("id").range(a, b)),
+    db.from("sales_targets").select("*").in("month", months).match(own("user_id")),
+    db.from("incentive_payouts").select("user_id, amount").in("month", months).match(own("user_id")),
+    allRows((a, b) => db.from("enquiries").select("owner_id, status, created_at, first_contact_at").not("owner_id", "is", null).match(own("owner_id")).gte("created_at", from).lt("created_at", to).order("id").range(a, b)),
   ]);
-  const payIds = (pays ?? []).map((p) => p.id);
-  const { data: enrols } = payIds.length ? await db.from("enrolments").select("payment_id").in("payment_id", payIds) : { data: [] };
-  return team.filter((m) => !only || m.id === only).map((m) => {
-    const mine = (pays ?? []).filter((p) => p.credited_to === m.id);
-    const ids = new Set(mine.map((p) => p.id));
-    const collected = mine.reduce((a, p) => a + p.amount - p.gst_amount, 0);
-    const n = (enrols ?? []).filter((e) => e.payment_id && ids.has(e.payment_id)).length;
-    const t = targets?.find((x) => x.user_id === m.id);
-    const ml = (leads ?? []).filter((l) => l.owner_id === m.id);
+  const team = team0.filter((m) => !only || m.id === only), ids = pays.map((p) => p.id), perPay = new Map<string, number>();
+  const [enrols, calls] = await Promise.all([
+    Promise.all(Array.from({ length: Math.ceil(ids.length / 150) }, (_, i) => db.from("enrolments").select("payment_id").in("payment_id", ids.slice(i * 150, i * 150 + 150)))),
+    // counted per person: a year of calls is far too many rows to fetch
+    Promise.all(team.map((m) => db.from("call_logs").select("id", { count: "exact", head: true }).eq("user_id", m.id).gte("created_at", from).lt("created_at", to))),
+  ]);
+  for (const e of enrols.flatMap((r) => r.data ?? [])) if (e.payment_id) perPay.set(e.payment_id, (perPay.get(e.payment_id) ?? 0) + 1);
+  return team.map((m, i) => {
+    const mp = pays.filter((p) => p.credited_to === m.id);
+    const per = months.map((mo) => {
+      const ps = mp.filter((p) => monthOf(new Date(p.paid_at!)) === mo), t = targets?.find((x) => x.user_id === m.id && x.month === mo);
+      return { c: ps.reduce((a, p) => a + p.amount - p.gst_amount, 0), n: ps.reduce((a, p) => a + (perPay.get(p.id) ?? 0), 0), t: t?.revenue ?? 0, te: t?.enrolments ?? 0 };
+    });
+    const add = (k: "c" | "n" | "t" | "te") => per.reduce((a, x) => a + x[k], 0), paid = (payouts ?? []).filter((p) => p.user_id === m.id);
+    const ml = leads.filter((l) => l.owner_id === m.id);
     const fc = ml.filter((l) => l.first_contact_at).map((l) => (Date.parse(l.first_contact_at!) - Date.parse(l.created_at)) / 6e4).filter((x) => x >= 0);
     return {
-      ...m, collected, enrols: n, targetRevenue: t?.revenue ?? 0, targetEnrols: t?.enrolments ?? 0,
-      incentive: incentive(collected, n, t?.revenue ?? 0, rules), paidOut: payouts?.find((p) => p.user_id === m.id)?.amount ?? null,
-      calls: (calls ?? []).filter((c) => c.user_id === m.id).length, leads: ml.length,
+      ...m, collected: add("c"), enrols: add("n"), targetRevenue: add("t"), targetEnrols: add("te"),
+      incentive: per.reduce((a, x) => a + incentive(x.c, x.n, x.t, rules), 0), paidOut: paid.length ? paid.reduce((a, p) => a + p.amount, 0) : null,
+      calls: calls[i].count ?? 0, leads: ml.length,
       contacted: ml.filter((l) => l.status !== "new").length, won: ml.filter((l) => l.status === "enrolled").length,
       firstContactMins: fc.length ? Math.round(fc.reduce((a, x) => a + x, 0) / fc.length) : null,
     };
   }).sort((a, b) => b.collected - a.collected || b.enrols - a.enrols);
+}
+export const monthStats = (month: string, only?: string) => periodStats([month], only);
+
+// What a period may still bring in, per salesperson: unpaid dues falling due in it (from students whose lead they own)
+// and their open pipeline (expected fee × chance at its stage). Before GST, in paise.
+export async function forecastFor(p: Period, only?: string) {
+  const db = createAdminClient();
+  const own = only ? { owner_id: only } : {};
+  const [open, dues] = await Promise.all([
+    allRows((a, b) => db.from("enquiries").select("owner_id, status, hot, expected_amount, courses(fee)").not("owner_id", "is", null).match(own).in("status", OPEN_STAGES).order("id").range(a, b)),
+    allRows((a, b) => db.from("instalments").select("student_id, amount").is("payment_id", null).gte("due_on", p.months[0]).lt("due_on", p.to.slice(0, 10)).order("id").range(a, b)),
+  ]);
+  const sids = [...new Set(dues.map((d) => d.student_id))], ownerOf = new Map<string, string>();
+  const links = await Promise.all(Array.from({ length: Math.ceil(sids.length / 150) }, (_, i) =>
+    db.from("enquiries").select("student_id, owner_id").in("student_id", sids.slice(i * 150, i * 150 + 150)).not("owner_id", "is", null).order("created_at")));
+  for (const l of links.flatMap((r) => r.data ?? [])) if (l.student_id && l.owner_id) ownerOf.set(l.student_id, l.owner_id); // latest lead wins
+  const out = new Map<string, { dues: number; pipeline: number }>(), at = (id: string) => out.get(id) ?? out.set(id, { dues: 0, pipeline: 0 }).get(id)!;
+  for (const l of open) at(l.owner_id!).pipeline += pipelineValue([{ status: l.status, hot: l.hot, fee: l.expected_amount !== null ? l.expected_amount / 100 : l.courses?.fee ?? 0 }]);
+  for (const d of dues) { const o = ownerOf.get(d.student_id); if (o && (!only || o === only)) at(o).dues += d.amount; }
+  return out;
 }
 
 // Hot / Warm / Cold from what we already know about the lead.

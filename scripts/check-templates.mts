@@ -40,3 +40,18 @@ eq([g.attendance, g.taken, g.completion, g.eligible].join(), "100,1,100,true", "
 g = progressOf({ held: [], marked: new Set(), present: new Set(), assignments: [], subs: new Map(), minAttendance: 75 });
 eq([g.attendance, g.completion, g.eligible].join(), ",0,false", "nothing held yet");
 console.log("progress check ok");
+
+import { periodOf, quarterOf, spread } from "../src/lib/periods.ts";
+const q3 = periodOf("2026-Q3");
+eq(q3.months.join(), "2026-10-01,2026-11-01,2026-12-01", "quarter months");
+eq(q3.to, "2027-01-01T00:00:00+05:30", "quarter end");
+eq(periodOf("2026-Q1").prev, "2025-Q4", "quarter before Q1");
+const fy = periodOf("FY2026");
+eq([fy.months[0], fy.months[11], fy.prev, fy.to].join(), "2026-04-01,2027-03-01,FY2025,2027-04-01T00:00:00+05:30", "financial year");
+eq(periodOf("2026-01-01").prev, "2025-12-01", "month before January");
+eq(periodOf("junk").kind, "month", "anything else is this month");
+eq([quarterOf("2027-02-01"), quarterOf("2026-04-01")].join(), "2026-Q4,2026-Q1", "quarter of a month");
+eq(spread(15, 4, 1).join(), "3,4,4,4", "odd enrolments go to later months");
+eq(spread(1000000, 3, 100).join(), "333300,333300,333400", "whole rupees");
+eq(spread(0, 2, 100).join(), "0,0", "nothing to spread");
+console.log("periods check ok");

@@ -5,6 +5,7 @@ import { meFor } from "@/lib/auth";
 import { ActivityTable } from "../Activity";
 import { Stat, paise } from "@/components/app/ui";
 import type { Ctx } from "./Ops";
+import { has } from "@/lib/roles";
 
 const prev = (m: string) => { const [y, mo] = m.split("-").map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`; };
 
@@ -13,7 +14,7 @@ export async function Performance({ c, month: m }: { c: Ctx; month?: string }) {
   const cur = c.today.slice(0, 7), month = /^\d{4}-(0[1-9]|1[0-2])$/.test(m ?? "") && m! <= cur ? m! : cur;
   const [people, trainer] = await Promise.all([
     peopleReport(month),
-    c.role === "trainer" ? trainerReport(`${month}-01T00:00:00+05:30`, `${nextMonthStart(month)}T00:00:00+05:30`, c.me) : Promise.resolve([]),
+    has(c.profile, "trainer") ? trainerReport(`${month}-01T00:00:00+05:30`, `${nextMonthStart(month)}T00:00:00+05:30`, c.me) : Promise.resolve([]),
   ]);
   const me = people.find((p) => p.id === c.me), t = trainer[0];
   const link = (x: string) => `${c.here}?tab=performance&m=${x}`;

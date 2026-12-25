@@ -12,6 +12,7 @@ import WaitlistButton from "@/components/site/WaitlistButton";
 import { batchLabel, upcomingBatches } from "@/lib/sales";
 import TrackOnMount from "@/components/TrackOnMount";
 import { courseItem } from "@/lib/analytics";
+import { has } from "@/lib/roles";
 
 type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ code?: string }> };
 
@@ -31,7 +32,7 @@ export default async function CoursePage({ params, searchParams }: P) {
   if (!course) notFound();
   const [tracks, all, trainers, { contact, compare, faqs }, { user, profile }, batches] = await Promise.all([getTracks(), getCourses(), getTrainers(course.id), getContent(), getSession(), upcomingBatches(course.id)]);
   const draft = !course.published;
-  if (draft && profile?.role !== "admin" && profile?.role !== "manager") notFound(); // drafts: Arka team preview only
+  if (draft && profile?.role !== "admin" && !has(profile, "manager")) notFound(); // drafts: Arka team preview only
   const next = batches.find((b) => b.seats_left !== 0);
   const checkout = (batch?: string) => {
     const q = new URLSearchParams(Object.entries({ batch, code }).filter(([, v]) => v) as [string, string][]).toString();

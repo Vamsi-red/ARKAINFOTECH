@@ -14,6 +14,7 @@ import { isDay } from "@/lib/hr";
 import { workFor } from "@/lib/work";
 import { EXPENSE_CATEGORIES, PAY_METHODS } from "@/lib/accounts";
 import { DOC_CATEGORY, ISSUE_AREA, ownFile } from "@/lib/ops";
+import { has, roleOrAdmin } from "@/lib/roles";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string, max: number) => str(f, k).slice(0, max) || null;
@@ -32,11 +33,11 @@ async function admins(not?: string) {
   return (await createAdminClient().from("profiles").select("id, email, role").eq("role", "admin").eq("is_demo", false).neq("id", not ?? "00000000-0000-0000-0000-000000000000")).data ?? [];
 }
 async function people(role: "operations" | "accounts", not?: string) {
-  const { data } = await createAdminClient().from("profiles").select("id, email, role").in("role", [role, "admin"]).eq("is_demo", false).neq("id", not ?? "00000000-0000-0000-0000-000000000000");
-  const own = (data ?? []).filter((p) => p.role === role);
+  const { data } = await createAdminClient().from("profiles").select("id, email, role, extra_roles").or(roleOrAdmin(role)).eq("is_demo", false).neq("id", not ?? "00000000-0000-0000-0000-000000000000");
+  const own = (data ?? []).filter((p) => has(p, role));
   return own.length ? own : (data ?? []).filter((p) => p.role === "admin");
 }
-const profileOf = async (id: string) => (await createAdminClient().from("profiles").select("id, email, full_name, role").eq("id", id).maybeSingle()).data;
+const profileOf = async (id: string) => (await createAdminClient().from("profiles").select("id, email, full_name, role, extra_roles").eq("id", id).maybeSingle()).data;
 const who = (p: { full_name?: string | null; email?: string | null } | null) => p?.full_name || p?.email || "Someone";
 
 /* ---------- purchase requests ---------- */
@@ -140,7 +141,7 @@ export async function reportIssue(form: FormData) {
 // Operations assigns, starts and resolves; the person it's given to can start and resolve it too.
 export async function updateIssue(form: FormData) {
   const { user, profile } = await requireStaff();
-  const ops = profile.role === "admin" || profile.role === "operations", id = str(form, "id"), act = str(form, "act");
+  const ops = profile.role === "admin" || has(profile, "operations"), id = str(form, "id"), act = str(form, "act");
   const back = ops && str(form, "from") === "ops" ? "/operations/issues" : `${workFor(profile.role)}?tab=requests`;
   if (!isId(id)) go(back, "Unknown issue.", "error");
   const db = createAdminClient();
@@ -176,7 +177,7 @@ export async function reopenIssue(form: FormData) {
   const { data } = await db.from("issues").update({ status: "open", resolved_at: null, recorded_by: user.id, updated_at: nowIso() }).eq("id", id).eq("raised_by", user.id).eq("status", "resolved").select("title, assignee_id").maybeSingle();
   if (!data) go(back, "Only a resolved issue you reported can be reopened.", "error");
   const mate = data!.assignee_id ? await profileOf(data!.assignee_id) : null; // whoever had it hears first; else Operations
-  const opsTeam = mate?.role === "operations" || mate?.role === "admin";
+  const opsTeam = has(mate, "operations") || mate?.role === "admin";
   await tell(mate ? [mate] : await people("operations", user.id), `Reopened: ${data!.title}`, [`${who(profile)} says it's still a problem: ${data!.title}.`],
     { label: "Open issues", url: `${siteUrl()}${mate && !opsTeam ? `${workFor(mate.role)}?tab=requests` : "/operations/issues"}` });
   refresh();
@@ -185,7 +186,7 @@ export async function reopenIssue(form: FormData) {
 
 /* ---------- documents ---------- */
 // Team documents: admins, HR and Operations. A company's documents: admins and Placements.
-const canFile = (role: string, company: boolean) => company ? role === "admin" || role === "placement" : role === "admin" || role === "hr" || role === "operations";
+const canFile = (p: { role: string; extra_roles: string[] }, company: boolean) => p.role === "admin" || (company ? has(p, "placement") : has(p, "hr") || has(p, "operations"));
 // Department heads may file and remove documents for their own department only.
 const heads = async (me: string, dept: string | null) => !!dept && isId(dept) && !!(await createAdminClient().from("departments").select("id").eq("id", dept).eq("head_id", me).maybeSingle()).data;
 const safeBack = (v: string, fallback: string) => /^\/(admin|hr|operations|placement-cell|accounts|sales|trainer|manager)(\/[\w/-]*)?(\?[\w=&-]*)?$/.test(v) ? v : fallback;
@@ -193,7 +194,7 @@ export async function saveDocument(form: FormData) {
   const { user, profile } = await requireStaff();
   const company = str(form, "company_id"), back = safeBack(str(form, "back"), `${workFor(profile.role)}?tab=documents`);
   const id = str(form, "id"), title = str(form, "title").slice(0, 160), dept = str(form, "department_id"), category = isId(company) ? "company" : str(form, "category");
-  if (!canFile(profile.role, isId(company)) && (isId(company) || !(await heads(user.id, dept)))) go(back, "You can't add documents here.", "error");
+  if (!canFile(profile, isId(company)) && (isId(company) || !(await heads(user.id, dept)))) go(back, "You can't add documents here.", "error");
   if (!isId(id)) go(back, "Something went wrong: reload the page and try again.", "error");
   const path = ownFile(str(form, "path"), "docs", id);
   if (!title) go(back, "Give the document a title.", "error");
@@ -211,7 +212,7 @@ export async function deleteDocument(form: FormData) {
   const db = createAdminClient();
   const { data: d } = isId(id) ? await db.from("documents").select("id, title, path, company_id, department_id").eq("id", id).maybeSingle() : { data: null };
   if (!d) go(back, "That document isn't there any more.", "error");
-  if (!canFile(profile.role, !!d!.company_id) && (!!d!.company_id || !(await heads(user.id, d!.department_id)))) go(back, "You can't remove documents here.", "error");
+  if (!canFile(profile, !!d!.company_id) && (!!d!.company_id || !(await heads(user.id, d!.department_id)))) go(back, "You can't remove documents here.", "error");
   await db.from("documents").delete().eq("id", id);
   await db.storage.from("work-files").remove([d!.path]);
   revalidatePath(back.split("?")[0]);

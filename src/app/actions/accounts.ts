@@ -82,7 +82,7 @@ export async function claimExpense(form: FormData) {
   saved(error, back);
   const who = profile.full_name || profile.email || "A team member";
   const lim = await approvalLimits(), over = lim.expense > 0 && v.amount > lim.expense; // over the limit: an admin approves (Admin → Rules)
-  let to = over ? [] : (await financePeople()).filter((p) => p.id !== user.id);
+  let to: { id: string; email: string | null }[] = over ? [] : (await financePeople()).filter((p) => p.id !== user.id);
   // over the limit, or the only Accounts person can't approve their own claim: tell the admins
   if (!to.length) to = ((await createAdminClient().from("profiles").select("id, email, role").eq("role", "admin").eq("is_demo", false)).data ?? []).filter((p) => p.id !== user.id);
   await tell(to, `Expense claim from ${who}: ${rs(v.amount)}`,

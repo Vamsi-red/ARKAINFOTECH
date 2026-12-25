@@ -18,6 +18,7 @@ import { Approvals } from "./Approvals";
 import { DeptWorkspace } from "../DeptWorkspace";
 import { Documents, Requests } from "./Requests";
 import type { Tables } from "@/lib/database.types";
+import { has } from "@/lib/roles";
 
 type Task = Tables<"tasks">;
 type Sp = { ok?: string; error?: string; tab?: string; project?: string; day?: string; m?: string; who?: string; before?: string };
@@ -37,7 +38,7 @@ export default async function MyWork({ sp }: { sp: Sp }) {
   const team = people ?? [], reports = reportsData ?? [];
   const name = (id: string | null) => { const p = team.find((x) => x.id === id); return p ? p.full_name || p.email || "-" : "someone"; };
   const ctx: Ctx = { me: user.id, profile, role: profile.role, isAdmin, reports, team, name, here, today, sb, db };
-  const tabs: [string, string][] = [["tasks", "Tasks"], ["approvals", "Approvals"], ["reports", "Daily report"], ...(isAdmin || profile.role === "operations" || reports.length ? [["team", "Team"] as [string, string]] : []), ["calendar", "Calendar"], ["meetings", "Meetings"], ["projects", "Projects"], ...(heads?.length ? [["department", heads.length > 1 ? "My departments" : "My department"] as [string, string]] : []), ["requests", "Requests"], ["documents", "Documents"],
+  const tabs: [string, string][] = [["tasks", "Tasks"], ["approvals", "Approvals"], ["reports", "Daily report"], ...(isAdmin || has(profile, "operations") || reports.length ? [["team", "Team"] as [string, string]] : []), ["calendar", "Calendar"], ["meetings", "Meetings"], ["projects", "Projects"], ...(heads?.length ? [["department", heads.length > 1 ? "My departments" : "My department"] as [string, string]] : []), ["requests", "Requests"], ["documents", "Documents"],
     ...(isAdmin ? [] : [["performance", "My performance"] as [string, string]]), ["activity", "Activity"], ["alerts", unread ? `Notifications (${unread})` : "Notifications"]];
   const tab = tabs.some(([k]) => k === sp.tab) ? sp.tab! : "tasks";
   return (
@@ -56,7 +57,7 @@ export default async function MyWork({ sp }: { sp: Sp }) {
 
 async function Tasks({ c, project }: { c: Ctx; project?: string }) {
   const { me, profile, role, isAdmin, reports, team, name, here, today, sb, db } = c;
-  const isHr = isAdmin || role === "hr", isFinance = isAdmin || role === "accounts", isSalesLead = role === "counsellor" && profile.sales_level !== "bda";
+  const isHr = isAdmin || has(profile, "hr"), isFinance = isAdmin || has(profile, "accounts"), isSalesLead = role === "counsellor" && profile.sales_level !== "bda";
   const [{ data: tasks }, { data: myLeave }, hrLeave, links, cash, claims, s, hols, { data: att }, { data: projects }, toPublish] = await Promise.all([
     sb.from("tasks").select("*").or(`status.neq.done,done_at.gte.${addDays(today, -7)}`).order("due_on", { ascending: true, nullsFirst: false }).order("created_at"),
     sb.from("leave_requests").select("*").eq("manager_id", me).eq("status", "manager").order("from_day"),
@@ -71,7 +72,7 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
   ]);
   const tree = isSalesLead ? ((await sb.rpc("my_sales_tree")).data ?? []) : [];
   const head = { count: "exact", head: true } as const, me_ = meFor(role);
-  const isPlacement = isAdmin || role === "placement", isOps = isAdmin || role === "operations";
+  const isPlacement = isAdmin || has(profile, "placement"), isOps = isAdmin || has(profile, "operations");
   const [toApprove, toBuy, openIssues, myIssues] = await Promise.all([
     isOps ? db.from("purchase_requests").select("id", head).eq("status", "requested").neq("requested_by", me) : Promise.resolve({ count: 0 }),
     isFinance ? db.from("purchase_requests").select("id", head).eq("status", "approved").is("expense_id", null) : Promise.resolve({ count: 0 }),

@@ -13,6 +13,7 @@ import { notify, tell } from "@/lib/notify";
 import { GIVABLE_ROLES, teamAccountFor, type GivableRole } from "@/lib/team-account";
 import { ROLE_LABEL } from "@/lib/org";
 import { isDay, istStamp, MODES, niceDay, SOURCES, STAFF_ROLES, STAGES, type Stage } from "@/lib/hr";
+import { has, roleOrAdmin } from "@/lib/roles";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -24,9 +25,9 @@ const refresh = (...paths: string[]) => { for (const p of ["/hr", "/hr/hiring", 
 const rating = (f: FormData, k: string) => { const n = Number(str(f, k)); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
 const hiringFile = (v: string) => (/^hiring\/[^/]+$/.test(v) ? v : null);
 async function hrPeople() {
-  const { data } = await createAdminClient().from("profiles").select("id, email, role").in("role", ["hr", "admin"]).eq("is_demo", false);
-  const hr = (data ?? []).filter((p) => p.role === "hr");
-  return hr.length ? hr : data ?? [];
+  const { data } = await createAdminClient().from("profiles").select("id, email, role, extra_roles").or(roleOrAdmin("hr")).eq("is_demo", false);
+  const hr = (data ?? []).filter((p) => has(p, "hr"));
+  return hr.length ? hr : (data ?? []).filter((p) => p.role === "admin");
 }
 async function staffMember(id: string) {
   if (!isId(id)) return null;
@@ -128,7 +129,7 @@ export async function removeInterview(form: FormData) {
 // The interviewer (or HR) records the result, a 1–5 rating and what they thought.
 export async function interviewFeedback(form: FormData) {
   const { profile } = await requireStaff();
-  const id = str(form, "id"), isHr = profile.role === "admin" || profile.role === "hr";
+  const id = str(form, "id"), isHr = profile.role === "admin" || has(profile, "hr");
   const db = createAdminClient();
   const { data: i } = isId(id) ? await db.from("interviews").select("candidate_id, interviewer_id, round, candidates(full_name)").eq("id", id).maybeSingle() : { data: null };
   const back = isHr && i ? `/hr/hiring/${i.candidate_id}#interviews` : `${meFor(profile.role)}?s=interviews#interviews`;
@@ -169,7 +170,7 @@ export async function startReviews(form: FormData) {
 // (the manager they report to). Monthly reviews with these goals are everyone's monthly targets.
 export async function setGoals(form: FormData) {
   const { profile } = await requireStaff();
-  const isHr = profile.role === "admin" || profile.role === "hr", id = str(form, "id"), goals = str(form, "goals").slice(0, 2000) || null;
+  const isHr = profile.role === "admin" || has(profile, "hr"), id = str(form, "id"), goals = str(form, "goals").slice(0, 2000) || null;
   const back = str(form, "back") === "/hr/reviews" && isHr ? "/hr/reviews" : `${meFor(profile.role)}?s=goals#goals`;
   const db = createAdminClient();
   const { data: rv } = isId(id) ? await db.from("reviews").select("user_id, status, period, reviewer_id").eq("id", id).maybeSingle() : { data: null };
@@ -199,7 +200,7 @@ export async function selfReview(form: FormData) {
 // Their reporting manager, or HR, rates them and writes feedback. That closes the review.
 export async function managerReview(form: FormData) {
   const { profile } = await requireStaff();
-  const isHr = profile.role === "admin" || profile.role === "hr", id = str(form, "id"), note = str(form, "manager_note").slice(0, 2000), r = rating(form, "manager_rating");
+  const isHr = profile.role === "admin" || has(profile, "hr"), id = str(form, "id"), note = str(form, "manager_note").slice(0, 2000), r = rating(form, "manager_rating");
   const back = str(form, "back") === "/hr/reviews" && isHr ? "/hr/reviews" : `${meFor(profile.role)}?s=to-review#to-review`;
   const db = createAdminClient();
   const { data: rv } = isId(id) ? await db.from("reviews").select("user_id, status, period, reviewer_id").eq("id", id).maybeSingle() : { data: null };

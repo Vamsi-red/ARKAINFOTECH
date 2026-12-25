@@ -9,6 +9,7 @@ import { leadNo, stageLabel } from "@/lib/stages";
 import { ROLE_LABEL } from "@/lib/org";
 import { INVOICE_STATUS, invoiceNo } from "@/lib/invoices";
 import { DOC_CATEGORY, ISSUE_STATUS, PURCHASE_STATE, purchaseState, type DocCategory } from "@/lib/ops";
+import { has } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Search" };
 type Hit = { href: string; title: string; sub: string; tag?: string };
@@ -17,11 +18,14 @@ type Group = [string, Hit[]];
 // One box in every staff portal. Everyone finds their tasks, projects, documents and people on the team; each role also finds
 // its own things (leads for sales, batch students for trainers, payments for Accounts…). Reads go through RLS, except where
 // noted: those lists are limited to what the role may see before the service key reads them.
+const AREA_ROLE: Record<string, string> = { "/hr": "hr", "/accounts": "accounts", "/placement-cell": "placement", "/operations": "operations", "/manager": "manager", "/trainer": "trainer" };
+
 export async function Search({ searchParams, base }: { searchParams: Promise<{ q?: string }>; base: string }) {
   const { user, profile } = await requireStaff();
   const raw = ((await searchParams).q ?? "").trim().slice(0, 80);
   const q = raw.replace(/[%,()*\\]/g, " ").trim();
-  const role = profile.role, admin = role === "admin", work = workFor(role);
+  // In an extra area (say HR for a trainer who also does HR), search as that role; everywhere else as their main role.
+  const area = AREA_ROLE[base], role = profile.role !== "admin" && area && has(profile, area) ? area : profile.role, admin = role === "admin", work = workFor(profile.role);
   const sb = await createClient(), db = createAdminClient();
   const like = `%${q}%`, digits = q.replace(/\D/g, "");
   const groups: Group[] = [];

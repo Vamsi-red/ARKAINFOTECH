@@ -161,3 +161,25 @@ eq(JSON.stringify(l), JSON.stringify({ purchase: 500000, expense: 0, refund: 0 }
 eq(overLimit(l, "purchase", 500001, false), true, "over the limit needs an admin"); eq(overLimit(l, "purchase", 500000, false), false, "at the limit is fine");
 eq(overLimit(l, "purchase", 900000, true), false, "admins any amount"); eq(overLimit(l, "expense", 9e9, false), false, "no limit set");
 console.log("rules check ok");
+
+import { build, readSpec, specQuery, fromQuery } from "../src/lib/report-builder.ts";
+import { has, areasOf } from "../src/lib/roles.ts";
+{
+  const s0 = readSpec({ src: "nope", from: "2026-13-01", g: "name", c: ["status", "bogus"], f: "phone", v: "x" });
+  eq(s0.source + s0.from + s0.group + s0.cols.join() + s0.f, "leadsstatus", "unknown source, bad date, non-group field, unknown column and filter all fall back");
+  const s1 = readSpec({ src: "payments", from: "2026-12-31", to: "2026-12-01", g: "method" });
+  eq(s1.from + "|" + s1.to, "2026-12-01|2026-12-31", "reversed dates swap");
+  eq(specQuery(readSpec(fromQuery(new URLSearchParams(specQuery(s1))))), specQuery(s1), "query round trip");
+  const rows = [{ method: "UPI", amount: 10000, gst: 0, status: "paid" }, { method: "Cash", amount: 5000, gst: 0, status: "paid" }, { method: "UPI", amount: 2500, gst: 0, status: "failed" }];
+  const r1 = build(rows, s1);
+  eq(JSON.stringify(r1.rows), JSON.stringify([["UPI", 2, 12500, 0], ["Cash", 1, 5000, 0]]), "grouped: count and totals, biggest first");
+  eq(JSON.stringify(r1.total), JSON.stringify(["Total", 3, 17500, 0]), "grand total");
+  const r2 = build(rows, { ...s1, group: "", cols: ["method", "amount"], f: "status", v: "paid" });
+  eq(JSON.stringify(r2.rows) + r2.matched, JSON.stringify([["UPI", 10000], ["Cash", 5000]]) + 2, "filtered row list");
+  const r3 = build([{ month: "2026-12" }, { month: "2026-11" }, { month: "2026-12" }], { ...readSpec({ src: "tasks" }), group: "month" });
+  eq(r3.rows.map((r) => r[0]).join(), "2026-11,2026-12", "months in date order");
+}
+eq(has({ role: "trainer", extra_roles: ["hr"] }, "hr") && has({ role: "hr", extra_roles: [] }, "hr"), true, "main role or extra area");
+eq(has({ role: "student", extra_roles: ["hr"] }, "hr"), false, "a removed person keeps no extra area");
+eq(areasOf({ role: "counsellor", extra_roles: ["accounts", "counsellor", "bogus"] }).join(), "counsellor,accounts", "areas: main first, no repeats or unknowns");
+console.log("builder and roles check ok");

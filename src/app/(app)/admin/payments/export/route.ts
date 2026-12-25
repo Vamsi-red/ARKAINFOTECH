@@ -3,11 +3,12 @@ import { sheet, type Cell } from "@/lib/sheet";
 import { getSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { allRows } from "@/lib/accounts";
+import { has } from "@/lib/roles";
 
 const STATUSES = ["created", "paid", "failed", "refunded"] as const;
 export async function GET(req: NextRequest) {
   const { profile } = await getSession();
-  if (profile?.role !== "admin" && profile?.role !== "accounts") return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  if (profile?.role !== "admin" && !has(profile, "accounts")) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const sp = req.nextUrl.searchParams;
   const sb = createAdminClient(); // role checked above
   let q = sb.from("payments").select("*, courses(title), profiles!payments_student_id_fkey(full_name, email, phone)").order("created_at", { ascending: false });

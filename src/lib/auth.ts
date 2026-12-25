@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
+import { has } from "./roles";
 
 export const getSession = cache(async () => {
   const sb = await createClient();
@@ -26,28 +27,28 @@ export const meFor = (role?: string | null) => (role === "admin" ? "/hr" : `${ho
 export async function requireHr() {
   const s = await getSession();
   if (!s.user || !s.profile) redirect("/login?next=/hr");
-  if (s.profile.role !== "admin" && s.profile.role !== "hr") redirect(homeFor(s.profile.role));
+  if (s.profile.role !== "admin" && !has(s.profile, "hr")) redirect(homeFor(s.profile.role));
   return { user: s.user, profile: s.profile, isAdmin: s.profile.role === "admin" };
 }
 // Accounts portal: admins and the Accounts team.
 export async function requireFinance() {
   const s = await getSession();
   if (!s.user || !s.profile) redirect("/login?next=/accounts");
-  if (s.profile.role !== "admin" && s.profile.role !== "accounts") redirect(homeFor(s.profile.role));
+  if (s.profile.role !== "admin" && !has(s.profile, "accounts")) redirect(homeFor(s.profile.role));
   return { user: s.user, profile: s.profile, isAdmin: s.profile.role === "admin" };
 }
 // Placements portal: admins and the Placements team.
 export async function requirePlacement() {
   const s = await getSession();
   if (!s.user || !s.profile) redirect("/login?next=/placement-cell");
-  if (s.profile.role !== "admin" && s.profile.role !== "placement") redirect(homeFor(s.profile.role));
+  if (s.profile.role !== "admin" && !has(s.profile, "placement")) redirect(homeFor(s.profile.role));
   return { user: s.user, profile: s.profile, isAdmin: s.profile.role === "admin" };
 }
 // Operations portal: admins and the Operations team.
 export async function requireOps() {
   const s = await getSession();
   if (!s.user || !s.profile) redirect("/login?next=/operations");
-  if (s.profile.role !== "admin" && s.profile.role !== "operations") redirect(homeFor(s.profile.role));
+  if (s.profile.role !== "admin" && !has(s.profile, "operations")) redirect(homeFor(s.profile.role));
   return { user: s.user, profile: s.profile, isAdmin: s.profile.role === "admin" };
 }
 // Anyone on the team (not students): check in, apply for leave, approve their reports' leave.
@@ -69,7 +70,7 @@ export async function requireAdmin() {
 export async function requireEditor(next = "/manager") {
   const s = await getSession();
   if (!s.user || !s.profile) redirect(`/login?next=${encodeURIComponent(next)}`);
-  if (s.profile.role !== "admin" && s.profile.role !== "manager") redirect("/portal");
+  if (s.profile.role !== "admin" && !has(s.profile, "manager")) redirect(homeFor(s.profile.role));
   return { user: s.user, profile: s.profile };
 }
 
@@ -110,7 +111,7 @@ export async function requireBatchArea(base: BatchBase) {
   const s = await getSession();
   if (!s.user || !s.profile) redirect(`/login?next=${base}`);
   const want = base === "/admin" ? "admin" : "trainer";
-  if (s.profile.role !== want) redirect(homeFor(s.profile.role));
+  if (want === "admin" ? s.profile.role !== "admin" : !has(s.profile, "trainer")) redirect(homeFor(s.profile.role));
   return { user: s.user, profile: s.profile, isAdmin: want === "admin", isLead: want === "admin" || !!s.profile.is_team_lead };
 }
 // For actions: may this user change this batch? (admin, or its trainer)
@@ -121,7 +122,7 @@ export async function requireBatchWrite(batchId: string) {
   if (!isAdmin) {
     const sb = await createClient();
     const { data } = await sb.from("batches").select("trainer_id").eq("id", batchId).maybeSingle();
-    if (s.profile.role !== "trainer" || data?.trainer_id !== s.user.id) redirect(homeFor(s.profile.role));
+    if (!has(s.profile, "trainer") || data?.trainer_id !== s.user.id) redirect(homeFor(s.profile.role));
   }
   return { profile: s.profile, isAdmin, base: (isAdmin ? "/admin" : "/trainer") as BatchBase };
 }

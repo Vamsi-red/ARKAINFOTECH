@@ -10,6 +10,7 @@ import { when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import type { Tables } from "@/lib/database.types";
 import { leadNo } from "@/lib/stages";
+import { has } from "@/lib/roles";
 
 export type Ctx = {
   me: string; profile: Awaited<ReturnType<typeof requireStaff>>["profile"]; role: string; isAdmin: boolean; reports: string[];
@@ -56,7 +57,7 @@ export async function Reports({ c, day }: { c: Ctx; day?: string }) {
 export async function Team({ c, day }: { c: Ctx; day?: string }) {
   const { me, isAdmin, reports, team, name, here, today, db } = c;
   const d = isDay(day) && day <= today ? day : today;
-  const all = isAdmin || c.role === "operations"; // the whole team; others see who reports to them (read with the service key: the list is ours)
+  const all = isAdmin || has(c.profile, "operations"); // the whole team; others see who reports to them (read with the service key: the list is ours)
   const people = team.filter((p) => p.id !== me && (all ? p.role !== "admin" : reports.includes(p.id))), ids = people.map((p) => p.id);
   if (!ids.length) return <p className="card muted">No one works under you yet.</p>;
   const [{ data: reps }, { data: att }, { data: leave }, { data: tasks }] = await Promise.all([

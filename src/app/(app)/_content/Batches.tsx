@@ -45,7 +45,7 @@ export async function Batches({ searchParams, base }: { searchParams: Promise<{ 
     sb.from("courses").select("id, title").order("sort_order"),
     sb.from("batches").select("*, courses(title)")[showPast ? "lt" : "gte"]("starts_on", today).order("starts_on", { ascending: !showPast }),
     sb.from("enrolments").select("batch_id").eq("status", "active").not("batch_id", "is", null),
-    sb.from("profiles").select("id, full_name, email").eq("role", "trainer").order("full_name"),
+    sb.from("profiles").select("id, full_name, email").or("role.eq.trainer,extra_roles.cs.{trainer}").neq("role", "student").order("full_name"),
     base === "/admin" ? completionRule() : Promise.resolve(null),
   ]);
   const taken = (id: string) => (enrol ?? []).filter((e) => e.batch_id === id).length;

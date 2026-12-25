@@ -11,6 +11,7 @@ import { siteUrl } from "@/lib/email";
 import { notify, tell } from "@/lib/notify";
 import { HR_ONLY_DOCS, personalDetails, STAFF_DOC_KINDS, type StaffDocKind } from "@/lib/org";
 import { addDays, balances, distance, holidaySet, metres, hrSettings, isDay, istClock, istStamp, LEAVE_KINDS, LIMITED, niceDay, OPEN, REQUEST_KINDS, STAFF_ROLES, workingDays, type LeaveKind, type RequestKind } from "@/lib/hr";
+import { has, roleOrAdmin } from "@/lib/roles";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -22,9 +23,9 @@ const refresh = () => { for (const p of ["/hr", "/hr/attendance", "/hr/leave", "
 const span = (from: string, to: string) => (from === to ? niceDay(from) : `${niceDay(from)} – ${niceDay(to)}`);
 // HR staff, or the admins if there's no one in HR yet
 async function hrPeople() {
-  const { data } = await createAdminClient().from("profiles").select("id, email, role").in("role", ["hr", "admin"]).eq("is_demo", false);
-  const hr = (data ?? []).filter((p) => p.role === "hr");
-  return hr.length ? hr : data ?? [];
+  const { data } = await createAdminClient().from("profiles").select("id, email, role, extra_roles").or(roleOrAdmin("hr")).eq("is_demo", false);
+  const hr = (data ?? []).filter((p) => has(p, "hr"));
+  return hr.length ? hr : (data ?? []).filter((p) => p.role === "admin");
 }
 
 /* ---------- attendance: the person themselves, stamped with the server's clock ---------- */
@@ -125,7 +126,7 @@ export async function decideLeave(form: FormData) {
   const { data: r } = await db.from("leave_requests").select("*").eq("id", id).maybeSingle();
   if (!r || !(OPEN as readonly string[]).includes(r.status)) go(back, "This request was already decided.", "error");
   if (r!.user_id === user.id) go(back, "You can't decide your own leave.", "error");
-  const isHr = profile.role === "admin" || profile.role === "hr";
+  const isHr = profile.role === "admin" || has(profile, "hr");
   const asManager = r!.status === "manager" && r!.manager_id === user.id;
   if (!isHr && !asManager) go(back, "Only their manager or HR can decide this.", "error");
   const now = new Date().toISOString();
@@ -211,12 +212,12 @@ const docBack = (form: FormData, fallback: string) => {
   const to = /^\/(hr\/employees|admin\/team)\/[0-9a-f-]{36}$|^\/(sales|trainer|manager|hr|accounts)\/me$/.test(b) ? b : fallback;
   return `${to}?s=documents#documents`; // the message shows beside the documents
 };
-const isHrRole = (role: string) => role === "admin" || role === "hr";
+const isHrRole = (p: { role: string; extra_roles: string[] }) => p.role === "admin" || has(p, "hr");
 
 // The file is already in storage (the uploader puts it under staff/<their id>/); this records it. Employees add their own; HR adds anyone's, letters included.
 export async function addStaffDocument(form: FormData) {
   const { profile } = await requireStaff();
-  const isHr = isHrRole(profile.role), user = str(form, "user_id"), kind = str(form, "kind"), path = str(form, "file_path"), here = docBack(form, meFor(profile.role));
+  const isHr = isHrRole(profile), user = str(form, "user_id"), kind = str(form, "kind"), path = str(form, "file_path"), here = docBack(form, meFor(profile.role));
   if (!isId(user) || (user !== profile.id && !isHr)) go(here, "You can only add your own documents.", "error");
   if (!(kind in STAFF_DOC_KINDS)) go(here, "Pick what the document is.", "error");
   if (HR_ONLY_DOCS.includes(kind as StaffDocKind) && !isHr) go(here, "HR adds offer, appointment and experience letters.", "error");
@@ -237,7 +238,7 @@ export async function removeStaffDocument(form: FormData) {
   const { profile } = await requireStaff();
   const here = docBack(form, meFor(profile.role)), db = createAdminClient(), id = str(form, "id");
   const { data: d } = isId(id) ? await db.from("staff_documents").select("id, user_id, file_path, verified_at, added_by").eq("id", id).maybeSingle() : { data: null };
-  if (!d || !(isHrRole(profile.role) || (d.user_id === profile.id && d.added_by === profile.id && !d.verified_at))) go(here, "That document can't be removed.", "error");
+  if (!d || !(isHrRole(profile) || (d.user_id === profile.id && d.added_by === profile.id && !d.verified_at))) go(here, "That document can't be removed.", "error");
   await db.from("staff_documents").delete().eq("id", d!.id);
   await db.storage.from("staff-files").remove([d!.file_path]);
   revalidatePath(here.split(/[?#]/)[0]);

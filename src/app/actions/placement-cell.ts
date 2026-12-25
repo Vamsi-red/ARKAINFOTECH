@@ -13,6 +13,7 @@ import { isDay, niceDay } from "@/lib/hr";
 import { meetingWhen } from "@/lib/work";
 import { APP_STATUS, canApply, forCourses, lpa, MODES, OPEN_APP, type AppStatus } from "@/lib/placements";
 import { studentPool } from "@/lib/placement-pool";
+import { has, roleOrAdmin } from "@/lib/roles";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string, max: number) => str(f, k).slice(0, max) || null;
@@ -25,9 +26,9 @@ const refresh = () => { for (const p of ["/placement-cell", "/portal/career", "/
 const career = `${siteUrl()}/portal/career`;
 const studentOf = async (id: string) => (await createAdminClient().from("profiles").select("id, email, full_name").eq("id", id).eq("role", "student").maybeSingle()).data;
 async function team() {
-  const { data } = await createAdminClient().from("profiles").select("id, email, role").in("role", ["placement", "admin"]).eq("is_demo", false);
-  const own = (data ?? []).filter((p) => p.role === "placement");
-  return own.length ? own : data ?? [];
+  const { data } = await createAdminClient().from("profiles").select("id, email, role, extra_roles").or(roleOrAdmin("placement")).eq("is_demo", false);
+  const own = (data ?? []).filter((p) => has(p, "placement"));
+  return own.length ? own : (data ?? []).filter((p) => p.role === "admin");
 }
 
 /* ---------- companies ---------- */

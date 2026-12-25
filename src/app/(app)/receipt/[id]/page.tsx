@@ -7,6 +7,7 @@ import { accountsSettings, refundedOn } from "@/lib/accounts";
 import { getContent } from "@/lib/content";
 import { STATES } from "@/lib/invoices";
 import PrintButton, { BackButton } from "./PrintButton";
+import { has } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Payment receipt", robots: { index: false } };
 const METHOD: Record<string, string> = { upi: "UPI", cash: "Cash", bank: "Bank transfer", card: "Card", other: "Other" };
@@ -17,7 +18,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
   const { user, profile } = await getSession();
   if (!user) redirect(`/login?next=/receipt/${id}`);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const sb = profile?.role === "accounts" ? createAdminClient() : await createClient();
+  const sb = has(profile, "accounts") ? createAdminClient() : await createClient();
   const { data: p } = await sb.from("payments").select("*, courses(title), batches(name, starts_on), profiles!payments_student_id_fkey(full_name, email, phone, address, city)").eq("id", id).maybeSingle();
   if (!p || (p.status !== "paid" && p.status !== "refunded") || !p.receipt_no) notFound();
   const [{ brand, contact }, acc, back] = await Promise.all([getContent(), accountsSettings(), refundedOn(p.id)]);

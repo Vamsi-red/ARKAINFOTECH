@@ -3,6 +3,7 @@ import { meFor } from "@/lib/auth";
 import { MODES } from "@/lib/hr";
 import { MODES as PLACEMENT_MODES } from "@/lib/placements";
 import type { Ctx } from "./Ops";
+import { has } from "@/lib/roles";
 
 type Ev = { day: string; time: string; title: string; sub?: string; href?: string; kind: keyof typeof KIND };
 const KIND = { holiday: ["Holiday", "bg-violet-100 text-violet-800"], leave: ["Leave", "bg-amber-100 text-amber-900"], meeting: ["Meeting", "bg-sky-100 text-sky-800"],
@@ -26,9 +27,9 @@ export async function MyCalendar({ c, month }: { c: Ctx; month?: string }) {
     db.from("leave_requests").select("user_id, kind, from_day, to_day, half_day, status").in("user_id", people).in("status", ["approved", "manager", "hr"]).lte("from_day", last).gte("to_day", first),
     db.from("meeting_people").select("meetings!inner(id, title, starts_at, minutes, place, enquiry_id, enquiries(name))").eq("user_id", me).gte("meetings.starts_at", from).lte("meetings.starts_at", to),
     db.from("tasks").select("id, title, due_on").eq("assignee_id", me).neq("status", "done").gte("due_on", first).lte("due_on", last),
-    role === "trainer" ? db.from("class_sessions").select("id, starts_at, minutes, title, batch_id, batches!inner(name, trainer_id, courses(title))").eq("batches.trainer_id", me).is("cancelled_at", null).gte("starts_at", from).lte("starts_at", to) : Promise.resolve({ data: [] }),
+    has(c.profile, "trainer") ? db.from("class_sessions").select("id, starts_at, minutes, title, batch_id, batches!inner(name, trainer_id, courses(title))").eq("batches.trainer_id", me).is("cancelled_at", null).gte("starts_at", from).lte("starts_at", to) : Promise.resolve({ data: [] }),
     db.from("interviews").select("id, round, at, mode, candidates(full_name, role)").eq("interviewer_id", me).gte("at", from).lte("at", to),
-    role === "placement" ? db.from("placement_interviews").select("id, round, at, mode, place, placement_applications!inner(opening_id, profiles!placement_applications_student_id_fkey(full_name), openings(title, companies(name)))").gte("at", from).lte("at", to) : Promise.resolve({ data: [] }),
+    has(c.profile, "placement") ? db.from("placement_interviews").select("id, round, at, mode, place, placement_applications!inner(opening_id, profiles!placement_applications_student_id_fkey(full_name), openings(title, companies(name)))").gte("at", from).lte("at", to) : Promise.resolve({ data: [] }),
   ]);
   const ev: Ev[] = [];
   for (const h of hols ?? []) ev.push({ day: h.day, time: "", title: h.name, kind: "holiday" });
@@ -69,7 +70,7 @@ export async function MyCalendar({ c, month }: { c: Ctx; month?: string }) {
             return <li key={n} className="text-sm">{e.href ? <a className="hover:underline" href={e.href}>{body}</a> : body}</li>; })}</ul>
         </li>))}</ol>
         : <p className="muted text-sm">Nothing this month.</p>}
-      <p className="muted mt-3 text-xs">Holidays, {reports.length ? "your and your team's leave" : "your leave"}, meetings you&apos;re in, tasks due{role === "trainer" ? ", your classes" : ""}, interviews you take{role === "placement" ? ", placement interviews" : ""}.</p>
+      <p className="muted mt-3 text-xs">Holidays, {reports.length ? "your and your team's leave" : "your leave"}, meetings you&apos;re in, tasks due{has(c.profile, "trainer") ? ", your classes" : ""}, interviews you take{role === "placement" ? ", placement interviews" : ""}.</p>
     </section>
   );
 }

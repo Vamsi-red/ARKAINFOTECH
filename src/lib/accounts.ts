@@ -10,6 +10,7 @@ export const EXPENSE_STATUS: Record<string, [string, string]> = { submitted: ["W
 export const REFUND_STATUS: Record<string, [string, string]> = { pending: ["To pay out", "created"], paid: ["Paid", "paid"], cancelled: ["Cancelled", "closed"] };
 
 import { fyMonths } from "./periods";
+import { has, roleOrAdmin } from "@/lib/roles";
 export { fyLabel, fyMonths, fyOf } from "./periods";
 export const monthLabel = (ym: string) => new Date(`${ym}-15T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
 export const nextMonthStart = (ym: string) => { const [y, m] = ym.split("-").map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`; };
@@ -64,9 +65,9 @@ export async function accountsSettings() {
 
 // The Accounts team, or the admins if there's no one in Accounts yet
 export async function financePeople() {
-  const { data } = await createAdminClient().from("profiles").select("id, email, role").in("role", ["accounts", "admin"]).eq("is_demo", false);
-  const acc = (data ?? []).filter((p) => p.role === "accounts");
-  return acc.length ? acc : data ?? [];
+  const { data } = await createAdminClient().from("profiles").select("id, email, role, extra_roles").or(roleOrAdmin("accounts")).eq("is_demo", false);
+  const acc = (data ?? []).filter((p) => has(p, "accounts"));
+  return acc.length ? acc : (data ?? []).filter((p) => p.role === "admin");
 }
 
 // Refunded so far on a payment (paid refunds) and what's still open (pending)

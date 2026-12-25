@@ -2,11 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sheet, type Cell } from "@/lib/sheet";
 import { getSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { has } from "@/lib/roles";
 
 // HR and admins: one month's payslips as a sheet (for the bank transfer and the PF / ESI returns). Rupees.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ month: string }> }) {
   const { profile } = await getSession();
-  if (profile?.role !== "admin" && profile?.role !== "hr") return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (profile?.role !== "admin" && !has(profile, "hr")) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { month } = await params;
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return NextResponse.json({ error: "bad month" }, { status: 400 });
   const db = createAdminClient();

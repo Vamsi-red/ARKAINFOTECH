@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import NavLinks, { type Nav } from "./NavLinks";
 import Bell from "./Bell";
+import Areas from "./Areas";
 
 // Shared frame for the student portal and the admin dashboard.
 // `bell`: where the notifications bell links (staff portals).
@@ -15,6 +16,7 @@ export default function Shell({ area, nav, name, children, search, bell }: { are
             <form action="/auth/signout" method="post" className="lg:hidden"><button className="whitespace-nowrap text-sm font-semibold text-slate-500" data-track="logout">Sign out</button></form></div>
         </div>
         {search ? <form action={search} role="search" className="px-4 pb-3"><input className="input !h-10 text-sm" name="q" placeholder="Search…" aria-label="Search everything" /></form> : null}
+        <Suspense><Areas /></Suspense>
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pb-3"><NavLinks nav={nav} /></div>
         <div className="hidden shrink-0 border-t border-line px-5 py-4 lg:block">
           <p className="truncate text-sm font-semibold" data-clarity-mask="true">{name}</p>

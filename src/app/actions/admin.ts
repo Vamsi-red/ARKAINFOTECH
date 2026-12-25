@@ -6,7 +6,9 @@ import { teamAccountFor, type GivableRole } from "@/lib/team-account";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
-import { requireAdminWrite, requireEditorWrite, requireHr, safeNext } from "@/lib/auth";
+import { homeFor, requireAdminWrite, requireEditorWrite, requireHr, safeNext } from "@/lib/auth";
+import { EXTRA_ROLES, isExtraRole, type ExtraRole } from "@/lib/roles";
+import { fromQuery, readSpec, specQuery } from "@/lib/report-builder";
 import { createClient } from "@/lib/supabase/server";
 import { CONTENT_SCHEMA, HR_CONTENT } from "@/lib/content-schema";
 import { mediaUsage, usedBy } from "@/lib/media";
@@ -432,22 +434,63 @@ export async function addManager(form: FormData) {
   const email = str(form, "email").toLowerCase(), r = str(form, "role"), role = r === "counsellor" || r === "trainer" || r === "hr" || r === "accounts" || r === "placement" || r === "operations" ? r : "manager";
   if (!z.email().safeParse(email).success) back("/admin/team", "Enter the email they registered with", "error");
   const sb = await createClient();
-  const { data: p } = await sb.from("profiles").select("id, role").ilike("email", email).maybeSingle();
+  const { data: p } = await sb.from("profiles").select("id, role, extra_roles").ilike("email", email).maybeSingle();
   if (!p) { // no account yet: make one and email them how to sign in
     const made = await teamAccountFor(email, str(form, "full_name").slice(0, 120), role as GivableRole);
     if ("error" in made) back("/admin/team", made.error!, "error");
     back("/admin/team", `Account made: ${email} is now ${TEAM_ROLES[role]}. They've been emailed how to sign in.`);
   }
   if (p!.id === user.id || p!.role === "admin") back("/admin/team", "That account is an admin already.", "error");
-  const { error } = await sb.from("profiles").update({ role }).eq("id", p!.id);
+  const { error } = await sb.from("profiles").update({ role, extra_roles: p!.extra_roles.filter((r) => r !== role) }).eq("id", p!.id); // the new main role is no longer an extra
   if (error) back("/admin/team", error.message, "error");
   back("/admin/team", `${email} is now ${TEAM_ROLES[role]} when they sign in.`);
 }
 export async function removeManager(form: FormData) {
   await requireAdminWrite();
   const sb = await createClient();
-  const { data } = await sb.from("profiles").update({ role: "student" }).eq("id", str(form, "id")).in("role", ["manager", "counsellor", "trainer", "hr", "accounts", "placement", "operations"]).select("email").maybeSingle();
+  const { data } = await sb.from("profiles").update({ role: "student", extra_roles: [] }).eq("id", str(form, "id")).in("role", ["manager", "counsellor", "trainer", "hr", "accounts", "placement", "operations"]).select("email").maybeSingle();
   back("/admin/team", data ? `${data.email} is no longer on the team (their leads stay assigned; reassign them from Leads).` : "Nothing changed.");
+}
+
+// Extra areas on top of someone's main role (Admin → Team → their page → Access). Sales and admin stay main roles only.
+export async function saveAccess(form: FormData) {
+  await requireAdminWrite();
+  const id = str(form, "id"), here = `/admin/team/${id}?s=access#access`;
+  if (!/^[0-9a-f-]{36}$/.test(id)) redirect("/admin/team");
+  const sb = await createClient();
+  const { data: p } = await sb.from("profiles").select("id, role, extra_roles, email").eq("id", id).maybeSingle();
+  if (!p || p.role === "student" || p.role === "admin") back(here, "Only team members (not admins) get extra areas.", "error");
+  const extras = [...new Set(form.getAll("extra").map(String))].filter((r) => isExtraRole(r) && r !== p!.role) as ExtraRole[];
+  const { error } = await sb.from("profiles").update({ extra_roles: extras }).eq("id", id);
+  if (error) back(here, error.message, "error");
+  const added = extras.filter((r) => !p!.extra_roles.includes(r)), names = (rs: ExtraRole[]) => rs.map((r) => EXTRA_ROLES[r].name).join(", ");
+  if (added.length) await tell(p!, `You can now open ${names(added)}`, [`An admin gave you ${names(added)} on top of your own work.`, "Switch between your areas from the menu (Your areas)."],
+    { label: `Open ${EXTRA_ROLES[added[0]].name}`, url: `${siteUrl()}${homeFor(added[0])}` });
+  revalidatePath(`/admin/team/${id}`);
+  back(here, extras.length ? `Saved: ${names(extras)} on top of their main role.` : "Saved: only their main role.");
+}
+
+// Report builder: saved reports are a name and the builder's address query (admin_settings key "saved_reports").
+async function savedReports() {
+  const { data } = await createAdminClient().from("admin_settings").select("value").eq("key", "saved_reports").maybeSingle();
+  return (Array.isArray(data?.value) ? data.value : []) as { name: string; q: string }[];
+}
+const BUILDER = "/admin/reports?tab=builder";
+export async function saveReport(form: FormData) {
+  await requireAdminWrite();
+  const name = str(form, "name").slice(0, 60), q = specQuery(readSpec(fromQuery(new URLSearchParams(str(form, "q")))));
+  if (!name) back(BUILDER, "Give the report a name.", "error");
+  const list = (await savedReports()).filter((r) => r.name.toLowerCase() !== name.toLowerCase());
+  if (list.length >= 50) back(`${BUILDER}&${q}`, "Up to 50 saved reports: delete one first.", "error");
+  const { error } = await createAdminClient().from("admin_settings").upsert({ key: "saved_reports", value: [...list, { name, q }] });
+  if (error) back(`${BUILDER}&${q}`, error.message, "error");
+  back(`${BUILDER}&${q}`, `Saved as “${name}”.`);
+}
+export async function deleteReport(form: FormData) {
+  await requireAdminWrite();
+  const name = str(form, "name"), list = await savedReports();
+  await createAdminClient().from("admin_settings").upsert({ key: "saved_reports", value: list.filter((r) => r.name !== name) });
+  back(BUILDER, `Deleted “${name}”.`);
 }
 
 /* ---------------- organisation: employee details, departments ---------------- */

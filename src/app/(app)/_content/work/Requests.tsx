@@ -6,6 +6,7 @@ import Confirm from "@/components/app/Confirm";
 import { paise, when } from "@/components/app/ui";
 import { meFor } from "@/lib/auth";
 import type { Ctx } from "./Ops";
+import { has } from "@/lib/roles";
 
 const H = "font-bold text-navy";
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="block"><span className="label">{label}</span>{children}</label>;
@@ -85,7 +86,7 @@ export async function Documents({ c }: { c: Ctx }) {
     sb.from("documents").select("*").is("company_id", null).order("category").order("title"),
     sb.from("departments").select("id, name").order("sort_order"),
   ]);
-  const canEdit = role === "admin" || role === "hr" || role === "operations", back = `${here}?tab=documents`;
+  const canEdit = role === "admin" || has(c.profile, "hr") || has(c.profile, "operations"), back = `${here}?tab=documents`;
   return (
     <>
       <section className="card mb-6"><h2 className={H}>Documents</h2>

@@ -4,6 +4,7 @@ import { approvalLimits, overLimit } from "@/lib/rules";
 import { LEAVE_KINDS, REQUEST_KINDS, niceDay } from "@/lib/hr";
 import { paise, when } from "@/components/app/ui";
 import type { Ctx } from "./Ops";
+import { has } from "@/lib/roles";
 
 type Item = { kind: string; title: string; who?: string; amount?: number; since: string; href: string; flag?: string };
 const LEAVE: Record<string, string> = LEAVE_KINDS, REQ: Record<string, string> = REQUEST_KINDS;
@@ -13,7 +14,7 @@ const days = (l: { from_day: string; to_day: string; half_day: boolean }) => (l.
 // and everything they asked for that's still open. Each row opens the page where it's decided.
 export async function Approvals({ c }: { c: Ctx }) {
   const { me, profile, role, isAdmin, name, here, db, sb } = c;
-  const isHr = isAdmin || role === "hr", isFinance = isAdmin || role === "accounts", isOps = isAdmin || role === "operations";
+  const isHr = isAdmin || has(profile, "hr"), isFinance = isAdmin || has(profile, "accounts"), isOps = isAdmin || has(profile, "operations");
   const isSalesLead = role === "counsellor" && profile.sales_level !== "bda", none = Promise.resolve({ data: [] as never[] });
   const [lim, tree, mgrLeave, hrLeave, links, cash, claims, buys, refunds, courses, posts, hrReqs, resigns,
     myLeave, myClaims, myBuys, myReqs, myLinks, myResign] = await Promise.all([

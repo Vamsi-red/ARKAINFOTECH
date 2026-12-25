@@ -7,6 +7,7 @@ import { LOST_REASONS, type LostReason } from "@/lib/lost";
 import Bars from "./Bars";
 import Revenue from "./Revenue";
 import Academics from "./Academics";
+import Builder from "./Builder";
 import Departments from "./Departments";
 import HrReport from "@/app/(app)/_content/hr/HrReport";
 import PlacementReport from "@/app/(app)/_content/placements/Report";
@@ -18,12 +19,13 @@ const daysBack = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
 const since = (d: string) => (d === "all" ? "2000-01-01" : daysBack(Number(d)));
 const monthKey = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
-const TABS = [["sales", "Sales"], ["revenue", "Revenue"], ["academics", "Academics"], ["departments", "Departments"], ["people", "People"], ["placements", "Placements"]] as const;
-const NO_RANGE: string[] = ["departments", "people", "placements"];
+const TABS = [["sales", "Sales"], ["revenue", "Revenue"], ["academics", "Academics"], ["departments", "Departments"], ["people", "People"], ["placements", "Placements"], ["builder", "Builder"]] as const;
+const NO_RANGE: string[] = ["departments", "people", "placements", "builder"];
 
-export default async function Reports({ searchParams }: { searchParams: Promise<{ d?: string; tab?: string; m?: string }> }) {
+export default async function Reports({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
-  const sp = await searchParams, q = sp.d ?? "";
+  const raw = await searchParams, one = (k: string) => (typeof raw[k] === "string" ? (raw[k] as string) : undefined);
+  const sp = { d: one("d"), tab: one("tab"), m: one("m") }, q = sp.d ?? "";
   const d = RANGES.some(([k]) => k === q) ? q : "90";
   const tab = TABS.find(([k]) => k === sp.tab)?.[0] ?? "sales";
   const from = since(d), year = daysBack(365);
@@ -40,6 +42,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       </nav>
     </>
   );
+  if (tab === "builder") return <>{head}<Builder sp={raw} /></>;
   if (tab === "revenue") return <>{head}<Revenue sb={sb} d={d} from={from} /></>;
   if (tab === "academics") return <>{head}<Academics sb={sb} from={from} /></>;
   if (tab === "departments") return <>{head}<Departments sb={sb} month={sp.m} /></>;

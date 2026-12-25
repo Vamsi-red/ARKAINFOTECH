@@ -11,6 +11,7 @@ import { submitWork } from "@/app/actions/teaching";
 import type { Module } from "@/lib/catalog";
 import { todayIST } from "@/lib/enquiry-query";
 import { niceDay } from "@/lib/hr";
+import { has } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Course" };
 const when = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -23,7 +24,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
   const { data: course } = await sb.from("courses").select("*").eq("slug", slug).maybeSingle();
   if (!course) notFound();
   const { data: enrolment } = await sb.from("enrolments").select("id, certificate_code, batch_id").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
-  const preview = !enrolment && (profile.role === "admin" || profile.role === "manager"); // staff "view as student"
+  const preview = !enrolment && (profile.role === "admin" || has(profile, "manager")); // staff "view as student"
   if (!enrolment && !preview) {
     const lock = (await lockedCourses(profile.id)).find((l) => l.courses.some((c) => c.slug === course.slug));
     if (lock) return ( // part-paid: say what's left instead of "buy"

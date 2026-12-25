@@ -5,11 +5,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { studentPool } from "@/lib/placement-pool";
 import { APP_STATUS, STANDING, type AppStatus } from "@/lib/placements";
+import { has } from "@/lib/roles";
 
 // Placements team and admins: every student who could be placed, with their applications and offers. Rupees.
 export async function GET(req: Request) {
   const { profile } = await getSession();
-  if (profile?.role !== "admin" && profile?.role !== "placement") return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (profile?.role !== "admin" && !has(profile, "placement")) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const db = createAdminClient();
   const [pool, { data: courses }, { data: openings }] = await Promise.all([studentPool(), db.from("courses").select("id, title"), db.from("openings").select("id, title, companies(name)")]);
   const course = (id: string) => courses?.find((c) => c.id === id)?.title ?? "";

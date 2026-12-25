@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { playerFor } from "@/lib/video";
+import { has } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Lessons" };
 type Lesson = { id: string; title: string; sub?: string; url: string | null; notes?: string | null; file?: boolean }; // file: uploaded to our storage
@@ -16,7 +17,7 @@ export default async function Watch({ params, searchParams }: { params: Promise<
   const { data: course } = await sb.from("courses").select("id, title, slug").eq("slug", slug).maybeSingle();
   if (!course) notFound();
   const { data: enrolment } = await sb.from("enrolments").select("batch_id").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
-  if (!enrolment && profile.role !== "admin" && profile.role !== "manager") redirect(`/portal/courses/${slug}`); // the course page explains (buy, or fee due)
+  if (!enrolment && profile.role !== "admin" && !has(profile, "manager")) redirect(`/portal/courses/${slug}`); // the course page explains (buy, or fee due)
   const bid = enrolment?.batch_id ?? null;
   const [{ data: vids }, { data: classes }] = await Promise.all([
     sb.from("course_resources").select("id, title, url, file_path, body").eq("course_id", course.id).eq("kind", "video").or(bid ? `batch_id.is.null,batch_id.eq.${bid}` : "batch_id.is.null").order("sort_order"),

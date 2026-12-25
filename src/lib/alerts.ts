@@ -5,13 +5,14 @@ import { notify } from "./notify";
 import type { Rules } from "./rules-core";
 import { addDays, holidaySet, hrSettings, istTime, niceDay, probationEnd, STAFF_ROLES, weekday } from "./hr";
 import { workFor } from "./work";
+import { has } from "@/lib/roles";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 // Daily work alerts, from the 9:00 IST job. Every alert has a key, so running twice in a day adds and sends nothing new.
 export async function workAlerts(today: string, rules: Rules) {
   const db = createAdminClient(), s = await hrSettings(), yesterday = addDays(today, -1), site = siteUrl();
-  const { data } = await db.from("profiles").select("id, full_name, email, role, reports_to, employment_status, joined_on, email_alerts, daily_email").in("role", [...STAFF_ROLES]).eq("is_demo", false);
+  const { data } = await db.from("profiles").select("id, full_name, email, role, extra_roles, reports_to, employment_status, joined_on, email_alerts, daily_email").in("role", [...STAFF_ROLES]).eq("is_demo", false);
   const staff = data ?? [], byId = new Map(staff.map((p) => [p.id, p]));
   const nm = (id: string) => byId.get(id)?.full_name || byId.get(id)?.email || "someone";
   const sent = { days: 0, absent: 0, reports: 0, probation: 0, students: 0 };
@@ -63,7 +64,7 @@ export async function workAlerts(today: string, rules: Rules) {
 
   // 4) Probation ending: a week before and on the day → HR (or the admins if there's no one in HR).
   if (s.probation > 0 && rules.probation.on) {
-    const hr = staff.filter((p) => p.role === "hr"), to = hr.length ? hr : staff.filter((p) => p.role === "admin");
+    const hr = staff.filter((p) => has(p, "hr")), to = hr.length ? hr : staff.filter((p) => p.role === "admin");
     for (const p of staff.filter((x) => x.employment_status === "probation" && x.joined_on)) {
       const e = probationEnd(p.joined_on!, s.probation);
       if (e !== today && e !== addDays(today, rules.probation.n)) continue;

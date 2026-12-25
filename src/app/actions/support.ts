@@ -7,6 +7,7 @@ import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
 import { notify, tell } from "@/lib/notify";
 import { todayIST } from "@/lib/enquiry-query";
 import { TICKET_TOPICS, type TicketTopic } from "@/lib/support";
+import { has } from "@/lib/roles";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -31,8 +32,8 @@ async function ticketFor(id: string) {
   if (!profile || !isId(id)) redirect("/login");
   const db = createAdminClient();
   const { data: t } = await db.from("tickets").select("id, subject, student_id, batch_id, profiles!tickets_student_id_fkey(full_name, email), batches(trainer_id)").eq("id", id).maybeSingle();
-  const admin = profile!.role === "admin", mine = t?.student_id === profile!.id, trainer = !admin && profile!.role === "trainer" && !!t?.batches && t.batches.trainer_id === profile!.id;
-  if (!t || (!admin && !mine && !trainer)) redirect(admin ? "/admin/support" : profile!.role === "trainer" ? "/trainer" : "/portal/support");
+  const admin = profile!.role === "admin", mine = t?.student_id === profile!.id, trainer = !admin && has(profile, "trainer") && !!t?.batches && t.batches.trainer_id === profile!.id;
+  if (!t || (!admin && !mine && !trainer)) redirect(admin ? "/admin/support" : has(profile, "trainer") ? "/trainer" : "/portal/support");
   const back = mine && !admin ? `/portal/support/${id}` : trainer ? `/trainer/questions/${id}` : `/admin/support/${id}`;
   return { db, profile: profile!, t: t!, mine: mine && !admin, back };
 }

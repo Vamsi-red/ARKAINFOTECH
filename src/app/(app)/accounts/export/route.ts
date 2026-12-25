@@ -4,11 +4,12 @@ import { getSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { PAY_METHODS, allRows, financeYear, fyOf, nextMonthStart, taxYear } from "@/lib/accounts";
+import { has } from "@/lib/roles";
 
 // Admins and Accounts: ?kind=summary&fy=2026 (money by month) or ?kind=expenses&month=2026-12 (every expense dated that month).
 export async function GET(req: NextRequest) {
   const { profile } = await getSession();
-  if (profile?.role !== "admin" && profile?.role !== "accounts") return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (profile?.role !== "admin" && !has(profile, "accounts")) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const sp = req.nextUrl.searchParams, rs = (p: number) => p / 100;
   const file = (rows: Cell[][], name: string) => sheet(req, rows, name);
   if (sp.get("kind") === "expenses") {

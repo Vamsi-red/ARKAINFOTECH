@@ -3,11 +3,12 @@ import { sheet, type Cell } from "@/lib/sheet";
 import { getSession } from "@/lib/auth";
 import { todayIST } from "@/lib/enquiry-query";
 import { attendanceMonth } from "@/lib/hr";
+import { has } from "@/lib/roles";
 
 // HR and admins: one row per team member for the month.
 export async function GET(req: NextRequest) {
   const { profile } = await getSession();
-  if (profile?.role !== "admin" && profile?.role !== "hr") return NextResponse.json({ error: "unauthorised" }, { status: 401 });
+  if (profile?.role !== "admin" && !has(profile, "hr")) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const m = req.nextUrl.searchParams.get("month") ?? "";
   const month = /^\d{4}-\d{2}$/.test(m) ? m : todayIST().slice(0, 7);
   const rows = await attendanceMonth(month);

@@ -10,6 +10,7 @@ import { todayIST } from "@/lib/enquiry-query";
 import { siteUrl } from "@/lib/email";
 import { tell } from "@/lib/notify";
 import { addDays, isDay, niceDay, STAFF_ROLES } from "@/lib/hr";
+import { has, roleOrAdmin } from "@/lib/roles";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -19,9 +20,9 @@ const go = (to: string, msg: string, kind: "ok" | "error" = "ok"): never => {
 };
 const refresh = () => { for (const p of ["/hr", "/hr/exits", "/hr/work", "/hr/employees", "/hr/me", "/sales/me", "/trainer/me", "/manager/me", "/accounts/me", "/placement-cell/me", "/operations/me"]) revalidatePath(p); };
 async function hrPeople() {
-  const { data } = await createAdminClient().from("profiles").select("id, email, role").in("role", ["hr", "admin"]).eq("is_demo", false);
-  const hr = (data ?? []).filter((p) => p.role === "hr");
-  return hr.length ? hr : data ?? [];
+  const { data } = await createAdminClient().from("profiles").select("id, email, role, extra_roles").or(roleOrAdmin("hr")).eq("is_demo", false);
+  const hr = (data ?? []).filter((p) => has(p, "hr"));
+  return hr.length ? hr : (data ?? []).filter((p) => p.role === "admin");
 }
 
 /* ---------- the person leaving ---------- */
@@ -118,7 +119,7 @@ export async function removeAccess(form: FormData) {
   const { user, r, here, who } = await load(form, ["accepted"]);
   if (r.profiles?.role === "admin") go(here, "An admin's access is changed on the Team page by another admin.", "error");
   const db = createAdminClient();
-  await db.from("profiles").update({ role: "student" }).eq("id", r.user_id).in("role", ["manager", "counsellor", "trainer", "hr", "accounts", "placement", "operations"]);
+  await db.from("profiles").update({ role: "student", extra_roles: [] }).eq("id", r.user_id).in("role", ["manager", "counsellor", "trainer", "hr", "accounts", "placement", "operations"]);
   await db.from("resignations").update({ access_removed: true, recorded_by: user.id }).eq("id", r.id);
   revalidatePath("/admin/team"); refresh(); go(here, `${who} no longer has access to the team pages.`);
 }

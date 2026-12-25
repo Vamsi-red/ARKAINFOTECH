@@ -7,9 +7,15 @@ import { niceDay } from "@/lib/hr";
 import { ctc, monthlyGross, rs } from "@/lib/payroll";
 import { monthLabel } from "@/lib/accounts";
 import Confirm from "@/components/app/Confirm";
+import Locked from "@/components/app/Locked";
+import { getSession } from "@/lib/auth";
+import { logView, signedInRecently } from "@/lib/sensitive";
 
 // Employee page (HR and admins): salary history and a form for a new salary from a date (a raise is a new row), plus their payslips.
 export default async function Salary({ userId, back, flash }: { userId: string; back: string; flash: ReactNode }) {
+  const own = (await getSession()).user?.id === userId;
+  if (!own && !(await signedInRecently())) return <section id="salary" className="card mt-6 max-w-3xl scroll-mt-6"><h2 className="font-bold text-navy">Salary</h2>{flash}<Locked what="their salary and payslips" next={`${back}#salary`} /></section>;
+  if (!own) await logView("salary", userId);
   const sb = await createClient(), today = todayIST();
   const [{ data: rows }, { data: slips }] = await Promise.all([
     sb.from("salary_structures").select("*").eq("user_id", userId).order("effective_from", { ascending: false }),

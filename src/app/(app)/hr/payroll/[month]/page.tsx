@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { againUrl, logView, signedInRecently } from "@/lib/sensitive";
 import { requireHr } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/enquiry-query";
@@ -18,6 +19,7 @@ export default async function PayrollMonth({ params, searchParams }: { params: P
   await requireHr();
   const [{ month: ym }, sp] = await Promise.all([params, searchParams]);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) notFound();
+  if (!(await signedInRecently())) redirect(againUrl(`/hr/payroll/${ym}`));
   const sb = await createClient(), today = todayIST();
   const { data: run } = await sb.from("payroll_runs").select("*").eq("month", `${ym}-01`).maybeSingle();
   const hidden = <input type="hidden" name="month" value={ym} />;
@@ -25,6 +27,7 @@ export default async function PayrollMonth({ params, searchParams }: { params: P
   if (!run) return (
     <><p className="mb-2 text-sm"><Link href="/hr/payroll" className="text-brand-600 underline">← Payroll</Link></p><PageTitle title={title} /><Flash ok={sp.ok} error={sp.error} />
       <form action={preparePayroll} className="card max-w-xl space-y-3">{hidden}<p className="text-sm">This month hasn&apos;t been prepared yet.</p><button className="btn" disabled={ym > today.slice(0, 7)}>Prepare payroll</button></form></>);
+  await logView("payroll", null, ym);
   const [{ data: slips }, att] = await Promise.all([
     sb.from("payslips").select("*").eq("run_id", run.id),
     run.status === "draft" ? attendanceMonth(ym) : Promise.resolve([]),

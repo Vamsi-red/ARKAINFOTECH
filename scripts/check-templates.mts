@@ -183,3 +183,12 @@ eq(has({ role: "trainer", extra_roles: ["hr"] }, "hr") && has({ role: "hr", extr
 eq(has({ role: "student", extra_roles: ["hr"] }, "hr"), false, "a removed person keeps no extra area");
 eq(areasOf({ role: "counsellor", extra_roles: ["accounts", "counsellor", "bogus"] }).join(), "counsellor,accounts", "areas: main first, no repeats or unknowns");
 console.log("builder and roles check ok");
+
+import { maskBank, openUrl, againUrl } from "../src/lib/sensitive-core.ts";
+eq(maskBank("HDFC A/c 50100012345678, IFSC HDFC0001234"), "HDFC A/c ••••5678, IFSC HDFC0001234", "bank account masked, IFSC kept");
+eq(maskBank("ravi.kumar@okhdfcbank"), "ra•••@okhdfcbank", "UPI id masked");
+eq(maskBank("Cash only"), "Cash only", "nothing to mask");
+eq(maskBank("9876543210@ybl"), "98•••@ybl", "phone-number UPI id masked");
+eq(openUrl("staff-files", "staff/a b/1-x.pdf", "/hr/employees/1#documents"), "/open?b=staff-files&p=staff%2Fa%20b%2F1-x.pdf&back=%2Fhr%2Femployees%2F1%23documents", "open link encodes path and back");
+eq(againUrl("/payslip/1"), "/login?again=1&next=%2Fpayslip%2F1", "sign in again link");
+console.log("sensitive check ok");

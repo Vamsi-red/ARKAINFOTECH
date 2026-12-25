@@ -2,6 +2,8 @@ import { Fragment } from "react";
 import { receiptWhatsApp } from "@/lib/templates";
 import { siteUrl } from "@/lib/email";
 import type { Metadata } from "next";
+import Locked from "@/components/app/Locked";
+import { openUrl, signedInRecently } from "@/lib/sensitive";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { studentPool } from "@/lib/placement-pool";
@@ -43,7 +45,7 @@ export default async function Student({ params, searchParams }: { params: Promis
     db.from("tickets").select("id, subject, status, updated_at").eq("student_id", id).order("updated_at", { ascending: false }).limit(10),
     studentPool(id),
   ]);
-  const signed = docs?.length ? (await db.storage.from("student-files").createSignedUrls(docs.map((d) => d.file_path), 3600)).data ?? [] : [];
+  const docsLocked = !!docs?.length && !(await signedInRecently()); // files open through /open (checked and recorded)
   const about = ([["Date of birth", s.date_of_birth ? new Date(`${s.date_of_birth}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null], ["City", s.city], ["Address", s.address],
     ["Qualification", [s.qualification, s.specialization].filter(Boolean).join(", ") || null], ["College", s.college], ["Year of passing", s.graduation_year]] as const).filter(([, v]) => v);
   const today = todayIST();
@@ -132,11 +134,12 @@ export default async function Student({ params, searchParams }: { params: Promis
               <td><span className={`pill ${st === "approved" ? "bg-emerald-50 text-emerald-700" : st === "changes" ? "bg-amber-50 text-amber-800" : missing ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>
                 {st === "approved" ? "Approved" : st === "changes" ? "Sent back" : st === "submitted" ? "Waiting for review" : missing ? "Missing" : "Not sent yet"}</span></td></tr>); })}</tbody></table></section> : null}
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="card"><h2 className="mb-2 font-bold text-navy">Documents</h2>
-          {docs?.length ? <ul className="divide-y divide-line">{docs.map((d) => { const url = signed.find((x) => x.path === d.file_path)?.signedUrl; return (
+        <section id="documents" className="card scroll-mt-6"><h2 className="mb-2 font-bold text-navy">Documents</h2>
+          {docsLocked ? <Locked what="their documents" next={`/admin/students/${s.id}#documents`} /> : null}
+          {docs?.length ? <ul className="divide-y divide-line">{docs.map((d) => { return (
             <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span><b className="text-navy">{DOC_KINDS[d.kind as keyof typeof DOC_KINDS] ?? d.kind}</b> <span className="text-slate-500">· {when(d.created_at)}</span></span>
-              <span className="flex items-center gap-3">{url ? <a className="font-semibold text-brand-600 underline" href={url} target="_blank" rel="noopener">View</a> : null}
+              <span className="flex items-center gap-3">{docsLocked ? null : <a className="font-semibold text-brand-600 underline" href={openUrl("student-files", d.file_path, `/admin/students/${s.id}#documents`)} target="_blank" rel="noopener">View</a>}
                 <form action={verifyDocument}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="student_id" value={s.id} />{d.verified_at ? <input type="hidden" name="undo" value="1" /> : null}
                   <button className={d.verified_at ? "pill bg-emerald-50 text-emerald-700" : "btn-ghost px-3 py-1 text-xs"} title={d.verified_at ? "Click to undo" : undefined}>{d.verified_at ? "✓ Verified" : "Mark verified"}</button></form></span></li>); })}</ul>
             : <p className="muted text-sm">No documents uploaded. Students add them from their profile.</p>}

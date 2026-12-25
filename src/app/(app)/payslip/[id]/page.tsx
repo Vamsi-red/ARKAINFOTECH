@@ -7,6 +7,7 @@ import { getContent } from "@/lib/content";
 import { monthLabel } from "@/lib/accounts";
 import { niceDay } from "@/lib/hr";
 import { rs } from "@/lib/payroll";
+import { againUrl, logView, signedInRecently } from "@/lib/sensitive";
 import PrintButton, { BackButton } from "../../receipt/[id]/PrintButton";
 
 export const metadata: Metadata = { title: "Payslip", robots: { index: false } };
@@ -19,6 +20,10 @@ export default async function Payslip({ params }: { params: Promise<{ id: string
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { data: s } = await (await createClient()).from("payslips").select("*").eq("id", id).maybeSingle();
   if (!s) notFound();
+  if (s.user_id !== user.id) {
+    if (!(await signedInRecently())) redirect(againUrl(`/payslip/${id}`));
+    await logView("payslip", s.user_id, s.month.slice(0, 7));
+  }
   const db = createAdminClient();
   const [{ data: p }, { data: run }, { brand, contact }] = await Promise.all([
     db.from("profiles").select("full_name, email, employee_code, designation, joined_on, department_id").eq("id", s.user_id).maybeSingle(),

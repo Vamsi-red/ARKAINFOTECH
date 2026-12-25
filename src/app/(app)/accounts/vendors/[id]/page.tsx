@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { againUrl, logView, maskBank, signedInRecently } from "@/lib/sensitive";
+import { notFound, redirect } from "next/navigation";
 import { requireFinance } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
@@ -14,7 +15,7 @@ import { Flash, PageTitle, Stat, Status, paise } from "@/components/app/ui";
 export const metadata: Metadata = { title: "Vendor" };
 
 // One vendor: details, what we paid them and still owe, and recording a bill or a payment to them.
-export default async function Vendor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function Vendor({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string; bank?: string }> }) {
   await requireFinance();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
@@ -24,6 +25,9 @@ export default async function Vendor({ params, searchParams }: { params: Promise
     db.from("expenses").select("*").eq("vendor_id", id).order("spent_on", { ascending: false }).limit(300),
   ]);
   if (!v) notFound();
+  const here = `/accounts/vendors/${id}?bank=1#bank`, bank = !!v.pay_to && sp.bank === "1";
+  if (bank && !(await signedInRecently())) redirect(againUrl(here));
+  if (bank) await logView("vendor_bank", null, v.name);
   const today = todayIST(), fy = fyOf(today), rows = exps ?? [];
   const bills = [...new Set(rows.map((e) => e.bill_path).filter((x): x is string => !!x))];
   const signed = bills.length ? (await db.storage.from("accounts-files").createSignedUrls(bills, 3600)).data ?? [] : [];
@@ -41,7 +45,7 @@ export default async function Vendor({ params, searchParams }: { params: Promise
         <Stat label="To pay" value={paise(sum(due))} hint={due.length ? "Mark them paid on Expenses → To pay" : "nothing open"} />
         <Stat label="Paid in all" value={paise(sum(rows.filter((e) => e.status === "paid")))} />
       </div>
-      {v.pay_to || v.notes ? <section className="card mb-6 text-sm">{v.pay_to ? <p><b className="text-navy">Pay to:</b> {v.pay_to}</p> : null}{v.notes ? <p className="mt-1 whitespace-pre-line text-slate-600">{v.notes}</p> : null}</section> : null}
+      {v.pay_to || v.notes ? <section className="card mb-6 text-sm">{v.pay_to ? <p id="bank" className="scroll-mt-6"><b className="text-navy">Pay to:</b> {bank ? v.pay_to : maskBank(v.pay_to)}{bank || maskBank(v.pay_to) === v.pay_to ? null : <> · <a className="text-brand-600 underline" href={here}>Show in full</a></>}</p> : null}{v.notes ? <p className="mt-1 whitespace-pre-line text-slate-600">{v.notes}</p> : null}</section> : null}
       <details className="card mb-6" open={!rows.length}><summary className="cursor-pointer font-bold text-navy">Record a bill or a payment</summary>
         <form action={saveExpense} className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <input type="hidden" name="id" value={newId} /><input type="hidden" name="vendor_id" value={v.id} /><input type="hidden" name="back" value={`/accounts/vendors/${v.id}`} />
@@ -66,7 +70,7 @@ export default async function Vendor({ params, searchParams }: { params: Promise
             <td>{u ? <a className="text-brand-600 underline" href={u} target="_blank" rel="noopener">Bill</a> : null}</td></tr>; })}</tbody></table>
           : <p className="muted p-5">Nothing recorded for {v.name} yet.</p>}
       </section>
-      <details className="card mb-6"><summary className="cursor-pointer font-bold text-navy">Change the details</summary><VendorForm v={v} />
+      <details className="card mb-6"><summary className="cursor-pointer font-bold text-navy">Change the details</summary><VendorForm v={v} bank={bank || !v.pay_to || maskBank(v.pay_to) === v.pay_to} />
         <form action={setVendorActive} className="mt-4 border-t border-line pt-3"><input type="hidden" name="id" value={v.id} /><input type="hidden" name="active" value={v.active ? "0" : "1"} />
           <button className="text-sm underline">{v.active ? "Mark inactive (we don't use them any more)" : "Make active again"}</button></form>
       </details>

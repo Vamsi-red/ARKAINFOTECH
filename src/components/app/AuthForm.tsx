@@ -4,7 +4,7 @@ import type { FormState } from "@/app/actions/auth";
 import { trackEvent as track } from "@/lib/analytics";
 import Turnstile from "@/components/Turnstile";
 
-type Field = { name: string; label: string; type?: string; autoComplete?: string; required?: boolean; minLength?: number };
+type Field = { name: string; label: string; type?: string; autoComplete?: string; required?: boolean; minLength?: number; defaultValue?: string };
 
 export default function AuthForm({ action, fields, submit, hidden, event, human }: {
   action: (p: FormState, f: FormData) => Promise<FormState>; fields: Field[]; submit: string; hidden?: Record<string, string>; event?: string; human?: boolean;
@@ -21,7 +21,7 @@ export default function AuthForm({ action, fields, submit, hidden, event, human 
       {Object.entries(hidden ?? {}).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {fields.map((f) => (
         <label key={f.name} className="block"><span className="label">{f.label}</span>
-          <input data-clarity-mask="true" className="input" name={f.name} type={f.type ?? "text"} autoComplete={f.autoComplete} required={f.required ?? true} minLength={f.minLength} /></label>
+          <input data-clarity-mask="true" className="input" name={f.name} type={f.type ?? "text"} autoComplete={f.autoComplete} required={f.required ?? true} minLength={f.minLength} defaultValue={f.defaultValue} /></label>
       ))}
       {human ? <Turnstile reset={state} /> : null}
       {state?.error ? <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{state.error}</p> : null}

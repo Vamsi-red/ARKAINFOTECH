@@ -4,15 +4,18 @@ import { HR_ONLY_DOCS, STAFF_DOC_KINDS, type StaffDocKind } from "@/lib/org";
 import { when } from "@/components/app/ui";
 import Uploader from "@/components/app/Uploader";
 import Confirm from "@/components/app/Confirm";
+import Locked from "@/components/app/Locked";
+import { openUrl, signedInRecently } from "@/lib/sensitive";
 
 // An employee's private documents: on their HR page (isHr: add letters, verify, remove any) and on their own My HR
 // (add their resume, ID, certificates and photo; take back their own until HR verifies them). Files open through short-lived links.
 export default async function StaffDocs({ userId, me, isHr, back, flash }: { userId: string; me: string; isHr: boolean; back: string; flash?: React.ReactNode }) {
   const sb = await createClient();
   const { data: docs } = await sb.from("staff_documents").select("id, kind, file_path, note, added_by, verified_at, created_at").eq("user_id", userId).order("created_at", { ascending: false });
-  const signed = docs?.length ? (await sb.storage.from("staff-files").createSignedUrls(docs.map((d) => d.file_path), 3600)).data ?? [] : [];
+  const photos = (docs ?? []).filter((d) => d.kind === "photo").map((d) => d.file_path); // thumbnails only; every other file opens through /open
+  const signed = photos.length ? (await sb.storage.from("staff-files").createSignedUrls(photos, 3600)).data ?? [] : [];
   const kinds = Object.entries(STAFF_DOC_KINDS).filter(([k]) => isHr || !HR_ONLY_DOCS.includes(k as StaffDocKind));
-  const own = userId === me;
+  const own = userId === me, locked = !own && !(await signedInRecently());
   const hidden = <><input type="hidden" name="back" value={back} /></>;
   return (
     <section id="documents" className="card mt-6 max-w-3xl scroll-mt-6">
@@ -20,6 +23,7 @@ export default async function StaffDocs({ userId, me, isHr, back, flash }: { use
       {flash ? <div className="mt-3">{flash}</div> : null}
       <p className="muted text-sm">{own ? "Resume, ID proof, certificates and a photo. HR adds your offer, appointment and experience letters here. Only you and HR can see them."
         : "Their resume, ID proof, certificates and photo, plus the letters HR gives them. Only they and HR can see these."}</p>
+      {locked && docs?.length ? <Locked what="their documents" next={`${back}#documents`} /> : null}
       {docs?.length ? <ul className="mt-3 divide-y divide-line">{docs.map((d) => {
         const url = signed.find((s) => s.path === d.file_path)?.signedUrl, mine = own && d.added_by === me && !d.verified_at;
         return (
@@ -31,7 +35,7 @@ export default async function StaffDocs({ userId, me, isHr, back, flash }: { use
             </span>
             <span className="flex items-center gap-3">
               {d.verified_at ? <span className="pill bg-emerald-50 text-emerald-700">Verified</span> : <span className="pill bg-mist text-slate-600">Not checked yet</span>}
-              {url ? <a className="font-semibold text-brand-600 underline" href={url} target="_blank" rel="noopener">View</a> : null}
+              {locked ? null : <a className="font-semibold text-brand-600 underline" href={openUrl("staff-files", d.file_path, `${back}#documents`)} target="_blank" rel="noopener">View</a>}
               {isHr ? <form action={verifyStaffDocument}>{hidden}<input type="hidden" name="id" value={d.id} /><input type="hidden" name="verified" value={d.verified_at ? "0" : "1"} />
                 <button className="text-slate-600 underline">{d.verified_at ? "Unverify" : "Verify"}</button></form> : null}
               {isHr || mine ? <form action={removeStaffDocument}>{hidden}<input type="hidden" name="id" value={d.id} /><Confirm message="Remove this document?" className="text-red-600 underline">Remove</Confirm></form> : null}

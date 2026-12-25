@@ -85,7 +85,7 @@ export async function saveVendor(form: FormData) {
   const back = isId(id) ? `/accounts/vendors/${id}` : "/accounts/vendors";
   if (!name) go(back, "Add the vendor's name.", "error");
   if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) go(back, "A GSTIN has 15 letters and numbers.", "error");
-  const row = { name, gstin: gstin || null, kind: opt(form, "kind", 60), phone: opt(form, "phone", 20), email: opt(form, "email", 120), pay_to: opt(form, "pay_to", 300), notes: opt(form, "notes", 1000), recorded_by: user.id };
+  const row = { name, gstin: gstin || null, kind: opt(form, "kind", 60), phone: opt(form, "phone", 20), email: opt(form, "email", 120), ...(form.has("pay_to") ? { pay_to: opt(form, "pay_to", 300) } : {}), notes: opt(form, "notes", 1000), recorded_by: user.id };
   const db = createAdminClient();
   const { data, error } = isId(id) ? await db.from("vendors").update(row).eq("id", id).select("id").single() : await db.from("vendors").insert({ ...row, created_by: user.id }).select("id").single();
   if (error) go(back, error.code === "23505" ? `There's already a vendor called ${name}.` : error.message, "error");

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { againUrl, signedInRecently } from "@/lib/sensitive";
 import Link from "next/link";
 import { requireHr } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +23,7 @@ export default async function Exits({ searchParams }: { searchParams: Promise<{ 
     sb.from("resignations").select("*").in("status", ["done", "withdrawn"]).order("created_at", { ascending: false }).limit(30),
     sb.from("profiles").select("id, full_name, email").in("role", [...STAFF_ROLES]).eq("is_demo", false).order("full_name"),
   ]);
+  const fresh = await signedInRecently();
   const ids = [...new Set([...(open ?? []), ...(past ?? [])].map((r) => r.user_id))], leaving = (open ?? []).filter((r) => r.status === "accepted").map((r) => r.user_id);
   const [{ data: people }, { data: salaries }, { data: reports }, { data: leads }, bal] = await Promise.all([
     ids.length ? db.from("profiles").select("id, full_name, email, role, employee_code, designation, joined_on").in("id", ids) : Promise.resolve({ data: [] }),
@@ -72,7 +74,7 @@ export default async function Exits({ searchParams }: { searchParams: Promise<{ 
                 <label className="block"><span className="label">Final settlement (₹)</span><input className="input" type="number" min={0} step="0.01" name="settlement_amount" defaultValue={r.settlement_amount != null ? r.settlement_amount / 100 : ""} /></label>
                 <label className="block"><span className="label">Settled on</span><input className="input" type="date" name="settled_on" defaultValue={r.settled_on ?? ""} /></label>
                 <label className="block sm:col-span-2"><span className="label">Settlement note</span><input className="input" name="settlement_note" maxLength={300} defaultValue={r.settlement_note ?? ""} placeholder="e.g. 12 days' pay + 8 days' leave encashment − notice shortfall" /></label>
-                <p className="muted text-xs sm:col-span-2">{s ? `Monthly gross ${rs(monthlyGross(s))} (${rs(Math.round(monthlyGross(s) / 30))} a day over 30 days). ` : "No salary on record. "}{earned != null ? `Earned leave left: ${earned} days.` : ""} Their last month&apos;s pay goes in the settlement, not the payroll, once access is removed.</p>
+                <p className="muted text-xs sm:col-span-2">{!s ? "No salary on record. " : fresh ? `Monthly gross ${rs(monthlyGross(s))} (${rs(Math.round(monthlyGross(s) / 30))} a day over 30 days). ` : <><a className="text-brand-600 underline" href={againUrl("/hr/exits")}>Sign in again</a> to see their salary. </>}{earned != null ? `Earned leave left: ${earned} days.` : ""} Their last month&apos;s pay goes in the settlement, not the payroll, once access is removed.</p>
                 <div className="sm:col-span-2"><button className="btn">Save checklist</button></div>
               </form>
               <div className="space-y-3 text-sm">

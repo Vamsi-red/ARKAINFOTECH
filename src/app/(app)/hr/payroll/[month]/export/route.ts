@@ -3,6 +3,7 @@ import { sheet, type Cell } from "@/lib/sheet";
 import { getSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { has } from "@/lib/roles";
+import { againUrl, logView, signedInRecently } from "@/lib/sensitive";
 
 // HR and admins: one month's payslips as a sheet (for the bank transfer and the PF / ESI returns). Rupees.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ month: string }> }) {
@@ -10,6 +11,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ mon
   if (profile?.role !== "admin" && !has(profile, "hr")) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { month } = await params;
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return NextResponse.json({ error: "bad month" }, { status: 400 });
+  if (!(await signedInRecently())) return NextResponse.redirect(new URL(againUrl(`/hr/payroll/${month}`), _req.url));
+  await logView("payroll_export", null, month);
   const db = createAdminClient();
   const { data: slips } = await db.from("payslips").select("*").eq("month", `${month}-01`);
   const { data: people } = slips?.length ? await db.from("profiles").select("id, full_name, email, employee_code").in("id", slips.map((s) => s.user_id)) : { data: [] };

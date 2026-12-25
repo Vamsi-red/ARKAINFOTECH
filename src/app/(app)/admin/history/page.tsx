@@ -33,6 +33,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
         <select className="input max-w-xs" name="who" defaultValue={sp.who ?? ""} aria-label="Who"><option value="">Anyone</option><option value="team">Arka team</option><option value="site">Website & system</option>
           <optgroup label="Person">{(staff ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</optgroup></select>
         <button className="btn">Filter</button>
+        <a className="self-center text-sm text-brand-600 underline sm:ml-auto" href={`/admin/history/opened${person ? `?who=${person}` : ""}`}>Who opened salaries and IDs</a>
       </form>
       <section className="card overflow-x-auto p-0">
         <ActivityTable rows={rows ?? []} links empty={`Nothing recorded${who ? " for this person" : ""} yet. Changes are tracked from 12 Dec 2026; old and new values from 24 Dec 2026.`} />

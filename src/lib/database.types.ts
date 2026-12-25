@@ -1821,6 +1821,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"sensitive_views": {
+                  Row: {
+                    "at": string,"id": number,"kind": string,"ref": string | null,"subject_id": string | null,"viewer_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"id"?: never,"kind": string,"ref"?: string | null,"subject_id"?: string | null,"viewer_id"?: string | null
+                  }
+                  Update: {
+                    "at"?: string,"id"?: never,"kind"?: string,"ref"?: string | null,"subject_id"?: string | null,"viewer_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sensitive_views_subject_id_fkey"
+      columns: ["subject_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sensitive_views_viewer_id_fkey"
+      columns: ["viewer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"site_content": {
                   Row: {
                     "key": string,"updated_at": string,"value": NonNullable<Json>

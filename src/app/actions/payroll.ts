@@ -22,7 +22,7 @@ const go = (to: string, msg: string, kind: "ok" | "error" = "ok"): never => {
   const [path, hash] = to.split("#");
   redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash ? `#${hash}` : ""}`);
 };
-const refresh = () => { for (const p of ["/hr/payroll", "/hr/employees", "/admin/team", "/hr/me", "/sales/me", "/trainer/me", "/manager/me", "/accounts/me", "/placement-cell/me"]) revalidatePath(p, "layout"); };
+const refresh = () => { for (const p of ["/hr/payroll", "/hr/employees", "/admin/team", "/hr/me", "/sales/me", "/trainer/me", "/manager/me", "/accounts/me", "/placement-cell/me", "/operations/me"]) revalidatePath(p, "layout"); };
 
 /* ---------- salary structures ---------- */
 export async function saveSalary(form: FormData) {

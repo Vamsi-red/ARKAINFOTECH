@@ -18,7 +18,7 @@ export async function requireStudent(next = "/portal") {
 }
 
 // Where each role lands after login.
-export const homeFor = (role?: string | null) => (role === "admin" ? "/admin" : role === "manager" ? "/manager" : role === "counsellor" ? "/sales" : role === "trainer" ? "/trainer" : role === "hr" ? "/hr" : role === "accounts" ? "/accounts" : role === "placement" ? "/placement-cell" : "/portal");
+export const homeFor = (role?: string | null) => (role === "admin" ? "/admin" : role === "manager" ? "/manager" : role === "counsellor" ? "/sales" : role === "trainer" ? "/trainer" : role === "hr" ? "/hr" : role === "accounts" ? "/accounts" : role === "placement" ? "/placement-cell" : role === "operations" ? "/operations" : "/portal");
 // Each team member's own HR page (check-in, leave). Admins have none: they work from /hr.
 export const meFor = (role?: string | null) => (role === "admin" ? "/hr" : `${homeFor(role)}/me`);
 
@@ -41,6 +41,13 @@ export async function requirePlacement() {
   const s = await getSession();
   if (!s.user || !s.profile) redirect("/login?next=/placement-cell");
   if (s.profile.role !== "admin" && s.profile.role !== "placement") redirect(homeFor(s.profile.role));
+  return { user: s.user, profile: s.profile, isAdmin: s.profile.role === "admin" };
+}
+// Operations portal: admins and the Operations team.
+export async function requireOps() {
+  const s = await getSession();
+  if (!s.user || !s.profile) redirect("/login?next=/operations");
+  if (s.profile.role !== "admin" && s.profile.role !== "operations") redirect(homeFor(s.profile.role));
   return { user: s.user, profile: s.profile, isAdmin: s.profile.role === "admin" };
 }
 // Anyone on the team (not students): check in, apply for leave, approve their reports' leave.

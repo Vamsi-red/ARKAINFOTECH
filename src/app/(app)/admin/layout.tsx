@@ -12,7 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       "Students", ["/admin/students", "Students"], ["/admin/announcements", "Announcements"], ["/admin/support", "Support"], ["/placement-cell", "Placements"],
       "Finance", ["/admin/payments", "Payments"], ["/admin/dues", "Dues"], ["/accounts", "Accounts"],
       "Website", ["/admin/blog", "Blog"], ["/admin/media", "Media"], ["/admin/brochures", "Brochures"], ["/admin/testimonials", "Testimonials"], ["/admin/jobs", "Job postings"], ["/admin/content", "Website content"],
-      "People", ["/admin/team", "Team"], ["/admin/org", "Org chart"], ["/hr", "HR"],
+      "People", ["/admin/team", "Team"], ["/admin/org", "Org chart"], ["/hr", "HR"], ["/operations", "Operations"],
       "Insights", ["/admin/reports", "Reports"], ["/admin/history", "History"]]}>
       {children}
     </Shell>

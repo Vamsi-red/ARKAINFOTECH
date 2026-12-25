@@ -627,6 +627,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"documents": {
+                  Row: {
+                    "category": string,"company_id": string | null,"created_at": string,"created_by": string | null,"department_id": string | null,"description": string | null,"id": string,"path": string,"recorded_by": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": string,"company_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"description"?: string | null,"id"?: string,"path": string,"recorded_by"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "category"?: string,"company_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"description"?: string | null,"id"?: string,"path"?: string,"recorded_by"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "documents_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "documents_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "documents_department_id_fkey"
+      columns: ["department_id"]
+isOneToOne: false
+      referencedRelation: "departments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "documents_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"email_optouts": {
                   Row: {
                     "created_at": string,"email": string
@@ -911,6 +949,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "interviews_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"issues": {
+                  Row: {
+                    "area": string,"assignee_id": string | null,"created_at": string,"details": string | null,"id": string,"photo_path": string | null,"place": string | null,"priority": string,"raised_by": string,"recorded_by": string | null,"resolution": string | null,"resolved_at": string | null,"status": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "area": string,"assignee_id"?: string | null,"created_at"?: string,"details"?: string | null,"id"?: string,"photo_path"?: string | null,"place"?: string | null,"priority"?: string,"raised_by": string,"recorded_by"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"status"?: string,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "area"?: string,"assignee_id"?: string | null,"created_at"?: string,"details"?: string | null,"id"?: string,"photo_path"?: string | null,"place"?: string | null,"priority"?: string,"raised_by"?: string,"recorded_by"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"status"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "issues_assignee_id_fkey"
+      columns: ["assignee_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "issues_raised_by_fkey"
+      columns: ["raised_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "issues_recorded_by_fkey"
       columns: ["recorded_by"]
 isOneToOne: false
       referencedRelation: "profiles"
@@ -1404,6 +1474,56 @@ isOneToOne: false
       columns: ["owner_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"purchase_requests": {
+                  Row: {
+                    "created_at": string,"decided_at": string | null,"decided_by": string | null,"decision_note": string | null,"department_id": string | null,"details": string | null,"estimate": number,"expense_id": string | null,"id": string,"item": string,"needed_by": string | null,"quantity": number,"quote_path": string | null,"recorded_by": string | null,"requested_by": string,"status": string,"updated_at": string,"vendor_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"department_id"?: string | null,"details"?: string | null,"estimate": number,"expense_id"?: string | null,"id"?: string,"item": string,"needed_by"?: string | null,"quantity"?: number,"quote_path"?: string | null,"recorded_by"?: string | null,"requested_by": string,"status"?: string,"updated_at"?: string,"vendor_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision_note"?: string | null,"department_id"?: string | null,"details"?: string | null,"estimate"?: number,"expense_id"?: string | null,"id"?: string,"item"?: string,"needed_by"?: string | null,"quantity"?: number,"quote_path"?: string | null,"recorded_by"?: string | null,"requested_by"?: string,"status"?: string,"updated_at"?: string,"vendor_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "purchase_requests_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_requests_department_id_fkey"
+      columns: ["department_id"]
+isOneToOne: false
+      referencedRelation: "departments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_requests_expense_id_fkey"
+      columns: ["expense_id"]
+isOneToOne: false
+      referencedRelation: "expenses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_requests_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_requests_requested_by_fkey"
+      columns: ["requested_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "purchase_requests_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "vendors"
       referencedColumns: ["id"]
     }
                   ]
@@ -2123,6 +2243,9 @@ isOneToOne: false
 "is_hr":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_ops":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "is_placement":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -2152,7 +2275,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "student"|"admin"|"manager"|"counsellor"|"trainer"|"hr"|"accounts"|"placement","enquiry_status": "new"|"contacted"|"interested"|"counselling"|"follow_up"|"payment_pending"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
+            "app_role": "student"|"admin"|"manager"|"counsellor"|"trainer"|"hr"|"accounts"|"placement"|"operations","enquiry_status": "new"|"contacted"|"interested"|"counselling"|"follow_up"|"payment_pending"|"enrolled"|"closed","payment_status": "created"|"paid"|"failed"|"refunded"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -2272,7 +2395,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "app_role": ["student", "admin", "manager", "counsellor", "trainer", "hr", "accounts", "placement"],"enquiry_status": ["new", "contacted", "interested", "counselling", "follow_up", "payment_pending", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
+            "app_role": ["student", "admin", "manager", "counsellor", "trainer", "hr", "accounts", "placement", "operations"],"enquiry_status": ["new", "contacted", "interested", "counselling", "follow_up", "payment_pending", "enrolled", "closed"],"payment_status": ["created", "paid", "failed", "refunded"]
           }
         }
 } as const

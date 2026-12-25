@@ -13,6 +13,7 @@ import Uploader from "@/components/app/Uploader";
 import LeaveRequest from "../hr/LeaveRequest";
 import { Alerts, Meetings, Projects, Reports, Team, type Ctx } from "./Ops";
 import { MyActivity, Performance } from "./Mine";
+import { Documents, Requests } from "./Requests";
 import type { Tables } from "@/lib/database.types";
 
 type Task = Tables<"tasks">;
@@ -32,7 +33,7 @@ export default async function MyWork({ sp }: { sp: Sp }) {
   const team = people ?? [], reports = reportsData ?? [];
   const name = (id: string | null) => { const p = team.find((x) => x.id === id); return p ? p.full_name || p.email || "-" : "someone"; };
   const ctx: Ctx = { me: user.id, profile, role: profile.role, isAdmin, reports, team, name, here, today, sb, db };
-  const tabs: [string, string][] = [["tasks", "Tasks"], ["reports", "Daily report"], ...(isAdmin || reports.length ? [["team", "Team"] as [string, string]] : []), ["meetings", "Meetings"], ["projects", "Projects"],
+  const tabs: [string, string][] = [["tasks", "Tasks"], ["reports", "Daily report"], ...(isAdmin || profile.role === "operations" || reports.length ? [["team", "Team"] as [string, string]] : []), ["meetings", "Meetings"], ["projects", "Projects"], ["requests", "Requests"], ["documents", "Documents"],
     ...(isAdmin ? [] : [["performance", "My performance"] as [string, string]]), ["activity", "Activity"], ["alerts", unread ? `Notifications (${unread})` : "Notifications"]];
   const tab = tabs.some(([k]) => k === sp.tab) ? sp.tab! : "tasks";
   return (
@@ -44,7 +45,7 @@ export default async function MyWork({ sp }: { sp: Sp }) {
       </nav>
       <Flash ok={sp.ok} error={sp.error} />
       {tab === "reports" ? <Reports c={ctx} day={sp.day} /> : tab === "team" ? <Team c={ctx} day={sp.day} /> : tab === "meetings" ? <Meetings c={ctx} />
-        : tab === "projects" ? <Projects c={ctx} /> : tab === "performance" ? <Performance c={ctx} month={sp.m} /> : tab === "activity" ? <MyActivity c={ctx} who={sp.who} before={sp.before} /> : tab === "alerts" ? <Alerts c={ctx} unread={unread ?? 0} /> : <Tasks c={ctx} project={sp.project} />}
+        : tab === "projects" ? <Projects c={ctx} /> : tab === "performance" ? <Performance c={ctx} month={sp.m} /> : tab === "activity" ? <MyActivity c={ctx} who={sp.who} before={sp.before} /> : tab === "requests" ? <Requests c={ctx} /> : tab === "documents" ? <Documents c={ctx} /> : tab === "alerts" ? <Alerts c={ctx} unread={unread ?? 0} /> : <Tasks c={ctx} project={sp.project} />}
     </>
   );
 }
@@ -66,7 +67,13 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
   ]);
   const tree = isSalesLead ? ((await sb.rpc("my_sales_tree")).data ?? []) : [];
   const head = { count: "exact", head: true } as const, me_ = meFor(role);
-  const isPlacement = isAdmin || role === "placement";
+  const isPlacement = isAdmin || role === "placement", isOps = isAdmin || role === "operations";
+  const [toApprove, toBuy, openIssues, myIssues] = await Promise.all([
+    isOps ? db.from("purchase_requests").select("id", head).eq("status", "requested").neq("requested_by", me) : Promise.resolve({ count: 0 }),
+    isFinance ? db.from("purchase_requests").select("id", head).eq("status", "approved").is("expense_id", null) : Promise.resolve({ count: 0 }),
+    isOps ? db.from("issues").select("id", head).eq("status", "open").is("assignee_id", null) : Promise.resolve({ count: 0 }),
+    db.from("issues").select("id", head).eq("assignee_id", me).neq("status", "resolved"),
+  ]);
   const [hrReqs, feedback, toReview, selfDue, hrReviews, resigned, exits, applied, goals] = await Promise.all([
     isHr ? sb.from("hr_requests").select("id", head).eq("status", "open").neq("user_id", me) : Promise.resolve({ count: 0 }),
     sb.from("interviews").select("id", head).eq("interviewer_id", me).eq("result", "pending").lte("at", new Date().toISOString()),
@@ -113,6 +120,10 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
     [resigned.count ?? 0, <Link key="rs" href="/hr/exits" className="text-brand-600 underline">resignation{resigned.count === 1 ? "" : "s"} to answer</Link>],
     [exits.count ?? 0, <Link key="ex" href="/hr/exits" className="text-brand-600 underline">exit{exits.count === 1 ? "" : "s"} past the last day with the checklist still open</Link>],
     [applied.count ?? 0, <Link key="pa" href="/placement-cell" className="text-brand-600 underline">placement application{applied.count === 1 ? "" : "s"} to review</Link>],
+    [toApprove.count ?? 0, <Link key="pr" href="/operations/purchases" className="text-brand-600 underline">purchase request{toApprove.count === 1 ? "" : "s"} to approve</Link>],
+    [toBuy.count ?? 0, <Link key="pb" href="/accounts/purchases" className="text-brand-600 underline">approved purchase{toBuy.count === 1 ? "" : "s"} to buy</Link>],
+    [openIssues.count ?? 0, <Link key="is" href="/operations/issues" className="text-brand-600 underline">issue{openIssues.count === 1 ? "" : "s"} nobody is on yet</Link>],
+    [myIssues.count ?? 0, <Link key="im" href={`${here}?tab=requests`} className="text-brand-600 underline">issue{myIssues.count === 1 ? "" : "s"} given to you</Link>],
     [selfDue.count ?? 0, <Link key="sv" href={`${me_}#reviews`} className="text-brand-600 underline">self-assessment{selfDue.count === 1 ? "" : "s"} to write</Link>],
   ];
   const waiting = (myLeave?.length ?? 0) + inbox.reduce((a, [n]) => a + n, 0);

@@ -18,7 +18,7 @@ const go = (to: string, msg: string, kind: "ok" | "error" = "ok"): never => {
   const [path, hash] = to.split("#");
   redirect(`${path}${path.includes("?") ? "&" : "?"}${kind}=${encodeURIComponent(msg)}${hash ? `#${hash}` : ""}`);
 };
-const refresh = (...paths: string[]) => { for (const p of ["/hr", "/hr/hiring", "/hr/reviews", ...paths]) revalidatePath(p); for (const p of ["/sales/me", "/trainer/me", "/manager/me", "/hr/me", "/accounts/me", "/placement-cell/me"]) revalidatePath(p); };
+const refresh = (...paths: string[]) => { for (const p of ["/hr", "/hr/hiring", "/hr/reviews", ...paths]) revalidatePath(p); for (const p of ["/sales/me", "/trainer/me", "/manager/me", "/hr/me", "/accounts/me", "/placement-cell/me", "/operations/me"]) revalidatePath(p); };
 const rating = (f: FormData, k: string) => { const n = Number(str(f, k)); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
 const hiringFile = (v: string) => (/^hiring\/[^/]+$/.test(v) ? v : null);
 async function hrPeople() {

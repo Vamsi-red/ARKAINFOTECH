@@ -53,15 +53,16 @@ export async function Reports({ c, day }: { c: Ctx; day?: string }) {
 
 // ---------- team: who's in, reports, task load (managers: everyone under them; admins: all staff) ----------
 export async function Team({ c, day }: { c: Ctx; day?: string }) {
-  const { me, isAdmin, reports, team, name, here, today, sb, db } = c;
+  const { me, isAdmin, reports, team, name, here, today, db } = c;
   const d = isDay(day) && day <= today ? day : today;
-  const people = team.filter((p) => p.id !== me && (isAdmin ? p.role !== "admin" : reports.includes(p.id))), ids = people.map((p) => p.id);
+  const all = isAdmin || c.role === "operations"; // the whole team; others see who reports to them (read with the service key: the list is ours)
+  const people = team.filter((p) => p.id !== me && (all ? p.role !== "admin" : reports.includes(p.id))), ids = people.map((p) => p.id);
   if (!ids.length) return <p className="card muted">No one works under you yet.</p>;
   const [{ data: reps }, { data: att }, { data: leave }, { data: tasks }] = await Promise.all([
-    sb.from("daily_reports").select("*").eq("day", d).in("user_id", ids),
+    db.from("daily_reports").select("*").eq("day", d).in("user_id", ids),
     db.from("staff_attendance").select("user_id, check_in, wfh").eq("day", d).in("user_id", ids),
     db.from("leave_requests").select("user_id, kind").eq("status", "approved").lte("from_day", d).gte("to_day", d).in("user_id", ids),
-    sb.from("tasks").select("assignee_id, status, due_on, done_at").in("assignee_id", ids).or(`status.neq.done,done_at.gte.${addDays(today, -7)}`),
+    db.from("tasks").select("assignee_id, status, due_on, done_at").in("assignee_id", ids).or(`status.neq.done,done_at.gte.${addDays(today, -7)}`),
   ]);
   const rep = (id: string) => (reps ?? []).find((r) => r.user_id === id);
   const presence = (id: string) => {

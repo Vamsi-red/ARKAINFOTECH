@@ -122,3 +122,15 @@ const r = matchStatement(lines, pays);
 eq(r.matched.map((x) => x.paymentId).sort().join(), "a,b,c", "by UTR, by amount and date, by Razorpay id (any date)");
 eq(r.unmatched.length, 1, "two ₹500 payments fit the ATM line: not guessed");
 console.log("classes and reconcile check ok");
+
+import { ownFile, purchaseState } from "../src/lib/ops.ts";
+eq(purchaseState({ status: "requested", expense_id: null }), "requested", "waiting");
+eq(purchaseState({ status: "approved", expense_id: null }), "to_buy", "approved, not bought");
+eq(purchaseState({ status: "approved", expense_id: "e1" }), "bought", "bought once an expense is linked");
+eq(purchaseState({ status: "rejected", expense_id: null }), "rejected", "turned down");
+const rid = "0b6c3c4e-1111-4222-8333-944455556666";
+eq(ownFile(`docs/${rid}/1735-policy.pdf`, "docs", rid), `docs/${rid}/1735-policy.pdf`, "own file kept");
+eq(ownFile(`docs/${rid}x/a.pdf`, "docs", rid), null, "another record's folder refused");
+eq(ownFile(`tasks/${rid}/a.pdf`, "docs", rid), null, "another folder refused");
+eq(ownFile(`docs/${rid}/../../x`, "docs", rid), null, "no climbing out");
+console.log("operations check ok");

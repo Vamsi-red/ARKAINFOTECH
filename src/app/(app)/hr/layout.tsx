@@ -8,5 +8,5 @@ export default async function HrLayout({ children }: { children: React.ReactNode
   const nav: [string, string][] = [["/hr", "Dashboard"], ["/hr/work", "My Work"], ["/hr/attendance", "Attendance"], ["/hr/leave", "Leave"], ["/hr/requests", "Requests"], ["/hr/holidays", "Holidays"],
     ["/hr/employees", "Employees"], ["/hr/payroll", "Payroll"], ["/hr/hiring", "Hiring"], ["/hr/jobs", "Job postings"], ["/hr/reviews", "Reviews"], ["/hr/exits", "Exits"], ["/hr/reports", "Reports"]];
   nav.push(isAdmin ? ["/admin", "← Admin dashboard"] : ["/hr/me", "My HR"]);
-  return <Shell bell={`${workFor(profile.role)}?tab=alerts`} area="HR" nav={nav} name={profile.full_name || profile.email || "HR"}>{children}</Shell>;
+  return <Shell bell={`${workFor(profile.role)}?tab=alerts`} search="/hr/search" area="HR" nav={nav} name={profile.full_name || profile.email || "HR"}>{children}</Shell>;
 }

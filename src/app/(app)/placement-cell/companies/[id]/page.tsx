@@ -9,6 +9,7 @@ import { niceDay } from "@/lib/hr";
 import { lpa } from "@/lib/placements";
 import { Flash, PageTitle, Status, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
+import { DocForm, DocList } from "@/app/(app)/_content/Docs";
 
 export const metadata: Metadata = { title: "Company" };
 
@@ -17,12 +18,13 @@ export default async function Company({ params, searchParams }: { params: Promis
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const sb = await createClient();
-  const [{ data: c }, { data: openings }, { data: notes }, { data: companies }, { data: courses }] = await Promise.all([
+  const [{ data: c }, { data: openings }, { data: notes }, { data: companies }, { data: courses }, { data: docs }] = await Promise.all([
     sb.from("companies").select("*").eq("id", id).maybeSingle(),
     sb.from("openings").select("*, placement_applications(status, offer_ctc)").eq("company_id", id).order("created_at", { ascending: false }),
     sb.from("company_notes").select("*").eq("company_id", id).order("created_at", { ascending: false }).limit(100),
     sb.from("companies").select("id, name").order("name"),
     sb.from("courses").select("id, title").order("sort_order"),
+    sb.from("documents").select("*").eq("company_id", id).order("created_at", { ascending: false }),
   ]);
   if (!c) notFound();
   const by = [...new Set((notes ?? []).map((n) => n.created_by).filter((x): x is string => !!x))];
@@ -67,6 +69,12 @@ export default async function Company({ params, searchParams }: { params: Promis
         </form>
         {notes?.length ? <ul className="mt-3 divide-y divide-line text-sm">{notes.map((n) => <li key={n.id} className="py-2"><p className="whitespace-pre-line">{n.note}</p><p className="muted text-xs">{who(n.created_by)} · {when(n.created_at)}</p></li>)}</ul>
           : <p className="muted mt-2 text-sm">Nothing logged yet: calls, emails, visits and what was agreed.</p>}
+      </section>
+
+      <section id="documents" className="card mb-6 scroll-mt-6"><h2 className="font-bold text-navy">Documents</h2>
+        <p className="muted text-sm">MoU, job descriptions, brochures, offer templates: private to the Placements team.</p>
+        <div className="mt-1"><DocList docs={docs ?? []} canEdit back={`/placement-cell/companies/${c.id}`} empty="None yet." /></div>
+        <details className="mt-2"><summary className="cursor-pointer text-sm font-semibold text-brand-600">Add a document</summary><DocForm back={`/placement-cell/companies/${c.id}`} companyId={c.id} /></details>
       </section>
 
       <details className="card mb-6"><summary className="cursor-pointer font-bold text-navy">Change the details</summary><div className="mt-3"><CompanyForm c={c} /></div>

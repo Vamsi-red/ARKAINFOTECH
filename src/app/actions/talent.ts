@@ -10,6 +10,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { siteUrl } from "@/lib/email";
 import { notify, tell } from "@/lib/notify";
+import { GIVABLE_ROLES, teamAccountFor, type GivableRole } from "@/lib/team-account";
+import { ROLE_LABEL } from "@/lib/org";
 import { isDay, istStamp, MODES, niceDay, SOURCES, STAFF_ROLES, STAGES, type Stage } from "@/lib/hr";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -260,4 +262,27 @@ export async function removeRecognition(form: FormData) {
   const id = str(form, "id");
   if (isId(id)) await (await createClient()).from("recognitions").delete().eq("id", id);
   refresh(); go("/hr/reviews#recognition", "Removed.");
+}
+
+// A candidate who joined: HR makes their team account (or turns their student account into one), with their role, department,
+// designation, joining date and manager. Admins are told, since a role gives access.
+export async function createJoinerAccount(form: FormData) {
+  const { user, profile } = await requireHr();
+  const id = str(form, "id"), back = `/hr/hiring/${id}`, role = str(form, "role") as GivableRole, dept = str(form, "department_id"), boss = str(form, "reports_to");
+  if (!isId(id)) go("/hr/hiring", "Unknown candidate.", "error");
+  if (!(GIVABLE_ROLES as readonly string[]).includes(role)) go(back, "Pick what they'll do (their role).", "error");
+  const db = createAdminClient();
+  const { data: c } = await db.from("candidates").select("full_name, email, role, stage, joining_on, profile_id").eq("id", id).maybeSingle();
+  if (!c || c.stage !== "joined") go(back, "Move them to Joined first.", "error");
+  if (c!.profile_id) go(back, "Their account is made already.", "error");
+  const email = (c!.email ?? "").toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) go(back, "Add their email to the candidate first.", "error");
+  const made = await teamAccountFor(email, c!.full_name, role, { department_id: isId(dept) ? dept : null, designation: str(form, "designation").slice(0, 80) || c!.role,
+    joined_on: c!.joining_on, reports_to: isId(boss) ? boss : null });
+  if ("error" in made) go(back, made.error!, "error");
+  await db.from("candidates").update({ profile_id: made.id!, updated_at: new Date().toISOString() }).eq("id", id);
+  const { data: admins } = await db.from("profiles").select("id, email").eq("role", "admin").eq("is_demo", false).neq("id", user.id);
+  if (admins?.length) await tell(admins, `New team account: ${c!.full_name}`, [`${profile.full_name || "HR"} made a team account for ${c!.full_name} (${email}) as ${ROLE_LABEL[role]}.`], { label: "Team", url: `${siteUrl()}/admin/team` });
+  refresh("/hr/employees");
+  redirect(`/hr/employees/${made.id}?ok=${encodeURIComponent(`${made.created ? "Account made" : "Their account is now a team account"}; ${c!.full_name} has been emailed how to sign in. Fill in the rest of their record here.`)}`);
 }

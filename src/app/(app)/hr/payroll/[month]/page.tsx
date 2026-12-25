@@ -8,7 +8,7 @@ import { finalisePayroll, markPayrollPaid, preparePayroll, removePayroll, reopen
 import { monthLabel } from "@/lib/accounts";
 import { attendanceMonth, niceDay } from "@/lib/hr";
 import { rs, RUN_STATUS } from "@/lib/payroll";
-import { Flash, PageTitle, Stat, Status, when } from "@/components/app/ui";
+import { Flash, PageTitle, Stat, Status, when, Downloads } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 
 export const metadata: Metadata = { title: "Payroll month" };
@@ -39,7 +39,7 @@ export default async function PayrollMonth({ params, searchParams }: { params: P
     <>
       <p className="mb-2 text-sm"><Link href="/hr/payroll" className="text-brand-600 underline">← Payroll</Link></p>
       <PageTitle title={title} sub={<><Status s={RUN_STATUS[run.status][1]} label={RUN_STATUS[run.status][0]} />{run.finalised_at ? ` · final since ${when(run.finalised_at)}` : ""}{run.paid_on ? ` · paid on ${niceDay(run.paid_on)}` : ""}</>}>
-        <a href={`/hr/payroll/${ym}/export`} className="btn-ghost">Download CSV</a>
+        <Downloads href={`/hr/payroll/${ym}/export`} label="Download CSV" />
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">

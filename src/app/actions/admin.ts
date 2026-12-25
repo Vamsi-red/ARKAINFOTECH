@@ -1,6 +1,7 @@
 "use server";
 // Admin mutations. Every action re-checks the admin role; writes go through the
 // signed-in admin's client, so Postgres RLS (is_admin()) is the second guard.
+import { teamAccountFor, type GivableRole } from "@/lib/team-account";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
@@ -431,7 +432,11 @@ export async function addManager(form: FormData) {
   if (!z.email().safeParse(email).success) back("/admin/team", "Enter the email they registered with", "error");
   const sb = await createClient();
   const { data: p } = await sb.from("profiles").select("id, role").ilike("email", email).maybeSingle();
-  if (!p) back("/admin/team", `No account found for ${email}. Ask them to register at /register (or sign in with Google) first, then add them here.`, "error");
+  if (!p) { // no account yet: make one and email them how to sign in
+    const made = await teamAccountFor(email, str(form, "full_name").slice(0, 120), role as GivableRole);
+    if ("error" in made) back("/admin/team", made.error!, "error");
+    back("/admin/team", `Account made: ${email} is now ${TEAM_ROLES[role]}. They've been emailed how to sign in.`);
+  }
   if (p!.id === user.id || p!.role === "admin") back("/admin/team", "That account is an admin already.", "error");
   const { error } = await sb.from("profiles").update({ role }).eq("id", p!.id);
   if (error) back("/admin/team", error.message, "error");

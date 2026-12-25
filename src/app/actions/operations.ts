@@ -177,12 +177,14 @@ export async function reopenIssue(form: FormData) {
 /* ---------- documents ---------- */
 // Team documents: admins, HR and Operations. A company's documents: admins and Placements.
 const canFile = (role: string, company: boolean) => company ? role === "admin" || role === "placement" : role === "admin" || role === "hr" || role === "operations";
+// Department heads may file and remove documents for their own department only.
+const heads = async (me: string, dept: string | null) => !!dept && isId(dept) && !!(await createAdminClient().from("departments").select("id").eq("id", dept).eq("head_id", me).maybeSingle()).data;
 const safeBack = (v: string, fallback: string) => /^\/(admin|hr|operations|placement-cell|accounts|sales|trainer|manager)(\/[\w/-]*)?(\?[\w=&-]*)?$/.test(v) ? v : fallback;
 export async function saveDocument(form: FormData) {
   const { user, profile } = await requireStaff();
   const company = str(form, "company_id"), back = safeBack(str(form, "back"), `${workFor(profile.role)}?tab=documents`);
-  if (!canFile(profile.role, isId(company))) go(back, "You can't add documents here.", "error");
   const id = str(form, "id"), title = str(form, "title").slice(0, 160), dept = str(form, "department_id"), category = isId(company) ? "company" : str(form, "category");
+  if (!canFile(profile.role, isId(company)) && (isId(company) || !(await heads(user.id, dept)))) go(back, "You can't add documents here.", "error");
   if (!isId(id)) go(back, "Something went wrong: reload the page and try again.", "error");
   const path = ownFile(str(form, "path"), "docs", id);
   if (!title) go(back, "Give the document a title.", "error");
@@ -195,12 +197,12 @@ export async function saveDocument(form: FormData) {
   go(back, `“${title}” added.`);
 }
 export async function deleteDocument(form: FormData) {
-  const { profile } = await requireStaff();
+  const { user, profile } = await requireStaff();
   const id = str(form, "id"), back = safeBack(str(form, "back"), `${workFor(profile.role)}?tab=documents`);
   const db = createAdminClient();
-  const { data: d } = isId(id) ? await db.from("documents").select("id, title, path, company_id").eq("id", id).maybeSingle() : { data: null };
+  const { data: d } = isId(id) ? await db.from("documents").select("id, title, path, company_id, department_id").eq("id", id).maybeSingle() : { data: null };
   if (!d) go(back, "That document isn't there any more.", "error");
-  if (!canFile(profile.role, !!d!.company_id)) go(back, "You can't remove documents here.", "error");
+  if (!canFile(profile.role, !!d!.company_id) && (!!d!.company_id || !(await heads(user.id, d!.department_id)))) go(back, "You can't remove documents here.", "error");
   await db.from("documents").delete().eq("id", id);
   await db.storage.from("work-files").remove([d!.path]);
   revalidatePath(back.split("?")[0]);

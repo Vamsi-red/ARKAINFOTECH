@@ -29,3 +29,8 @@ export const Empty = ({ children }: { children: ReactNode }) => <div className="
 export const Flash = ({ ok, error }: { ok?: string; error?: string }) =>
   ok ? <p role="status" className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{ok}</p>
   : error ? <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null;
+
+// Download buttons for an export route: the CSV, and the same rows as an Excel workbook (?format=xlsx).
+export function Downloads({ href, label = "CSV", className = "btn-ghost" }: { href: string; label?: string; className?: string }) {
+  return <><a className={className} href={href}>{label}</a><a className={className} href={`${href}${href.includes("?") ? "&" : "?"}format=xlsx`}>Excel</a></>;
+}

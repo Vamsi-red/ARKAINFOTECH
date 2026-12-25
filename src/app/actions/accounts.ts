@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { meFor, requireFinance, requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
-import { EXPENSE_CATEGORIES, PAY_METHODS, REFUND_METHODS, financePeople, refundedOn } from "@/lib/accounts";
+import { EXPENSE_CATEGORIES, PAY_METHODS, REFUND_METHODS, accountsSettings, financePeople, fyOf, monthLabel, refundedOn } from "@/lib/accounts";
+import { GST_RATES, STATES, invoiceNo, invoiceTotals, readItems } from "@/lib/invoices";
+import { periodStats } from "@/lib/sales-team";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { tell } from "@/lib/notify";
 
@@ -195,4 +197,101 @@ export async function saveAccountsSettings(form: FormData) {
   if (error) go(back, error.message, "error");
   revalidatePath("/accounts");
   go(back, "Saved. Receipts now show these details.");
+}
+
+/* ---------- invoices to customers who aren't students ---------- */
+// Numbered per financial year with no gaps reused: the next free number is taken, and a clash with someone saving at the same moment is retried.
+export async function createInvoice(form: FormData) {
+  const { user } = await requireFinance();
+  const back = "/accounts/invoices?new=1#new", name = str(form, "customer_name").slice(0, 160), gstin = str(form, "customer_gstin").toUpperCase().replace(/\s/g, "");
+  const date = str(form, "invoice_date"), due = str(form, "due_date"), rate = Number(str(form, "gst_rate"));
+  let state = str(form, "customer_state");
+  if (!name) go(back, "Who is the invoice for?", "error");
+  if (gstin) {
+    if (!/^\d{2}[A-Z0-9]{13}$/.test(gstin)) go(back, "That GSTIN doesn't look right: it's 15 characters, like 36ABCDE1234F1Z5.", "error");
+    state = gstin.slice(0, 2); // the GSTIN says which state they're in
+  }
+  if (!STATES[state]) go(back, "Pick the customer's state (it decides CGST + SGST or IGST).", "error");
+  if (!isDay(date) || date > todayIST()) go(back, "Pick the invoice date (not a future date).", "error");
+  if (due && (!isDay(due) || due < date)) go(back, "The due date can't be before the invoice date.", "error");
+  const items = readItems((k) => str(form, k));
+  if (typeof items === "string") go(back, items, "error");
+  const acc = await accountsSettings(), ours = acc.gstin.slice(0, 2);
+  const gstRate = ours ? ((GST_RATES as readonly number[]).includes(rate) ? rate : 18) : 0;
+  const t = invoiceTotals(items as Exclude<typeof items, string>, gstRate, ours, state);
+  const db = createAdminClient(), fy = fyOf(date);
+  const row = { fy, customer_name: name, customer_gstin: gstin || null, customer_address: str(form, "customer_address").slice(0, 400) || null, customer_state: state,
+    customer_email: str(form, "customer_email").slice(0, 200) || null, items, gst_rate: gstRate, ...t, invoice_date: date, due_date: due || null,
+    notes: str(form, "notes").slice(0, 1000) || null, created_by: user.id, recorded_by: user.id };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { data: last } = await db.from("invoices").select("number").eq("fy", fy).order("number", { ascending: false }).limit(1).maybeSingle();
+    const { data, error } = await db.from("invoices").insert({ ...row, number: (last?.number ?? 0) + 1 }).select("id, number").single();
+    if (!error) { revalidatePath("/accounts/invoices"); redirect(`/invoice/${data.id}?ok=${encodeURIComponent(`Invoice ${invoiceNo(fy, data.number)} made. Print it or save it as a PDF.`)}`); }
+    if (error.code !== "23505") go(back, error.message, "error");
+  }
+  go(back, "Couldn't get an invoice number. Try again.", "error");
+}
+
+export async function markInvoicePaid(form: FormData) {
+  const { user } = await requireFinance();
+  const id = str(form, "id"), back = `/invoice/${id}`, on = str(form, "paid_on"), via = str(form, "paid_via");
+  if (!isId(id)) go("/accounts/invoices", "Unknown invoice.", "error");
+  if (!isDay(on) || on > todayIST()) go(back, "Pick the day it was paid (not a future date).", "error");
+  if (!(via in PAY_METHODS)) go(back, "Pick how it was paid.", "error");
+  const db = createAdminClient();
+  const { data: inv } = await db.from("invoices").select("invoice_date, status").eq("id", id).maybeSingle();
+  if (!inv || inv.status !== "issued") go(back, "Only an unpaid invoice can be marked paid.", "error");
+  if (on < inv!.invoice_date) go(back, "It can't be paid before the invoice date.", "error");
+  await db.from("invoices").update({ status: "paid", paid_on: on, paid_via: via, reference: str(form, "reference").slice(0, 120) || null, recorded_by: user.id, updated_at: new Date().toISOString() }).eq("id", id).eq("status", "issued");
+  revalidatePath("/accounts/invoices"); refresh();
+  go(back, "Marked as paid. It counts in Accounts from the day it was paid.");
+}
+export async function undoInvoicePaid(form: FormData) {
+  const { user } = await requireFinance();
+  const id = str(form, "id");
+  if (!isId(id)) go("/accounts/invoices", "Unknown invoice.", "error");
+  await createAdminClient().from("invoices").update({ status: "issued", paid_on: null, paid_via: null, reference: null, recorded_by: user.id, updated_at: new Date().toISOString() }).eq("id", id).eq("status", "paid");
+  revalidatePath("/accounts/invoices"); refresh();
+  go(`/invoice/${id}`, "Back to not paid.");
+}
+// A wrong invoice is cancelled, never deleted: its number stays used, with the reason.
+export async function cancelInvoice(form: FormData) {
+  const { user } = await requireFinance();
+  const id = str(form, "id"), back = `/invoice/${id}`, why = str(form, "reason").slice(0, 300);
+  if (!isId(id)) go("/accounts/invoices", "Unknown invoice.", "error");
+  if (!why) go(back, "Say why it's cancelled.", "error");
+  const { data } = await createAdminClient().from("invoices").update({ status: "cancelled", cancel_reason: why, recorded_by: user.id, updated_at: new Date().toISOString() }).eq("id", id).eq("status", "issued").select("id").maybeSingle();
+  revalidatePath("/accounts/invoices");
+  go(back, data ? "Cancelled. The number stays used." : "Only an unpaid invoice can be cancelled (undo the payment first).", data ? "ok" : "error");
+}
+
+/* ---------- sales incentives paid out by Accounts ---------- */
+// One expense per person and month; deleting that expense removes the payout. Months already in payroll are paid there.
+export async function payIncentive(form: FormData) {
+  const { user } = await requireFinance();
+  const who = str(form, "user_id"), month = str(form, "month"), on = str(form, "paid_on"), via = str(form, "paid_via");
+  const back = `/accounts/incentives?m=${month.slice(0, 7)}`;
+  if (!isId(who) || !/^\d{4}-\d{2}-01$/.test(month)) go("/accounts/incentives", "Unknown incentive.", "error");
+  if (month.slice(0, 7) >= todayIST().slice(0, 7)) go(back, "A month's incentive is paid once the month is over.", "error");
+  if (!isDay(on) || on > todayIST()) go(back, "Pick the day it was paid (not a future date).", "error");
+  if (!(via in PAY_METHODS)) go(back, "Pick how it was paid.", "error");
+  const db = createAdminClient();
+  const [stats, { data: slip }, { data: paid }] = await Promise.all([
+    periodStats([month], who), db.from("payslips").select("id").eq("user_id", who).eq("month", month).gt("incentive", 0).maybeSingle(),
+    db.from("incentive_payouts").select("user_id").eq("user_id", who).eq("month", month).maybeSingle(),
+  ]);
+  const s = stats.find((r) => r.id === who), amount = Math.round((s?.incentive ?? 0) / 100) * 100;
+  if (paid) go(back, "Already paid.", "error");
+  if (slip) go(back, "This incentive is in the month's payroll: it's paid with the salary.", "error");
+  if (!(amount > 0)) go(back, "Nothing to pay for that month.", "error");
+  const name = s?.name || "Salesperson";
+  const { data: exp, error } = await db.from("expenses").insert({ spent_on: on, category: "Sales incentives", payee: name.slice(0, 120), description: `Sales incentive: ${name}, ${monthLabel(month.slice(0, 7))}`.slice(0, 300),
+    amount, gst_amount: 0, status: "paid", paid_via: via, paid_on: on, reference: str(form, "reference").slice(0, 120) || null, created_by: user.id, decided_by: user.id, decided_at: new Date().toISOString() }).select("id").single();
+  if (error) go(back, error.message, "error");
+  const { error: e2 } = await db.from("incentive_payouts").insert({ user_id: who, month, amount, paid_by: user.id, expense_id: exp!.id });
+  if (e2) { await db.from("expenses").delete().eq("id", exp!.id); go(back, e2.code === "23505" ? "Someone paid it a moment ago." : e2.message, "error"); }
+  await tell({ id: who, email: s?.email ?? null }, `Incentive paid: ${monthLabel(month.slice(0, 7))}`, [`Your sales incentive for ${monthLabel(month.slice(0, 7))}, ${rs(amount)}, has been paid (${PAY_METHODS[via as keyof typeof PAY_METHODS]}).`],
+    { label: "My performance", url: `${siteUrl()}/sales/incentives` });
+  revalidatePath("/accounts/incentives"); revalidatePath("/admin/sales"); refresh();
+  go(back, `Paid ${rs(amount)} to ${name}. It's in Expenses under Sales incentives.`);
 }

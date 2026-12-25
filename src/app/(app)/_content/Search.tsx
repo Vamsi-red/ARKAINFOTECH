@@ -7,6 +7,7 @@ import { workFor } from "@/lib/work";
 import { niceDay, STAFF_ROLES } from "@/lib/hr";
 import { leadNo, stageLabel } from "@/lib/stages";
 import { ROLE_LABEL } from "@/lib/org";
+import { INVOICE_STATUS, invoiceNo } from "@/lib/invoices";
 import { DOC_CATEGORY, ISSUE_STATUS, PURCHASE_STATE, purchaseState, type DocCategory } from "@/lib/ops";
 
 export const metadata: Metadata = { title: "Search" };
@@ -81,6 +82,11 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
     }
     add("Companies", companies?.data?.map((c) => ({ href: `/placement-cell/companies/${c.id}`, title: c.name, sub: [c.industry, c.city, c.contact_name].filter(Boolean).join(" · ") })));
     add("Vendors", vendors?.data?.map((v) => ({ href: `/accounts/vendors/${v.id}`, title: v.name, sub: [v.kind, v.gstin].filter(Boolean).join(" · "), tag: v.active ? undefined : "inactive" })));
+    if (isRole("accounts")) { // invoices by customer, or by number (ARKA/26-27/0007, 26-27/7 or just 7)
+      const m = raw.match(/(?:(\d{2})-\d{2}\/)?0*(\d{1,5})$/), fy = m?.[1] ? 2000 + Number(m[1]) : null;
+      const { data } = await sb.from("invoices").select("id, fy, number, customer_name, total, status").or(`customer_name.ilike.${like}${m ? `,and(number.eq.${m[2]}${fy ? `,fy.eq.${fy}` : ""})` : ""}`).order("invoice_date", { ascending: false }).limit(10);
+      add("Invoices", data?.map((i) => ({ href: `/invoice/${i.id}`, title: `${invoiceNo(i.fy, i.number)} · ${i.customer_name}`, sub: paise(i.total), tag: INVOICE_STATUS[i.status]?.[0] })));
+    }
     // Operations: departments, purchase requests and issues.
     if (isRole("operations")) {
       const [{ data: dp }, { data: pr }, { data: is }] = await Promise.all([
@@ -102,7 +108,7 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
   const what: Record<string, string> = {
     admin: "Leads, people, receipts, courses, batches, posts, companies, vendors, tasks, projects and documents.", manager: "Courses, batches, blog posts, trainers, tasks, projects, documents and the team.",
     counsellor: "Your leads, courses, tasks, projects, documents and the team.", trainer: "Your batches and their students, tasks, projects, documents and the team.",
-    hr: "The team, candidates, tasks, projects and documents.", accounts: "Payments (receipt no., reference or student), vendors, tasks, projects, documents and the team.",
+    hr: "The team, candidates, tasks, projects and documents.", accounts: "Payments (receipt no., reference or student), invoices, vendors, tasks, projects, documents and the team.",
     placement: "Students, companies, openings, company documents, tasks and the team.", operations: "Departments, purchase requests, issues, tasks, projects, documents and the team.",
   };
   return (

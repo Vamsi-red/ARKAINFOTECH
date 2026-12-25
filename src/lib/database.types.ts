@@ -317,19 +317,25 @@ isOneToOne: false
                   ]
                 },"candidates": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"email": string | null,"full_name": string,"id": string,"joining_on": string | null,"note": string | null,"offer_ctc": number | null,"offer_letter_path": string | null,"phone": string | null,"resume_path": string | null,"role": string,"source": string,"stage": string,"updated_at": string
+                    "created_at": string,"created_by": string | null,"email": string | null,"full_name": string,"id": string,"joining_on": string | null,"note": string | null,"offer_ctc": number | null,"offer_letter_path": string | null,"phone": string | null,"profile_id": string | null,"resume_path": string | null,"role": string,"source": string,"stage": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"email"?: string | null,"full_name": string,"id"?: string,"joining_on"?: string | null,"note"?: string | null,"offer_ctc"?: number | null,"offer_letter_path"?: string | null,"phone"?: string | null,"resume_path"?: string | null,"role": string,"source"?: string,"stage"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"email"?: string | null,"full_name": string,"id"?: string,"joining_on"?: string | null,"note"?: string | null,"offer_ctc"?: number | null,"offer_letter_path"?: string | null,"phone"?: string | null,"profile_id"?: string | null,"resume_path"?: string | null,"role": string,"source"?: string,"stage"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"email"?: string | null,"full_name"?: string,"id"?: string,"joining_on"?: string | null,"note"?: string | null,"offer_ctc"?: number | null,"offer_letter_path"?: string | null,"phone"?: string | null,"resume_path"?: string | null,"role"?: string,"source"?: string,"stage"?: string,"updated_at"?: string
+                    "created_at"?: string,"created_by"?: string | null,"email"?: string | null,"full_name"?: string,"id"?: string,"joining_on"?: string | null,"note"?: string | null,"offer_ctc"?: number | null,"offer_letter_path"?: string | null,"phone"?: string | null,"profile_id"?: string | null,"resume_path"?: string | null,"role"?: string,"source"?: string,"stage"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "candidates_created_by_fkey"
       columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "candidates_profile_id_fkey"
+      columns: ["profile_id"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -861,17 +867,23 @@ isOneToOne: false
                   ]
                 },"incentive_payouts": {
                   Row: {
-                    "amount": number,"month": string,"paid_at": string,"paid_by": string | null,"user_id": string
+                    "amount": number,"expense_id": string | null,"month": string,"paid_at": string,"paid_by": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"month": string,"paid_at"?: string,"paid_by"?: string | null,"user_id": string
+                    "amount": number,"expense_id"?: string | null,"month": string,"paid_at"?: string,"paid_by"?: string | null,"user_id": string
                   }
                   Update: {
-                    "amount"?: number,"month"?: string,"paid_at"?: string,"paid_by"?: string | null,"user_id"?: string
+                    "amount"?: number,"expense_id"?: string | null,"month"?: string,"paid_at"?: string,"paid_by"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "incentive_payouts_expense_id_fkey"
+      columns: ["expense_id"]
+isOneToOne: false
+      referencedRelation: "expenses"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "incentive_payouts_paid_by_fkey"
       columns: ["paid_by"]
 isOneToOne: false
@@ -949,6 +961,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "interviews_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"invoices": {
+                  Row: {
+                    "cancel_reason": string | null,"cgst": number,"created_at": string,"created_by": string | null,"customer_address": string | null,"customer_email": string | null,"customer_gstin": string | null,"customer_name": string,"customer_state": string,"due_date": string | null,"fy": number,"gst_rate": number,"id": string,"igst": number,"invoice_date": string,"items": NonNullable<Json>,"notes": string | null,"number": number,"paid_on": string | null,"paid_via": string | null,"recorded_by": string | null,"reference": string | null,"sgst": number,"status": string,"taxable": number,"total": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancel_reason"?: string | null,"cgst"?: number,"created_at"?: string,"created_by"?: string | null,"customer_address"?: string | null,"customer_email"?: string | null,"customer_gstin"?: string | null,"customer_name": string,"customer_state": string,"due_date"?: string | null,"fy": number,"gst_rate"?: number,"id"?: string,"igst"?: number,"invoice_date": string,"items": NonNullable<Json>,"notes"?: string | null,"number": number,"paid_on"?: string | null,"paid_via"?: string | null,"recorded_by"?: string | null,"reference"?: string | null,"sgst"?: number,"status"?: string,"taxable": number,"total": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "cancel_reason"?: string | null,"cgst"?: number,"created_at"?: string,"created_by"?: string | null,"customer_address"?: string | null,"customer_email"?: string | null,"customer_gstin"?: string | null,"customer_name"?: string,"customer_state"?: string,"due_date"?: string | null,"fy"?: number,"gst_rate"?: number,"id"?: string,"igst"?: number,"invoice_date"?: string,"items"?: NonNullable<Json>,"notes"?: string | null,"number"?: number,"paid_on"?: string | null,"paid_via"?: string | null,"recorded_by"?: string | null,"reference"?: string | null,"sgst"?: number,"status"?: string,"taxable"?: number,"total"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "invoices_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "invoices_recorded_by_fkey"
       columns: ["recorded_by"]
 isOneToOne: false
       referencedRelation: "profiles"

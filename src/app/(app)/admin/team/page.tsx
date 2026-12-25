@@ -32,10 +32,11 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
       <PageTitle title="Team" sub="Admins see everything. Sales (counsellor accounts) see only their own leads and unassigned ones, plus their targets and incentives; in the sales hierarchy (BDA → Team Leader → Senior Team Leader → Sales Manager → Admin) each leader also sees everyone below them and approves their discounts. Trainers see only the batches they teach: classes, attendance, materials and assignments. Content managers edit courses, blog and website text, not leads or payments. HR keeps employee records, attendance, leave and holidays. Everyone on the team checks in and applies for leave from their own My HR page." />
       <Flash ok={sp.ok} error={sp.error} />
       <form action={addManager} className="card mb-6 flex flex-wrap items-end gap-3">
-        <label className="block min-w-64 flex-1"><span className="label">Add a team member (email they registered with)</span><input className="input" name="email" type="email" required placeholder="name@example.com" /></label>
+        <label className="block min-w-64 flex-1"><span className="label">Add a team member (their email)</span><input className="input" name="email" type="email" required placeholder="name@example.com" /></label>
+        <label className="block min-w-48"><span className="label">Name (if they&apos;re new)</span><input className="input" name="full_name" maxLength={120} placeholder="For a new account" /></label>
         <label className="block"><span className="label">As</span><select className="input" name="role" defaultValue="counsellor"><option value="counsellor">Sales / counsellor (leads)</option><option value="trainer">Trainer (their batches)</option><option value="manager">Content manager</option><option value="hr">HR (attendance, leave, employee records)</option><option value="accounts">Accounts (payments, dues, expenses, refunds)</option><option value="placement">Placements (companies, openings, student applications)</option><option value="operations">Operations (departments, purchases, issues, documents)</option></select></label>
         <button className="btn">Add</button>
-        <p className="muted w-full">They need an account first: send them <b>/register</b> (or they can sign in with Google once), then add their email here.</p>
+        <p className="muted w-full">If they already have an account (a student account too), it becomes a team account. If not, one is made and they&apos;re emailed how to sign in (Google, or Forgot password).</p>
       </form>
       <div className="card mb-8 overflow-x-auto p-0"><table className="table">
         <thead><tr><th>Name</th><th>ID</th><th>Department</th><th>Role</th><th>Joined</th><th></th></tr></thead>

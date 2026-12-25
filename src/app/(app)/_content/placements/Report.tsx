@@ -3,7 +3,7 @@ import { allRows, monthLabel } from "@/lib/accounts";
 import { todayIST } from "@/lib/enquiry-query";
 import { studentPool } from "@/lib/placement-pool";
 import { lpa, median } from "@/lib/placements";
-import { Stat } from "@/components/app/ui";
+import { Stat, Downloads } from "@/components/app/ui";
 import Bars from "@/app/(app)/admin/reports/Bars";
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
@@ -58,7 +58,7 @@ export default async function PlacementReport({ csv }: { csv: string }) {
         <table className="table mt-2"><thead><tr><th>Company</th><th>Openings</th><th>Applications</th><th>Placed</th><th>Average package</th></tr></thead>
           <tbody>{byCompany.map((r) => <tr key={r.co.id}><td className="font-semibold">{r.co.name}</td><td>{r.openings}{r.open ? <span className="muted text-xs"> · {r.open} open</span> : null}</td><td>{r.applied}</td><td>{r.placed}</td><td>{r.avg ? lpa(r.avg) : "-"}</td></tr>)}</tbody></table>
         {!byCompany.length ? <p className="muted text-sm">No openings yet.</p> : null}</section>
-      <p className="text-sm"><a className="btn-ghost" href={csv}>Download every student (CSV)</a> <span className="muted text-xs">Name, contact, courses, standing, applications, offers, best package and where they were placed.</span></p>
+      <p className="text-sm"><Downloads href={csv} label="Download every student (CSV)" /> <span className="muted text-xs">Name, contact, courses, standing, applications, offers, best package and where they were placed.</span></p>
     </>
   );
 }

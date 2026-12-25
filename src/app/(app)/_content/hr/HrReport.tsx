@@ -4,7 +4,7 @@ import { todayIST } from "@/lib/enquiry-query";
 import { addDays, EXIT_RATINGS, RATINGS, SOURCES, STAGES, type Stage } from "@/lib/hr";
 import { peopleReport } from "@/lib/hr-report";
 import { RUN_STATUS } from "@/lib/payroll";
-import { Stat, Status, paise } from "@/components/app/ui";
+import { Stat, Status, paise, Downloads } from "@/components/app/ui";
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
 const shift = (m: string, n: number) => { const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
@@ -74,7 +74,7 @@ export default async function HrReport({ month, base, csv }: { month?: string; b
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
           <h2 className="font-bold text-navy">Employee performance · {monthLabel(m)}</h2>
           <nav className="flex gap-2 text-sm" aria-label="Month"><a className="btn-ghost px-3 py-1.5" href={`${base}m=${shift(m, -1)}#performance`}>← {monthLabel(shift(m, -1))}</a>
-            {m < now ? <a className="btn-ghost px-3 py-1.5" href={`${base}m=${shift(m, 1)}#performance`}>{monthLabel(shift(m, 1))} →</a> : null}<a className="btn-ghost px-3 py-1.5" href={`${csv}?m=${m}`}>CSV</a></nav>
+            {m < now ? <a className="btn-ghost px-3 py-1.5" href={`${base}m=${shift(m, 1)}#performance`}>{monthLabel(shift(m, 1))} →</a> : null}<Downloads className="btn-ghost px-3 py-1.5" href={`${csv}?m=${m}`} /></nav>
         </div>
         <table className="table mt-2"><thead><tr><th>Person</th><th>Days in · late · absent</th><th>Tasks done (90 days) · overdue</th><th>Last review</th><th>Average</th><th>Sales this month</th><th></th></tr></thead>
           <tbody>{people.map((p) => (

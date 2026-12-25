@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { requireHr } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { interviewFeedback, removeCandidate, removeInterview, saveCandidate, saveOffer, scheduleInterview, setStage } from "@/app/actions/talent";
+import { createJoinerAccount, interviewFeedback, removeCandidate, removeInterview, saveCandidate, saveOffer, scheduleInterview, setStage } from "@/app/actions/talent";
 import { MODES, RATINGS, RESULTS, SOURCES, STAFF_ROLES, STAGE_TONE, STAGES, type Stage } from "@/lib/hr";
 import { inr } from "@/lib/catalog";
 import { day, Flash, PageTitle, Status, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import Uploader from "@/components/app/Uploader";
+import { GIVABLE_ROLES } from "@/lib/team-account";
+import { ROLE_LABEL } from "@/lib/org";
 
 export const metadata: Metadata = { title: "Candidate" };
 
@@ -18,10 +20,11 @@ export default async function Candidate({ params, searchParams }: { params: Prom
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const sb = await createClient();
-  const [{ data: c }, { data: rounds }, { data: team }] = await Promise.all([
+  const [{ data: c }, { data: rounds }, { data: team }, { data: depts }] = await Promise.all([
     sb.from("candidates").select("*").eq("id", id).maybeSingle(),
     sb.from("interviews").select("*").eq("candidate_id", id).order("at"),
     sb.from("profiles").select("id, full_name, email").in("role", [...STAFF_ROLES]).eq("is_demo", false).order("full_name"),
+    sb.from("departments").select("id, name").order("sort_order"),
   ]);
   if (!c) notFound();
   const files = [c.resume_path, c.offer_letter_path].filter((x): x is string => !!x);
@@ -107,7 +110,19 @@ export default async function Candidate({ params, searchParams }: { params: Prom
           <div><Uploader bucket="staff-files" folder="hiring" name="offer_letter_path" accept="application/pdf,image/*" label={c.offer_letter_path ? "Replace offer letter" : "Offer letter"} /></div>
           <div className="sm:col-span-3"><button className="btn">Save offer</button></div>
         </form>
-        {c.stage === "joined" ? <p className="muted mt-3 text-sm">Joined. Ask them to sign up on the website with {c.email || "their email"}; an admin then sets their role on the Team page, and HR fills in their employee record and adds the offer letter under Documents.</p> : null}
+        {c.stage === "joined" ? c.profile_id ? <p className="mt-3 text-sm">Joined. <Link className="font-semibold text-brand-600 underline" href={`/hr/employees/${c.profile_id}`}>Their employee record</Link> (account made; they were emailed how to sign in).</p> : (
+          <form action={createJoinerAccount} className="mt-4 rounded-xl bg-mist p-4"><input type="hidden" name="id" value={c.id} />
+            <h3 className="font-semibold text-navy">Make their team account</h3>
+            <p className="muted text-sm">For {c.email || "their email (add it above first)"}. They get an email saying how to sign in; if they already have a student account, it becomes their team account. Admins are told.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="block"><span className="label">Role (what they can open)</span><select className="input" name="role" required defaultValue="">{[<option key="" value="" disabled>Pick one</option>, ...GIVABLE_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)]}</select></label>
+              <label className="block"><span className="label">Department</span><select className="input" name="department_id" defaultValue=""><option value="">From the role</option>{(depts ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+              <label className="block"><span className="label">Designation</span><input className="input" name="designation" maxLength={80} defaultValue={c.role} /></label>
+              <label className="block"><span className="label">Reports to</span><select className="input" name="reports_to" defaultValue=""><option value="">Set later</option>{(team ?? []).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}</select></label>
+            </div>
+            <button className="btn mt-3" disabled={!c.email}>Make the account</button>
+            <p className="muted mt-2 text-xs">Joining date: {c.joining_on ? day(c.joining_on) : "today (set it above to change)"}.</p>
+          </form>) : null}
       </section>
       <form action={removeCandidate}><input type="hidden" name="id" value={c.id} /><Confirm message={`Remove ${c.full_name} and their files? This can't be undone.`} className="text-sm text-red-600 underline">Remove candidate</Confirm></form>
     </>

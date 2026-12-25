@@ -3,7 +3,7 @@ import { myTree, requireLeads, type LeadsBase } from "@/lib/auth";
 import { lostLabel } from "@/lib/lost";
 import { createClient } from "@/lib/supabase/server";
 import { findEnquiries, todayIST, type EnquiryFilters } from "@/lib/enquiry-query";
-import { Flash, PageTitle, Status, when } from "@/components/app/ui";
+import { Flash, PageTitle, Status, when, Downloads } from "@/components/app/ui";
 import LeadBoard, { type BoardLead } from "./LeadBoard";
 import BulkBar from "./BulkBar";
 import { bulkLeads } from "@/app/actions/leads";
@@ -53,7 +53,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
           <a className={`rounded-md px-3 py-1.5 text-sm font-semibold ${board ? "bg-navy text-white" : "text-slate-600"}`} href={link("board")}>Board</a>
           <a className={`rounded-md px-3 py-1.5 text-sm font-semibold ${!board ? "bg-navy text-white" : "text-slate-600"}`} href={link("list")}>List</a>
         </div>
-        {isAdmin ? <><a className="btn-ghost" href="/admin/enquiries/import">Import CSV</a><a className="btn-ghost" href={`/admin/enquiries/export${qs ? `?${qs}` : ""}`}>Export CSV</a></> : null}
+        {isAdmin ? <><a className="btn-ghost" href="/admin/enquiries/import">Import CSV</a><Downloads href={`/admin/enquiries/export${qs ? `?${qs}` : ""}`} label="Export CSV" /></> : null}
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
       <form className="card mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" method="get">

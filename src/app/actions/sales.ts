@@ -230,7 +230,10 @@ export async function markPayout(form: FormData) {
   const user = str(form, "user_id"), month = str(form, "month"), back = `/admin/sales?month=${month}#report`;
   if (!isId(user) || !isMonth(month)) redirect("/admin/sales");
   const db = createAdminClient();
-  if (str(form, "undo") === "1") await db.from("incentive_payouts").delete().eq("user_id", user).eq("month", month);
+  if (str(form, "undo") === "1") {
+    const { data: gone } = await db.from("incentive_payouts").delete().eq("user_id", user).eq("month", month).is("expense_id", null).select("user_id");
+    if (!gone?.length) go(back, "Accounts paid this one: delete its Sales incentives expense in Accounts → Expenses to undo it.", "error");
+  }
   else await db.from("incentive_payouts").upsert({ user_id: user, month, amount: Math.max(0, Math.round(Number(str(form, "amount")))), paid_by: profile.id }, { onConflict: "user_id,month" });
   revalidatePath("/admin/sales");
   go(back, str(form, "undo") === "1" ? "Payout undone." : "Incentive marked as paid.");

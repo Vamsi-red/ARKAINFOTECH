@@ -134,3 +134,19 @@ eq(ownFile(`docs/${rid}x/a.pdf`, "docs", rid), null, "another record's folder re
 eq(ownFile(`tasks/${rid}/a.pdf`, "docs", rid), null, "another folder refused");
 eq(ownFile(`docs/${rid}/../../x`, "docs", rid), null, "no climbing out");
 console.log("operations check ok");
+
+import { invoiceNo, invoiceTotals, readItems } from "../src/lib/invoices.ts";
+const it = [{ description: "Training", sac: "999293", qty: 2, rate: 10000_00 }, { description: "Kit", sac: "", qty: 1, rate: 333_33 }];
+const loc = invoiceTotals(it, 18, "36", "36"), out = invoiceTotals(it, 18, "36", "29"), none = invoiceTotals(it, 18, "", "36");
+eq(loc.taxable, 20333_33, "taxable"); eq(loc.cgst + loc.sgst, 3660_00, "18% GST rounded to the paisa"); eq(loc.cgst, 1830_00, "half CGST"); eq(loc.igst, 0, "no IGST in-state");
+eq(out.igst, 3660_00, "IGST out of state"); eq(out.cgst + out.sgst, 0, "no CGST/SGST out of state"); eq(out.total, loc.total, "same total either way");
+eq(none.total, none.taxable, "no GST when we aren't registered");
+eq(invoiceTotals([{ description: "x", sac: "", qty: 1, rate: 1_01 }], 18, "36", "36").cgst + invoiceTotals([{ description: "x", sac: "", qty: 1, rate: 1_01 }], 18, "36", "36").sgst, 18, "odd GST split keeps every paisa");
+eq(invoiceNo(2026, 7), "ARKA/26-27/0007", "number"); eq(invoiceNo(2099, 12345), "ARKA/99-00/12345", "century wrap");
+const form = (o: Record<string, string>) => (k: string) => o[k] ?? "";
+eq(readItems(form({})), "Add at least one line.", "empty form");
+eq(readItems(form({ rate_2: "500" })), "Line 2 needs a description.", "rate without description");
+eq(readItems(form({ item_1: "x", rate_1: "0" })), "Line 1: enter the rate in ₹ (before GST).", "zero rate");
+eq(readItems(form({ item_1: "x", rate_1: "5", qty_1: "-1" })), "Line 1: the quantity must be more than 0.", "negative quantity");
+eq(JSON.stringify(readItems(form({ item_3: "Workshop", rate_3: "₹1,500.50", sac_3: "99 92" }))), JSON.stringify([{ description: "Workshop", sac: "9992", qty: 1, rate: 1500_50 }]), "rupees to paise, qty 1 by default, blank lines skipped");
+console.log("invoices check ok");

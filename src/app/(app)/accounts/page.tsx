@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { accountsSettings, allRows, financeYear, fyLabel, fyOf, monthLabel, type MonthRow } from "@/lib/accounts";
 import { saveAccountsSettings } from "@/app/actions/accounts";
-import { Flash, PageTitle, Stat, paise } from "@/components/app/ui";
+import { Flash, PageTitle, Stat, paise, Downloads } from "@/components/app/ui";
 
 export const metadata: Metadata = { title: "Accounts" };
 
@@ -50,7 +50,7 @@ export default async function AccountsHome({ searchParams }: { searchParams: Pro
       <PageTitle title="Accounts" sub={`${fyLabel(fy)} (April to March). Money counted on the day it was paid.`}>
         <form method="get" className="flex gap-2"><select className="input !w-auto" name="fy" defaultValue={fy} aria-label="Financial year">
           {Array.from({ length: 6 }, (_, i) => current - i).map((y) => <option key={y} value={y}>{fyLabel(y)}</option>)}</select><button className="btn-ghost">Show</button></form>
-        <a className="btn-ghost" href={`/accounts/export?kind=summary&fy=${fy}`}>Export (CSV)</a>
+        <Downloads href={`/accounts/export?kind=summary&fy=${fy}`} label="Export (CSV)" />
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
 

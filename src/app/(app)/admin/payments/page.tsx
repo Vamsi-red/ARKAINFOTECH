@@ -3,7 +3,7 @@ import { siteUrl } from "@/lib/email";
 import type { Metadata } from "next";
 import { requireFinance } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PageTitle, Stat, Status, paise, when } from "@/components/app/ui";
+import { PageTitle, Stat, Status, paise, when, Downloads } from "@/components/app/ui";
 import WhatsAppPicker from "@/components/app/WhatsAppPicker";
 import { messageContext } from "@/lib/messaging";
 
@@ -36,7 +36,7 @@ export default async function AdminPayments({ searchParams }: { searchParams: Pr
   const msg = await messageContext();
   return (
     <>
-      <PageTitle title="Payments" sub="Every Razorpay order and its result."><a className="btn-ghost" href={`/admin/payments/export${qs ? `?${qs}` : ""}`}>Export CSV</a></PageTitle>
+      <PageTitle title="Payments" sub="Every Razorpay order and its result."><div className="flex gap-2"><Downloads href={`/admin/payments/export${qs ? `?${qs}` : ""}`} label="Export CSV" /></div></PageTitle>
       {followUp.length ? (
         <section className="card mb-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Follow up today: tried to pay but didn&apos;t <span className="pill ml-1 bg-orange-50 text-orange-700">{followUp.length}</span></h2>
           <p className="muted px-5 text-sm">Failed payments and checkouts left open in the last 30 days, with no payment for that course since. These are your warmest leads.</p>

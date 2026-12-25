@@ -13,6 +13,8 @@ import Uploader from "@/components/app/Uploader";
 import LeaveRequest from "../hr/LeaveRequest";
 import { Alerts, Meetings, Projects, Reports, Team, type Ctx } from "./Ops";
 import { MyActivity, Performance } from "./Mine";
+import { MyCalendar } from "./MyCalendar";
+import { DeptWorkspace } from "../DeptWorkspace";
 import { Documents, Requests } from "./Requests";
 import type { Tables } from "@/lib/database.types";
 
@@ -25,15 +27,16 @@ export default async function MyWork({ sp }: { sp: Sp }) {
   const { user, profile } = await requireStaff();
   const sb = await createClient(), db = createAdminClient();
   const isAdmin = profile.role === "admin", here = workFor(profile.role), today = todayIST();
-  const [{ data: people }, { data: reportsData }, { count: unread }] = await Promise.all([
+  const [{ data: people }, { data: reportsData }, { count: unread }, { data: heads }] = await Promise.all([
     sb.from("profiles").select("id, full_name, email, role").in("role", [...STAFF_ROLES]).eq("is_demo", false).order("full_name"),
     isAdmin ? Promise.resolve({ data: null }) : sb.rpc("my_reports"),
     sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+    db.from("departments").select("id, name").eq("head_id", user.id).order("sort_order"),
   ]);
   const team = people ?? [], reports = reportsData ?? [];
   const name = (id: string | null) => { const p = team.find((x) => x.id === id); return p ? p.full_name || p.email || "-" : "someone"; };
   const ctx: Ctx = { me: user.id, profile, role: profile.role, isAdmin, reports, team, name, here, today, sb, db };
-  const tabs: [string, string][] = [["tasks", "Tasks"], ["reports", "Daily report"], ...(isAdmin || profile.role === "operations" || reports.length ? [["team", "Team"] as [string, string]] : []), ["meetings", "Meetings"], ["projects", "Projects"], ["requests", "Requests"], ["documents", "Documents"],
+  const tabs: [string, string][] = [["tasks", "Tasks"], ["reports", "Daily report"], ...(isAdmin || profile.role === "operations" || reports.length ? [["team", "Team"] as [string, string]] : []), ["calendar", "Calendar"], ["meetings", "Meetings"], ["projects", "Projects"], ...(heads?.length ? [["department", heads.length > 1 ? "My departments" : "My department"] as [string, string]] : []), ["requests", "Requests"], ["documents", "Documents"],
     ...(isAdmin ? [] : [["performance", "My performance"] as [string, string]]), ["activity", "Activity"], ["alerts", unread ? `Notifications (${unread})` : "Notifications"]];
   const tab = tabs.some(([k]) => k === sp.tab) ? sp.tab! : "tasks";
   return (
@@ -44,7 +47,7 @@ export default async function MyWork({ sp }: { sp: Sp }) {
           className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${tab === k ? "border-navy text-navy" : "border-transparent text-slate-500 hover:text-navy"}`}>{l}</Link>)}
       </nav>
       <Flash ok={sp.ok} error={sp.error} />
-      {tab === "reports" ? <Reports c={ctx} day={sp.day} /> : tab === "team" ? <Team c={ctx} day={sp.day} /> : tab === "meetings" ? <Meetings c={ctx} />
+      {tab === "calendar" ? <MyCalendar c={ctx} month={sp.m} /> : tab === "department" ? <MyDepartment heads={heads!} pick={sp.day} here={here} /> : tab === "reports" ? <Reports c={ctx} day={sp.day} /> : tab === "team" ? <Team c={ctx} day={sp.day} /> : tab === "meetings" ? <Meetings c={ctx} />
         : tab === "projects" ? <Projects c={ctx} /> : tab === "performance" ? <Performance c={ctx} month={sp.m} /> : tab === "activity" ? <MyActivity c={ctx} who={sp.who} before={sp.before} /> : tab === "requests" ? <Requests c={ctx} /> : tab === "documents" ? <Documents c={ctx} /> : tab === "alerts" ? <Alerts c={ctx} unread={unread ?? 0} /> : <Tasks c={ctx} project={sp.project} />}
     </>
   );
@@ -224,4 +227,13 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
       </div>
     </>
   );
+}
+
+// A department head's own department (or departments), as Operations sees it.
+function MyDepartment({ heads, pick, here }: { heads: { id: string; name: string }[]; pick?: string; here: string }) {
+  const d = heads.find((h) => h.id === pick) ?? heads[0];
+  return <>
+    {heads.length > 1 ? <nav className="mb-4 flex flex-wrap gap-2 text-sm">{heads.map((h) => <Link key={h.id} href={`${here}?tab=department&day=${h.id}`} className={`rounded-full px-3 py-1.5 font-semibold ${h.id === d.id ? "bg-navy text-white" : "bg-white text-navy ring-1 ring-line"}`}>{h.name}</Link>)}</nav> : null}
+    <DeptWorkspace id={d.id} back={`${here}?tab=department${heads.length > 1 ? `&day=${d.id}` : ""}`} ops={false} work={here} />
+  </>;
 }

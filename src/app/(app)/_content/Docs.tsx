@@ -29,7 +29,7 @@ export async function DocList({ docs, canEdit, back, depts = [], empty }: { docs
 }
 
 // Add a document: for the whole team or a department, or (with companyId) for one company.
-export function DocForm({ back, depts = [], dept, companyId }: { back: string; depts?: { id: string; name: string }[]; dept?: string; companyId?: string }) {
+export function DocForm({ back, depts = [], dept, companyId, deptOnly }: { back: string; depts?: { id: string; name: string }[]; dept?: string; companyId?: string; deptOnly?: boolean }) {
   const id = crypto.randomUUID();
   return (
     <form action={saveDocument} className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
@@ -38,7 +38,7 @@ export function DocForm({ back, depts = [], dept, companyId }: { back: string; d
       <label className="block"><span className="label">Title</span><input className="input" name="title" required maxLength={160} placeholder={companyId ? "e.g. MoU 2027, Job description" : "e.g. Leave policy 2027"} /></label>
       {companyId ? null : <>
         <label className="block"><span className="label">Kind</span><select className="input" name="category" defaultValue="policy">{Object.entries(DOC_CATEGORY).filter(([k]) => k !== "company").map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label className="block"><span className="label">Who sees it</span><select className="input" name="department_id" defaultValue={dept ?? ""}><option value="">Everyone on the team</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name} only</option>)}</select></label>
+        {deptOnly ? <input type="hidden" name="department_id" value={dept} /> : <label className="block"><span className="label">Who sees it</span><select className="input" name="department_id" defaultValue={dept ?? ""}><option value="">Everyone on the team</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name} only</option>)}</select></label>}
       </>}
       <label className="block"><span className="label">Note (optional)</span><input className="input" name="description" maxLength={500} placeholder="What it's for, which version" /></label>
       <div className="sm:col-span-2"><Uploader bucket="work-files" folder={`docs/${id}`} name="path" accept={ACCEPT} label="File (up to 20 MB)" /></div>

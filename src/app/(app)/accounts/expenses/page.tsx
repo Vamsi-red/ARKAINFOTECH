@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { EXPENSE_CATEGORIES, EXPENSE_STATUS, PAY_METHODS, monthLabel, nextMonthStart } from "@/lib/accounts";
 import { decideExpense, deleteExpense, payExpense, saveExpense } from "@/app/actions/accounts";
-import { Flash, PageTitle, Stat, Status, paise } from "@/components/app/ui";
+import { Flash, PageTitle, Stat, Status, paise, Downloads } from "@/components/app/ui";
 import Uploader from "@/components/app/Uploader";
 import Confirm from "@/components/app/Confirm";
 import type { Tables } from "@/lib/database.types";
@@ -41,7 +41,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageTitle title="Expenses" sub="Bills, vendor and trainer payments, salaries, and claims from the team."><a className="btn-ghost" href={`/accounts/export?kind=expenses&month=${month}`}>Export {monthLabel(month)} (CSV)</a></PageTitle>
+      <PageTitle title="Expenses" sub="Bills, vendor and trainer payments, salaries, and claims from the team."><div className="flex gap-2"><Downloads href={`/accounts/export?kind=expenses&month=${month}`} label={`Export ${monthLabel(month)} (CSV)`} /></div></PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
 
       {claims.length ? <section id="claims" className="card mb-6 scroll-mt-6 overflow-x-auto border-l-4 border-blue-400 p-0">

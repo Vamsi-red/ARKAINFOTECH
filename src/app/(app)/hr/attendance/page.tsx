@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/enquiry-query";
 import { saveAttendance } from "@/app/actions/hr";
 import { addDays, attendanceMonth, fmtHours, hrSettings, isDay, isEarly, isLate, istClock, istTime, niceDay, STAFF_ROLES, weekday, workedHours, distance } from "@/lib/hr";
-import { Flash, PageTitle } from "@/components/app/ui";
+import { Flash, PageTitle, Downloads } from "@/components/app/ui";
 
 export const metadata: Metadata = { title: "Attendance" };
 const TONE = { Present: "bg-emerald-50 text-emerald-700", Late: "bg-amber-50 text-amber-800", "On leave": "bg-violet-50 text-violet-700", Absent: "bg-red-50 text-red-700" } as Record<string, string>;
@@ -70,7 +70,7 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
           <h2 className="font-bold text-navy">Month: {new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}</h2>
           <Link className="text-sm text-brand-600 underline" href={`/hr/attendance?day=${day}&month=${prevMonth}`}>← {prevMonth}</Link>
           {nextMonth <= today.slice(0, 7) ? <Link className="text-sm text-brand-600 underline" href={`/hr/attendance?day=${day}&month=${nextMonth}`}>{nextMonth} →</Link> : null}
-          <a className="btn-ghost !h-9 ml-auto" href={`/hr/attendance/export?month=${month}`}>Download CSV</a>
+          <span className="ml-auto flex gap-2"><Downloads className="btn-ghost !h-9" href={`/hr/attendance/export?month=${month}`} label="Download CSV" /></span>
         </div>
         <table className="table"><thead><tr><th>Name</th><th>Department</th><th>Present</th><th>Late</th><th>Left early</th><th>From home</th><th>Leave</th><th>Absent</th></tr></thead>
           <tbody>{summary.map((r) => <tr key={r.id}><td className="font-semibold">{r.name}<p className="muted text-xs font-normal">{r.code}</p></td><td>{r.dept || "-"}</td><td>{r.present}</td><td>{r.late}</td><td>{r.early}</td><td>{r.wfh}</td><td>{r.leave}</td>

@@ -2,7 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { below, forecastFor, getRules, LEVELS, periodOf, periodOptions, periodStats, rank, SOURCES } from "@/lib/sales-team";
 import { allRows } from "@/lib/accounts";
 import { decideLink, markPayout, saveRules, saveTargets } from "@/app/actions/sales";
-import { Flash, PageTitle, Stat, paise } from "@/components/app/ui";
+import { Flash, PageTitle, Stat, paise, Downloads } from "@/components/app/ui";
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
 // change on the period before: "+12%", "−8%"
@@ -47,7 +47,7 @@ export default async function SalesReport({ admin, sp, tree = null }: { admin: b
     <>
       <PageTitle title={admin ? "Sales team" : "Team"} sub={`${label} · collections are before GST`}>
         <form method="get" className="flex gap-2"><select className="input" name="period" defaultValue={p.key} aria-label="Period">{periodOptions().map(([g, opts]) => <optgroup key={g} label={g}>{opts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</optgroup>)}</select><button className="btn-ghost">Show</button></form>
-        {admin ? <a className="btn-ghost" href={`/admin/sales/export?period=${p.key}`}>Export CSV</a> : null}
+        {admin ? <Downloads href={`/admin/sales/export?period=${p.key}`} label="Export CSV" /> : null}
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
 

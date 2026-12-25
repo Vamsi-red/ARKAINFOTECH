@@ -142,7 +142,7 @@ export async function addMaterial(form: FormData) {
   const { data: b } = await sb.from("batches").select("course_id").eq("id", batch).single();
   const title = str(form, "title").slice(0, 160), url = https(str(form, "url")), body = str(form, "body").slice(0, 4000);
   if (!title || (!url && !body)) go(base, batch, "materials", "Give it a title and a link (https://…) or a note.", "error");
-  const { error } = await sb.from("course_resources").insert({ course_id: b!.course_id, batch_id: batch, title, kind: url ? (/youtu|vimeo|drive\.google.*video|\.mp4/i.test(url) ? "video" : "link") : "note", url, body: body || null, sort_order: 0 });
+  const { error } = await sb.from("course_resources").insert({ course_id: b!.course_id, batch_id: batch, title, kind: url ? (/youtu|vimeo|drive\.google.*video|\.mp4/i.test(url) ? "video" : "link") : "note", url, body: body || null, module: str(form, "module").slice(0, 120) || null, sort_order: 0 });
   if (error) go(base, batch, "materials", error.message, "error");
   go(base, batch, "materials", "Material added. Students in this batch can see it now.");
 }
@@ -172,17 +172,18 @@ export async function deleteAssignment(form: FormData) {
 export async function reviewSubmission(form: FormData) {
   const batch = str(form, "batch_id"), id = str(form, "id");
   const { base, profile } = await requireBatchWrite(batch);
-  const status = str(form, "status") === "approved" ? "approved" : "changes";
+  const status = (["approved", "reviewing"] as const).find((v) => v === str(form, "status")) ?? "changes";
   const db = createAdminClient();
   const { data: sub } = await db.from("submissions").select("id, student_id, assignments!inner(batch_id, title), profiles!submissions_student_id_fkey(full_name, email)").eq("id", id).eq("assignments.batch_id", batch).maybeSingle();
   if (!sub) go(base, batch, "assignments", "Submission not found.", "error");
   const feedback = str(form, "feedback").slice(0, 2000) || null;
   await db.from("submissions").update({ status, feedback, grade: str(form, "grade").slice(0, 20) || null, reviewed_by: profile.id, reviewed_at: new Date().toISOString() }).eq("id", id);
-  await sendEmail(sub!.profiles?.email ?? "", `${status === "approved" ? "Approved" : "Changes requested"}: ${sub!.assignments.title}`, [
+  if (status === "reviewing") go(base, batch, "assignments", "Marked under review. The student sees it.");
+  await sendEmail(sub!.profiles?.email ?? "", `${status === "approved" ? "Approved" : "Needs improvement"}: ${sub!.assignments.title}`, [
     `Hi ${sub!.profiles?.full_name || "there"},`, status === "approved" ? `Your work on “${sub!.assignments.title}” was approved. Well done!` : `Your trainer asked for some changes on “${sub!.assignments.title}”.`,
     ...(feedback ? [`Feedback: ${feedback}`] : []),
   ], { label: "Open my course", url: `${siteUrl()}/portal` });
-  go(base, batch, "assignments", status === "approved" ? "Approved." : "Sent back for changes.");
+  go(base, batch, "assignments", status === "approved" ? "Approved." : "Marked as needs improvement. The student is emailed.");
 }
 
 /* ---------- students ---------- */
@@ -190,15 +191,19 @@ export async function reviewSubmission(form: FormData) {
 export async function submitWork(form: FormData) {
   const { profile } = await requireStudent("/portal");
   const id = str(form, "assignment_id"), back = str(form, "back").startsWith("/portal/courses/") ? str(form, "back") : "/portal";
-  const url = https(str(form, "url"));
-  if (!isId(id) || !url) redirect(`${back}?error=${encodeURIComponent("Paste the full link to your work, starting with https:// (e.g. your GitHub repo).")}#assignments`);
+  const url = https(str(form, "url")), file = str(form, "file_path");
+  if (str(form, "url") && !url) redirect(`${back}?error=${encodeURIComponent("Links start with https:// (e.g. your GitHub repo).")}#assignments`);
+  if (file && (!file.startsWith(`${profile.id}/${id}/`) || file.includes(".."))) redirect(`${back}?error=${encodeURIComponent("Upload the file again.")}#assignments`);
   const sb = await createClient();
   const { data: a } = await sb.from("assignments").select("id, batch_id, title").eq("id", id).maybeSingle(); // RLS: only their batch
   if (!a) redirect(`${back}?error=${encodeURIComponent("That assignment isn't in your batch.")}#assignments`);
   const db = createAdminClient();
-  const { data: cur } = await db.from("submissions").select("status").eq("assignment_id", id).eq("student_id", profile.id).maybeSingle();
+  const { data: cur } = await db.from("submissions").select("status, file_path").eq("assignment_id", id).eq("student_id", profile.id).maybeSingle();
   if (cur?.status === "approved") redirect(`${back}?error=${encodeURIComponent("This one is already approved.")}#assignments`);
-  await db.from("submissions").upsert({ assignment_id: id, student_id: profile.id, url, note: str(form, "note").slice(0, 1000) || null, status: "submitted", submitted_at: new Date().toISOString() }, { onConflict: "assignment_id,student_id" });
+  const file_path = file || cur?.file_path || null; // no new file: keep the one sent before
+  if (!url && !file_path) redirect(`${back}?error=${encodeURIComponent("Add a link to your work or upload a file (wait for “Uploaded”).")}#assignments`);
+  await db.from("submissions").upsert({ assignment_id: id, student_id: profile.id, url, file_path, note: str(form, "note").slice(0, 1000) || null, status: "submitted", submitted_at: new Date().toISOString() }, { onConflict: "assignment_id,student_id" });
+  if (file && cur?.file_path && cur.file_path !== file) await db.storage.from("submission-files").remove([cur.file_path]);
   revalidatePath(back);
   redirect(`${back}?ok=${encodeURIComponent("Submitted. Your trainer will review it.")}#assignments`);
 }

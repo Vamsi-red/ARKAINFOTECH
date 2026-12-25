@@ -166,8 +166,8 @@ export async function addResource(form: FormData) {
   if (!["link", "video", "file", "note"].includes(kind)) back(here, "Pick a resource type", "error");
   const url = str(form, "url");
   if (!httpUrl.safeParse(url).success) back(here, "Links must start with https://", "error");
-  const row: { course_id: string; title: string; kind: string; url: string | null; body: string | null; file_path?: string; sort_order: number } =
-    { course_id: courseId, title, kind, url: url || null, body: str(form, "body") || null, sort_order: Number(str(form, "sort_order")) || 0 };
+  const row: { course_id: string; title: string; kind: string; url: string | null; body: string | null; module: string | null; file_path?: string; sort_order: number } =
+    { course_id: courseId, title, kind, url: url || null, body: str(form, "body") || null, module: str(form, "module").slice(0, 120) || null, sort_order: Number(str(form, "sort_order")) || 0 };
   if (kind === "file") {
     const path = str(form, "file_path");
     if (!path || !path.startsWith(`${courseId}/`) || path.includes("..")) back(here, "Upload a file first (wait for “Uploaded”)", "error");
@@ -178,6 +178,16 @@ export async function addResource(form: FormData) {
   const { error } = await sb.from("course_resources").insert(row);
   if (error) back(here, error.message, "error");
   back(here, "Resource added.");
+}
+
+// A resource's module and place in the list (students see lessons grouped by module, in this order).
+export async function updateResource(form: FormData) {
+  await requireEditorWrite();
+  const courseId = str(form, "course_id"), here = `${area(form)}/courses/${courseId}#resources`;
+  const order = Number(str(form, "sort_order"));
+  const { error } = await (await createClient()).from("course_resources").update({ module: str(form, "module").slice(0, 120) || null, sort_order: Number.isInteger(order) ? order : 0 })
+    .eq("id", str(form, "id")).eq("course_id", courseId);
+  back(here, error ? error.message : "Saved.", error ? "error" : "ok");
 }
 
 export async function deleteResource(form: FormData) {

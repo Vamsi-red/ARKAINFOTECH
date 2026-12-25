@@ -10,6 +10,7 @@ import { completeEnrolments, undoCompletion } from "@/app/actions/completion";
 import { addAssignment, addMaterial, addSessions, cancelClass, deleteAssignment, deleteBatchAnnouncement, deleteMaterial, deleteSession, postBatchAnnouncement, reviewSubmission, saveAttendance, saveGroupLink, startClass, updateSession } from "@/app/actions/teaching";
 import { classMark, START_EARLY_MIN } from "@/lib/classes";
 import { TICKET_STATUS } from "@/lib/support";
+import { WORK_STATUS } from "@/lib/lms-core";
 import { Flash, PageTitle, paise } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import { firstName, waLink, waNumber } from "@/lib/templates";
@@ -199,7 +200,10 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
   }
 
   if (tab === "materials") {
-    const { data: mats } = await sb.from("course_resources").select("*").eq("batch_id", id).order("created_at", { ascending: false });
+    const [{ data: mats }, { data: mods }] = await Promise.all([
+      sb.from("course_resources").select("*").eq("batch_id", id).order("created_at", { ascending: false }),
+      createAdminClient().from("course_resources").select("module").eq("course_id", b.course_id).not("module", "is", null),
+    ]);
     body = (
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <section className="card"><h2 className="mb-2 font-bold text-navy">This batch&apos;s materials</h2>
@@ -214,6 +218,8 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
           <label className="block"><span className="label">Title</span><input className="input" name="title" required placeholder="e.g. Week 2 recording, Sales dataset" /></label>
           <label className="block"><span className="label">Link</span><input className="input" type="url" name="url" placeholder="https://drive.google.com/… or YouTube (unlisted)" /></label>
           <label className="block"><span className="label">Or a note</span><textarea className="input min-h-20" name="body" placeholder="Text students should read" /></label>
+          <label className="block"><span className="label">Module (optional)</span><input className="input" name="module" list="modules" maxLength={120} placeholder="Groups videos in the lesson list" />
+            <datalist id="modules">{[...new Set((mods ?? []).map((m) => m.module))].map((m) => <option key={m} value={m!} />)}</datalist></label>
           <button className="btn">Add</button>
         </form>
       </div>
@@ -223,10 +229,12 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
   if (tab === "assignments") {
     const { data: tasks } = await sb.from("assignments").select("*").eq("batch_id", id).order("created_at");
     const { data: subs } = tasks?.length ? await sb.from("submissions").select("*").in("assignment_id", tasks.map((t) => t.id)) : { data: [] };
+    const files = (subs ?? []).filter((x) => x.file_path).map((x) => x.file_path!);
+    const fileLinks = files.length ? (await sb.storage.from("submission-files").createSignedUrls(files, 3600)).data ?? [] : [];
     body = (
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <div className="space-y-4">{(tasks ?? []).map((t) => {
-          const mine = (subs ?? []).filter((s) => s.assignment_id === t.id), waiting = mine.filter((s) => s.status === "submitted").length;
+          const mine = (subs ?? []).filter((s) => s.assignment_id === t.id), waiting = mine.filter((s) => s.status === "submitted" || s.status === "reviewing").length;
           return (
             <details key={t.id} className="card" open={waiting > 0}>
               <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span className="font-bold text-navy">{t.title}</span>
@@ -237,21 +245,24 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
                 return (
                   <li key={r.student_id} className="py-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2"><b>{r.profiles?.full_name || r.profiles?.email}</b>
-                      {s ? <span className={`pill ${s.status === "approved" ? "bg-emerald-50 text-emerald-700" : s.status === "changes" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>{s.status === "approved" ? "Approved" : s.status === "changes" ? "Changes asked" : "Waiting for review"}</span> : <span className="pill bg-mist text-slate-500">Not submitted</span>}</div>
+                      {s ? <span className={`pill ${WORK_STATUS[s.status]?.cls}`}>{WORK_STATUS[s.status]?.label}</span> : <span className="pill bg-mist text-slate-500">Not started</span>}</div>
                     {s ? <>
-                      <a className="mt-1 block break-all text-brand-600 underline" href={s.url} target="_blank" rel="noopener">{s.url}</a>{s.note ? <p className="muted">“{s.note}”</p> : null}
-                      <form action={reviewSubmission} className="mt-2 grid gap-2 sm:grid-cols-[1fr_6rem_auto_auto]">{bid}<input type="hidden" name="id" value={s.id} />
+                      {s.url ? <a className="mt-1 block break-all text-brand-600 underline" href={s.url} target="_blank" rel="noopener">{s.url}</a> : null}
+                      {s.file_path ? <a className="mt-1 block text-brand-600 underline" href={fileLinks.find((f) => f.path === s.file_path)?.signedUrl ?? undefined} target="_blank" rel="noopener">📎 {s.file_path.split("/").at(-1)!.replace(/^\d+-/, "")}</a> : null}
+                      {s.note ? <p className="muted">“{s.note}”</p> : null}
+                      <form action={reviewSubmission} className="mt-2 grid gap-2 sm:grid-cols-[1fr_6rem_auto_auto_auto]">{bid}<input type="hidden" name="id" value={s.id} />
                         <input className="input !h-9" name="feedback" defaultValue={s.feedback ?? ""} placeholder="Feedback for the student" aria-label="Feedback" />
-                        <input className="input !h-9" name="grade" defaultValue={s.grade ?? ""} placeholder="Grade" aria-label="Grade" maxLength={20} />
+                        <input className="input !h-9" name="grade" defaultValue={s.grade ?? ""} placeholder="Marks, e.g. 8/10" aria-label="Marks or grade" maxLength={20} />
                         <button name="status" value="approved" className="btn !py-1.5">Approve</button>
-                        <button name="status" value="changes" className="btn-ghost !py-1.5">Ask changes</button>
+                        <button name="status" value="changes" className="btn-ghost !py-1.5">Needs improvement</button>
+                        {s.status === "submitted" ? <button name="status" value="reviewing" className="text-xs underline">Under review</button> : null}
                       </form></> : null}
                   </li>);
               })}</ul>
               <form action={deleteAssignment} className="mt-2">{bid}<input type="hidden" name="id" value={t.id} /><Confirm message={`Delete “${t.title}” and all its submissions?`} className="text-xs text-red-600 underline">Delete assignment</Confirm></form>
             </details>
           );
-        })}{!tasks?.length ? <p className="muted card">No assignments yet. Students submit a link (e.g. GitHub) and you approve it or ask for changes.</p> : null}</div>
+        })}{!tasks?.length ? <p className="muted card">No assignments yet. Students submit a link (e.g. GitHub) or a file, and you approve it or say what to improve.</p> : null}</div>
         <form action={addAssignment} className="card h-fit space-y-3">{bid}
           <h2 className="font-bold text-navy">New assignment or project</h2>
           <label className="block"><span className="label">Title</span><input className="input" name="title" required placeholder="e.g. CI/CD pipeline project" /></label>

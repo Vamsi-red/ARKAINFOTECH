@@ -1,0 +1,115 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { addNote, deleteNote, lessonEnded } from "@/app/actions/student";
+import { clock } from "@/lib/lms-core";
+
+type Note = { id: string; body: string; at_second: number | null };
+type Track = { courseId: string; slug: string; lesson: string };
+const YT = ["https://www.youtube-nocookie.com", "https://www.youtube.com"], VIMEO = "https://player.vimeo.com";
+
+// The video, plus what the page can't do on the server: start where they left off, report where they are every minute
+// (for resuming and learning time), mark the lesson watched when the video ends and count down to the next one,
+// and notes at the current second. Uploaded videos, YouTube and Vimeo report their position; other embeds just play.
+export default function LessonPlayer({ kind, src, title, start, next, track, notes, children }: {
+  kind: "iframe" | "video"; src: string; title: string; start: number; next: string | null; track: Track | null; notes: Note[];
+  children: React.ReactNode; // the lesson's title and buttons, between the video and the notes
+}) {
+  const frame = useRef<HTMLIFrameElement>(null), video = useRef<HTMLVideoElement>(null);
+  const pos = useRef(start), endedOnce = useRef(false);
+  const [now, setNow] = useState(start), [count, setCount] = useState<number | null>(null);
+  const yt = kind === "iframe" && YT.some((o) => src.startsWith(o)), vimeo = kind === "iframe" && src.startsWith(VIMEO);
+  // fixed when the lesson opens: saving a note or a tick re-renders the page with a fresh signed link and position, which mustn't restart the video
+  const [url] = useState(() => yt ? `${src}&enablejsapi=1${start ? `&start=${start}` : ""}` : vimeo && start ? `${src}#t=${start}s` : src);
+  const at = (s: number) => { pos.current = s; setNow(Math.floor(s)); };
+  const post = (msg: object, origin: string) => frame.current?.contentWindow?.postMessage(JSON.stringify(msg), origin);
+
+  function ended() {
+    if (endedOnce.current) return;
+    endedOnce.current = true;
+    if (track) lessonEnded(track.courseId, track.slug, track.lesson).catch(() => {});
+    if (next) setCount(5);
+  }
+  function seek(s: number) {
+    if (video.current) { video.current.currentTime = s; video.current.play().catch(() => {}); }
+    else if (yt) post({ event: "command", func: "seekTo", args: [s, true], id: 1, channel: "widget" }, "*");
+    else if (vimeo) post({ method: "setCurrentTime", value: s }, VIMEO);
+    at(s);
+  }
+
+  // YouTube and Vimeo tell the page where the video is through messages, once asked to.
+  useEffect(() => {
+    if (!yt && !vimeo) return;
+    let heard = false, tries = 0;
+    const ask = () => {
+      if (yt) post({ event: "listening", id: 1, channel: "widget" }, "*");
+      else { post({ method: "addEventListener", value: "timeupdate" }, VIMEO); post({ method: "addEventListener", value: "ended" }, VIMEO); }
+    };
+    const timer = setInterval(() => { if (heard || ++tries > 20) clearInterval(timer); else ask(); }, 500);
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== frame.current?.contentWindow || (!YT.includes(e.origin) && e.origin !== VIMEO)) return;
+      let d: { event?: string; info?: { currentTime?: number; playerState?: number } | number; data?: { seconds?: number } };
+      try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
+      heard = true;
+      if (d.event === "ready") ask(); // Vimeo: listen once it's ready
+      if (typeof d.info === "object" && d.info) { if (typeof d.info.currentTime === "number") at(d.info.currentTime); if (d.info.playerState === 0) ended(); }
+      if (d.event === "onStateChange" && d.info === 0) ended();
+      if (d.event === "timeupdate" && typeof d.data?.seconds === "number") at(d.data.seconds);
+      if (d.event === "ended") ended();
+    };
+    addEventListener("message", onMessage);
+    return () => { clearInterval(timer); removeEventListener("message", onMessage); };
+  }, [yt, vimeo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Report on opening, every minute while the page is in front, when it comes back to the front, when it goes to the back and on leaving.
+  useEffect(() => {
+    if (!track) return;
+    const tick = (open: boolean) => { // keepalive: still sent when the page is being left
+      fetch("/api/lesson-tick", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ course: track.courseId, lesson: track.lesson, position: pos.current, open }) }).catch(() => {});
+    };
+    tick(true);
+    const timer = setInterval(() => { if (document.visibilityState === "visible") tick(false); }, 60_000);
+    const onVis = () => tick(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", onVis); if (document.visibilityState === "visible") tick(false); }; // leaving the lesson saves where they were
+  }, [track?.courseId, track?.lesson]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (count === null || !next) return;
+    if (count <= 0) { location.href = next; return; }
+    const t = setTimeout(() => setCount(count - 1), 1000);
+    return () => clearTimeout(t);
+  }, [count, next]);
+
+  return (
+    <>
+      <div className="relative overflow-hidden rounded-xl bg-navy">
+        {kind === "video" ? <video ref={video} className="aspect-video w-full" src={url} controls preload="metadata" controlsList="nodownload"
+            onLoadedMetadata={(e) => { const v = e.currentTarget; if (start > 3 && start < v.duration - 5) v.currentTime = start; }}
+            onTimeUpdate={(e) => at(e.currentTarget.currentTime)} onEnded={ended} />
+          : <iframe ref={frame} className="aspect-video w-full" src={url} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
+        {count !== null ? <div className="absolute inset-0 grid place-items-center bg-navy/90 text-center text-white" role="status">
+          <div><p className="text-sm text-white/70">{track ? "✓ Marked as watched" : "Lesson finished"}</p><p className="mt-1 text-lg font-bold">Next lesson in {count}…</p>
+            <div className="mt-4 flex justify-center gap-3"><a className="btn bg-white text-navy" href={next!}>Play now</a>
+              <button type="button" className="btn-ghost border-white/40 text-white" onClick={() => setCount(null)}>Stay here</button></div></div></div> : null}
+      </div>
+      {children}
+      {track ? (
+        <section id="notes" className="card mt-6 scroll-mt-6">
+          <h2 className="font-bold text-navy">My notes <span className="font-normal text-slate-500">({notes.length})</span></h2>
+          <p className="muted text-xs">Only you can see these. All your notes for this course: <a className="underline" href={`/portal/courses/${track.slug}/notes`}>My notes</a></p>
+          {notes.length ? <ul className="mt-3 space-y-2">{notes.map((n) => (
+            <li key={n.id} className="flex items-start justify-between gap-3 rounded-lg bg-mist/60 p-3 text-sm">
+              <p className="min-w-0 whitespace-pre-line">{n.at_second !== null ? <button type="button" className="mr-2 font-mono text-xs font-semibold text-brand-600 underline" onClick={() => seek(n.at_second!)} aria-label={`Play from ${clock(n.at_second)}`}>{clock(n.at_second)}</button> : null}{n.body}</p>
+              <form action={deleteNote}><input type="hidden" name="id" value={n.id} /><input type="hidden" name="slug" value={track.slug} /><input type="hidden" name="lesson" value={track.lesson} />
+                <button className="text-xs text-slate-500 underline">Delete</button></form></li>))}</ul> : null}
+          <form action={addNote} className="mt-3 space-y-2">
+            <input type="hidden" name="course_id" value={track.courseId} /><input type="hidden" name="slug" value={track.slug} /><input type="hidden" name="lesson" value={track.lesson} />
+            <input type="hidden" name="at_second" value={kind === "video" || yt || vimeo ? now : ""} />
+            <textarea className="input min-h-16" name="body" required maxLength={2000} placeholder="Write a note: a command to remember, a question for later…" aria-label="Note" />
+            <button className="btn-ghost">Add note{kind === "video" || yt || vimeo ? ` at ${clock(now)}` : ""}</button>
+          </form>
+        </section>
+      ) : null}
+    </>
+  );
+}

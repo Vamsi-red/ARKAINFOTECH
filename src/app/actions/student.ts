@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { DOC_KINDS, type DocKind } from "@/lib/support";
 import type { FormState } from "./auth";
 import { STATES } from "@/lib/invoices";
+import { LESSON_KEY } from "@/lib/lms-core";
 
 const schema = z.object({
   full_name: z.string().trim().min(2, "Please enter your full name").max(120),
@@ -102,5 +103,45 @@ export async function watchLesson(form: FormData) {
   if (get("done") === "1") await sb.from("lessons_watched").upsert({ student_id: profile.id, course_id: course, lesson }, { onConflict: "student_id,lesson", ignoreDuplicates: true });
   else await sb.from("lessons_watched").delete().eq("student_id", profile.id).eq("lesson", lesson);
   revalidatePath(`/portal/courses/${slug}`, "layout");
-  redirect(`/portal/courses/${slug}/watch?v=${key.test(next) ? next : lesson}`);
+  if (key.test(next)) redirect(`/portal/courses/${slug}/watch?v=${next}`); // otherwise the page refreshes in place, so the video keeps playing
+}
+
+/* ---------- lesson player: where they are, time spent, bookmarks, notes ---------- */
+const isUuid = (v: string) => /^[0-9a-f-]{36}$/.test(v);
+const enrolledIn = async (studentId: string, courseId: string) =>
+  !!(await createAdminClient().from("enrolments").select("id").eq("course_id", courseId).eq("student_id", studentId).eq("status", "active").maybeSingle()).data;
+
+// A video played to the end counts as watched.
+export async function lessonEnded(courseId: string, slug: string, lesson: string) {
+  const { profile } = await requireStudent();
+  if (!isUuid(courseId) || !LESSON_KEY.test(lesson)) return;
+  await (await createClient()).from("lessons_watched").upsert({ student_id: profile.id, course_id: courseId, lesson }, { onConflict: "student_id,lesson", ignoreDuplicates: true });
+  revalidatePath(`/portal/courses/${/^[a-z0-9-]+$/.test(slug) ? slug : ""}`, "layout");
+}
+
+export async function bookmarkLesson(form: FormData) {
+  const { profile } = await requireStudent();
+  const get = (k: string) => String(form.get(k) ?? "");
+  const course = get("course_id"), lesson = get("lesson"), slug = get("slug");
+  if (isUuid(course) && LESSON_KEY.test(lesson) && (await enrolledIn(profile.id, course)))
+    await createAdminClient().from("lesson_progress").upsert({ student_id: profile.id, course_id: course, lesson, bookmarked: get("on") === "1" }, { onConflict: "student_id,lesson" });
+  revalidatePath(`/portal/courses/${/^[a-z0-9-]+$/.test(slug) ? slug : ""}`, "layout"); // refreshed in place: the video keeps playing
+}
+
+export async function addNote(form: FormData) {
+  await requireStudent();
+  const get = (k: string) => String(form.get(k) ?? "").trim();
+  const course = get("course_id"), lesson = get("lesson"), slug = get("slug"), body = get("body").slice(0, 2000), at = Number(get("at_second"));
+  if (!isUuid(course) || !LESSON_KEY.test(lesson)) redirect("/portal/courses");
+  if (body) await (await createClient()).from("lesson_notes").insert({ course_id: course, lesson, body, at_second: get("at_second") !== "" && Number.isInteger(at) && at >= 0 && at <= 86400 ? at : null }); // RLS: their own, in a course they're in
+  revalidatePath(`/portal/courses/${/^[a-z0-9-]+$/.test(slug) ? slug : ""}`, "layout"); // refreshed in place: the video keeps playing
+}
+
+export async function deleteNote(form: FormData) {
+  const { profile } = await requireStudent();
+  const get = (k: string) => String(form.get(k) ?? "");
+  if (isUuid(get("id"))) await (await createClient()).from("lesson_notes").delete().eq("id", get("id")).eq("student_id", profile.id);
+  const back = get("back");
+  if (back.startsWith("/portal/courses/") && !back.includes("//")) redirect(back);
+  revalidatePath(`/portal/courses/${/^[a-z0-9-]+$/.test(get("slug")) ? get("slug") : ""}`, "layout");
 }

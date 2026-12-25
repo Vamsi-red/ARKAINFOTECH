@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { createAdminClient } from "./supabase/admin";
 import { progressOf, type Progress } from "./progress-core";
+import { lessonsOf } from "./lessons";
 
 type DB = SupabaseClient<Database>;
 export type { Progress };
@@ -16,11 +17,16 @@ export async function completionRule() {
 // Progress for every student in a batch, through whatever client the caller has (RLS decides what it may read).
 export async function batchProgress(db: DB, batchId: string, studentIds: string[], minAttendance?: number) {
   const now = new Date().toISOString();
-  const [{ data: sessions }, { data: tasks }, rule] = await Promise.all([
+  const admin = createAdminClient();
+  const [{ data: sessions }, { data: tasks }, rule, { data: batch }] = await Promise.all([
     db.from("class_sessions").select("id, starts_at").eq("batch_id", batchId).is("cancelled_at", null).order("starts_at"),
     db.from("assignments").select("id").eq("batch_id", batchId),
     minAttendance === undefined ? completionRule() : Promise.resolve({ minAttendance }),
+    admin.from("batches").select("course_id").eq("id", batchId).maybeSingle(),
   ]);
+  // the lesson list is course content (the admin client, as trainers can't read course-wide videos); who watched what goes through the caller's client
+  const keys = batch ? (await lessonsOf(admin, batch.course_id, batchId)).keys : [];
+  const { data: seen } = keys.length && studentIds.length ? await db.from("lessons_watched").select("student_id, lesson").eq("course_id", batch!.course_id).in("student_id", studentIds) : { data: [] };
   const held = (sessions ?? []).filter((s) => s.starts_at <= now).map((s) => s.id);
   const [{ data: att }, { data: subs }] = await Promise.all([
     held.length && studentIds.length ? db.from("attendance").select("session_id, student_id, present").in("session_id", held).in("student_id", studentIds) : Promise.resolve({ data: [] }),
@@ -32,8 +38,9 @@ export async function batchProgress(db: DB, batchId: string, studentIds: string[
     out.set(sid, progressOf({
       held, marked: new Set(mine.map((a) => a.session_id)), present: new Set(mine.filter((a) => a.present).map((a) => a.session_id)),
       assignments: (tasks ?? []).map((t) => t.id),
-      subs: new Map((subs ?? []).filter((s) => s.student_id === sid).map((s) => [s.assignment_id, s.status as "submitted" | "approved" | "changes"])),
+      subs: new Map((subs ?? []).filter((s) => s.student_id === sid).map((s) => [s.assignment_id, s.status])),
       minAttendance: rule.minAttendance,
+      lessons: { watched: keys.filter((k) => (seen ?? []).some((w) => w.student_id === sid && w.lesson === k)).length, total: keys.length },
     }));
   }
   return { progress: out, minAttendance: rule.minAttendance, held: held.length };

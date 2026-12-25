@@ -4,7 +4,7 @@ import { has } from "@/lib/roles";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const { profile } = await requireStudent();
-  const nav: [string, string][] = [["/portal", "Dashboard"], ["/portal/courses", "My courses"], ["/portal/browse", "Browse courses"], ["/portal/career", "Career"], ["/portal/payments", "Payments"], ["/portal/support", "Help & support"], ["/portal/profile", "Profile"]];
+  const nav: [string, string][] = [["/portal", "Dashboard"], ["/portal/courses", "My courses"], ["/portal/progress", "My progress"], ["/portal/browse", "Browse courses"], ["/portal/career", "Career"], ["/portal/payments", "Payments"], ["/portal/support", "Help & support"], ["/portal/profile", "Profile"]];
   if (profile.role === "admin") nav.push(["/admin", "Admin dashboard"]);
   if (has(profile, "manager")) nav.push(["/manager", "Manager portal"]);
   return (

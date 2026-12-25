@@ -28,6 +28,8 @@ export async function createAssessment(form: FormData) {
   const mode = str(form, "mode") === "offline" ? "offline" : "online";
   const title = str(form, "title").slice(0, 160), due = str(form, "due_on");
   const pass = int(str(form, "pass_percent") || "40", 0, 100), minutes = str(form, "minutes") ? int(str(form, "minutes"), 1, 300) : null;
+  const attempts = mode === "online" ? int(str(form, "attempts") || "1", 1, 5) : 1;
+  if (attempts === null) go(base, batch, "Attempts should be 1 to 5.", "error");
   const max = mode === "offline" ? int(str(form, "max_marks"), 1, 1000) : null;
   if (title.length < 3) go(base, batch, "Give the test a title.", "error");
   if (pass === null) go(base, batch, "Pass mark should be a % from 0 to 100.", "error");
@@ -36,7 +38,7 @@ export async function createAssessment(form: FormData) {
   if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) go(base, batch, "Pick a valid date.", "error");
   const { data, error } = await createAdminClient().from("assessments").insert({
     batch_id: batch, title, mode, instructions: str(form, "instructions").slice(0, 4000) || null, due_on: due || null,
-    pass_percent: pass!, minutes: mode === "online" ? minutes : null, max_marks: max, created_by: profile.id,
+    pass_percent: pass!, minutes: mode === "online" ? minutes : null, max_marks: max, attempts: attempts!, created_by: profile.id,
   }).select("id").single();
   if (error || !data) go(base, batch, "Could not save the test. Please try again.", "error");
   go(base, batch, mode === "online" ? "Test created. Add questions, then publish it." : "Exam created. Publish it so students see the date; enter marks after.", "ok", `a-${data!.id}`);
@@ -50,7 +52,7 @@ export async function addQuestion(form: FormData) {
   if (!t || t.mode !== "online") go(base, batch, "Test not found.", "error");
   if (t!.published_at) go(base, batch, "Unpublish the test to change its questions.", "error", `a-${id}`);
   const prompt = str(form, "prompt").slice(0, 2000);
-  const options = str(form, "options").split("\n").map((o) => o.trim().slice(0, 300)).filter(Boolean);
+  const options = str(form, "type") === "tf" ? ["True", "False"] : str(form, "options").split("\n").map((o) => o.trim().slice(0, 300)).filter(Boolean);
   const answer = int(str(form, "answer"), 1, options.length), marks = int(str(form, "marks") || "1", 1, 20);
   if (!prompt) go(base, batch, "Write the question.", "error", `a-${id}`);
   if (options.length < 2 || options.length > 6) go(base, batch, "Give 2 to 6 options, one per line.", "error", `a-${id}`);
@@ -59,7 +61,7 @@ export async function addQuestion(form: FormData) {
   const db = createAdminClient();
   const { count } = await db.from("assessment_questions").select("id", { count: "exact", head: true }).eq("assessment_id", id);
   if ((count ?? 0) >= 100) go(base, batch, "A test can have up to 100 questions.", "error", `a-${id}`);
-  await db.from("assessment_questions").insert({ assessment_id: id, prompt, options, answer: answer! - 1, marks: marks!, sort_order: count ?? 0 });
+  await db.from("assessment_questions").insert({ assessment_id: id, prompt, options, answer: answer! - 1, marks: marks!, sort_order: count ?? 0, explanation: str(form, "explanation").slice(0, 2000) || null });
   go(base, batch, "Question added.", "ok", `a-${id}`);
 }
 
@@ -163,8 +165,16 @@ export async function startTest(form: FormData) {
   if (!t) redirect("/portal/courses");
   const slug = t!.batches?.courses?.slug;
   if (t!.due_on && t!.due_on < todayIST()) redirect(page(slug, id, "?error=This+test+has+closed."));
-  // one attempt: starting again keeps the first start time (and its clock)
-  await createAdminClient().from("assessment_results").upsert({ assessment_id: id, student_id: profile.id, started_at: new Date().toISOString() }, { onConflict: "assessment_id,student_id", ignoreDuplicates: true });
+  const db = createAdminClient();
+  const { data: r } = await db.from("assessment_results").select("id, submitted_at").eq("assessment_id", id).eq("student_id", profile.id).maybeSingle();
+  if (r?.submitted_at) { // a retake: its own clock in retake_started_at; the best attempt stays in place until it's beaten
+    const { count } = await db.from("assessment_attempts").select("id", { count: "exact", head: true }).eq("assessment_id", id).eq("student_id", profile.id);
+    if (1 + (count ?? 0) >= t!.attempts) redirect(page(slug, id, "?error=You+have+used+all+your+attempts."));
+    await db.from("assessment_results").update({ retake_started_at: new Date().toISOString() }).eq("id", r.id).is("retake_started_at", null);
+    redirect(page(slug, id));
+  }
+  // starting again keeps the first start time (and its clock)
+  await db.from("assessment_results").upsert({ assessment_id: id, student_id: profile.id, started_at: new Date().toISOString() }, { onConflict: "assessment_id,student_id", ignoreDuplicates: true });
   redirect(page(slug, id));
 }
 
@@ -176,18 +186,30 @@ export async function submitTest(form: FormData) {
   const slug = t!.batches?.courses?.slug;
   const db = createAdminClient();
   const [{ data: r }, { data: qs }] = await Promise.all([
-    db.from("assessment_results").select("id, started_at, submitted_at").eq("assessment_id", id).eq("student_id", profile.id).maybeSingle(),
+    db.from("assessment_results").select("id, started_at, submitted_at, retake_started_at, answers, score, max_score, late").eq("assessment_id", id).eq("student_id", profile.id).maybeSingle(),
     db.from("assessment_questions").select("id, answer, marks").eq("assessment_id", id).order("sort_order").order("id"),
   ]);
   if (!r?.started_at) redirect(page(slug, id));
-  if (r!.submitted_at) redirect(page(slug, id, "?error=You+already+submitted+this+test."));
+  const retake = !!r!.submitted_at && !!r!.retake_started_at;
+  if (r!.submitted_at && !retake) redirect(page(slug, id, "?error=You+already+submitted+this+test."));
   const answers = (qs ?? []).map((q) => { const v = int(str(form, `q_${q.id}`), 0, 5); return v ?? -1; }); // -1: not answered
   const score = (qs ?? []).reduce((a, q, i) => a + (answers[i] === q.answer ? q.marks : 0), 0);
   const max = (qs ?? []).reduce((a, q) => a + q.marks, 0);
-  const now = Date.now(), late = !!t!.minutes && now > Date.parse(r!.started_at!) + t!.minutes * 60_000 + GRACE_MS;
-  // only the first submit counts (the filter on submitted_at stops a double click from scoring twice)
-  await db.from("assessment_results").update({ answers, score, max_score: max, late, submitted_at: new Date(now).toISOString(), updated_at: new Date(now).toISOString() })
-    .eq("id", r!.id).is("submitted_at", null);
+  const started = retake ? r!.retake_started_at! : r!.started_at!;
+  const now = Date.now(), late = !!t!.minutes && now > Date.parse(started) + t!.minutes * 60_000 + GRACE_MS, at = new Date(now).toISOString();
+  if (!retake) {
+    // only the first submit counts (the filter on submitted_at stops a double click from scoring twice)
+    await db.from("assessment_results").update({ answers, score, max_score: max, late, submitted_at: at, updated_at: at }).eq("id", r!.id).is("submitted_at", null);
+  } else {
+    // clearing the retake clock first stops a double click from counting twice; then the better attempt stays in results, the other goes to attempts
+    const { data: claimed } = await db.from("assessment_results").update({ retake_started_at: null }).eq("id", r!.id).not("retake_started_at", "is", null).select("id");
+    if (!claimed?.length) redirect(page(slug, id, "?error=You+already+submitted+this+attempt."));
+    const old = { answers: r!.answers ?? [], score: Number(r!.score ?? 0), max_score: r!.max_score ?? max, late: !!r!.late, started_at: r!.started_at, submitted_at: r!.submitted_at! };
+    const mine = { answers, score, max_score: max, late, started_at: started, submitted_at: at };
+    const better = score >= old.score;
+    await db.from("assessment_attempts").insert({ assessment_id: id, student_id: profile.id, ...(better ? old : mine) });
+    if (better) await db.from("assessment_results").update({ ...mine, updated_at: at }).eq("id", r!.id);
+  }
   revalidatePath("/portal", "layout");
   redirect(page(slug, id, "?ok=Submitted."));
 }

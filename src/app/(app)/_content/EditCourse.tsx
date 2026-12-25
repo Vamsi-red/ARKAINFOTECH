@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requireEditor } from "@/lib/auth";
 import type { Area } from "./area";
 import { createClient } from "@/lib/supabase/server";
-import { addResource, deleteBatch, deleteCourse, deleteResource, saveBatch, setPublished } from "@/app/actions/admin";
+import { addResource, deleteBatch, deleteCourse, deleteResource, saveBatch, setPublished, updateResource } from "@/app/actions/admin";
 import { Flash, PageTitle } from "@/components/app/ui";
 import Review, { ReviewPill } from "./Review";
 import Confirm from "@/components/app/Confirm";
@@ -68,8 +68,12 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
         <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
           <div className="card p-0">{resources?.length ? <ul className="divide-y divide-line">{resources.map((r) => (
             <li key={r.id} className="flex items-start justify-between gap-4 px-5 py-3">
-              <div><p className="font-semibold">{r.title} <span className="pill ml-1 bg-mist text-slate-600">{r.kind}</span></p>
-                <p className="muted break-all">{r.url ?? r.file_path ?? r.body}</p></div>
+              <div className="min-w-0"><p className="font-semibold">{r.title} <span className="pill ml-1 bg-mist text-slate-600">{r.kind}</span></p>
+                <p className="muted break-all">{r.url ?? r.file_path ?? r.body}</p>
+                <form action={updateResource} className="mt-2 flex flex-wrap items-center gap-2"><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="course_id" value={course.id} />
+                  <input className="input !h-8 w-56 text-sm" name="module" list="modules" defaultValue={r.module ?? ""} placeholder="Module" aria-label={`Module of ${r.title}`} maxLength={120} />
+                  <input className="input !h-8 w-20 text-sm" name="sort_order" type="number" defaultValue={r.sort_order} aria-label={`Order of ${r.title}`} />
+                  <button className="text-xs underline">Save</button></form></div>
               <form action={deleteResource}><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="course_id" value={course.id} />
                 <Confirm message="Remove this resource?" className="text-sm text-red-600 underline">Remove</Confirm></form>
             </li>))}</ul> : <p className="muted p-5">No resources yet.</p>}</div>
@@ -81,6 +85,8 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
             <input className="input" name="url" type="url" placeholder="https://… (for links and videos)" aria-label="URL" />
             <Uploader bucket="course-files" folder={course.id} name="file_path" accept="*/*" label="File (for the file upload type)" />
             <textarea className="input" name="body" placeholder="Description or note (optional)" aria-label="Note" />
+            <input className="input" name="module" list="modules" maxLength={120} placeholder="Module (e.g. a syllabus module; groups lessons for students)" aria-label="Module" />
+            <datalist id="modules">{[...new Set([...(Array.isArray(course.syllabus) ? (course.syllabus as { title?: string }[]).map((m) => m.title ?? "") : []), ...(resources ?? []).map((r) => r.module ?? "")])].filter(Boolean).map((m) => <option key={m} value={m} />)}</datalist>
             <input className="input" name="sort_order" type="number" placeholder="Order (optional)" aria-label="Order" />
             <button className="btn">Add resource</button>
           </form>

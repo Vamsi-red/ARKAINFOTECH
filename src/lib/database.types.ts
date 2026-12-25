@@ -69,16 +69,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"assessment_questions": {
+                },"assessment_attempts": {
                   Row: {
-                    "answer": number,"assessment_id": string,"id": string,"marks": number,"options": (string)[],"prompt": string,"sort_order": number
+                    "answers": (number)[],"assessment_id": string,"id": string,"late": boolean,"max_score": number,"score": number,"started_at": string | null,"student_id": string,"submitted_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "answer": number,"assessment_id": string,"id"?: string,"marks"?: number,"options": (string)[],"prompt": string,"sort_order"?: number
+                    "answers"?: (number)[],"assessment_id": string,"id"?: string,"late"?: boolean,"max_score": number,"score": number,"started_at"?: string | null,"student_id": string,"submitted_at": string
                   }
                   Update: {
-                    "answer"?: number,"assessment_id"?: string,"id"?: string,"marks"?: number,"options"?: (string)[],"prompt"?: string,"sort_order"?: number
+                    "answers"?: (number)[],"assessment_id"?: string,"id"?: string,"late"?: boolean,"max_score"?: number,"score"?: number,"started_at"?: string | null,"student_id"?: string,"submitted_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assessment_attempts_assessment_id_fkey"
+      columns: ["assessment_id"]
+isOneToOne: false
+      referencedRelation: "assessments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assessment_attempts_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"assessment_questions": {
+                  Row: {
+                    "answer": number,"assessment_id": string,"explanation": string | null,"id": string,"marks": number,"options": (string)[],"prompt": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer": number,"assessment_id": string,"explanation"?: string | null,"id"?: string,"marks"?: number,"options": (string)[],"prompt": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "answer"?: number,"assessment_id"?: string,"explanation"?: string | null,"id"?: string,"marks"?: number,"options"?: (string)[],"prompt"?: string,"sort_order"?: number
                   }
                   Relationships: [
                     {
@@ -91,14 +117,14 @@ isOneToOne: false
                   ]
                 },"assessment_results": {
                   Row: {
-                    "answers": (number)[] | null,"assessment_id": string,"id": string,"late": boolean,"marked_by": string | null,"max_score": number | null,"score": number | null,"started_at": string | null,"student_id": string,"submitted_at": string | null,"updated_at": string
+                    "answers": (number)[] | null,"assessment_id": string,"id": string,"late": boolean,"marked_by": string | null,"max_score": number | null,"retake_started_at": string | null,"score": number | null,"started_at": string | null,"student_id": string,"submitted_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "answers"?: (number)[] | null,"assessment_id": string,"id"?: string,"late"?: boolean,"marked_by"?: string | null,"max_score"?: number | null,"score"?: number | null,"started_at"?: string | null,"student_id": string,"submitted_at"?: string | null,"updated_at"?: string
+                    "answers"?: (number)[] | null,"assessment_id": string,"id"?: string,"late"?: boolean,"marked_by"?: string | null,"max_score"?: number | null,"retake_started_at"?: string | null,"score"?: number | null,"started_at"?: string | null,"student_id": string,"submitted_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "answers"?: (number)[] | null,"assessment_id"?: string,"id"?: string,"late"?: boolean,"marked_by"?: string | null,"max_score"?: number | null,"score"?: number | null,"started_at"?: string | null,"student_id"?: string,"submitted_at"?: string | null,"updated_at"?: string
+                    "answers"?: (number)[] | null,"assessment_id"?: string,"id"?: string,"late"?: boolean,"marked_by"?: string | null,"max_score"?: number | null,"retake_started_at"?: string | null,"score"?: number | null,"started_at"?: string | null,"student_id"?: string,"submitted_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -123,14 +149,14 @@ isOneToOne: false
                   ]
                 },"assessments": {
                   Row: {
-                    "batch_id": string,"created_at": string,"created_by": string | null,"due_on": string | null,"id": string,"instructions": string | null,"max_marks": number | null,"minutes": number | null,"mode": string,"pass_percent": number,"published_at": string | null,"title": string
+                    "attempts": number,"batch_id": string,"created_at": string,"created_by": string | null,"due_on": string | null,"id": string,"instructions": string | null,"max_marks": number | null,"minutes": number | null,"mode": string,"pass_percent": number,"published_at": string | null,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id": string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"id"?: string,"instructions"?: string | null,"max_marks"?: number | null,"minutes"?: number | null,"mode"?: string,"pass_percent"?: number,"published_at"?: string | null,"title": string
+                    "attempts"?: number,"batch_id": string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"id"?: string,"instructions"?: string | null,"max_marks"?: number | null,"minutes"?: number | null,"mode"?: string,"pass_percent"?: number,"published_at"?: string | null,"title": string
                   }
                   Update: {
-                    "batch_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"id"?: string,"instructions"?: string | null,"max_marks"?: number | null,"minutes"?: number | null,"mode"?: string,"pass_percent"?: number,"published_at"?: string | null,"title"?: string
+                    "attempts"?: number,"batch_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"id"?: string,"instructions"?: string | null,"max_marks"?: number | null,"minutes"?: number | null,"mode"?: string,"pass_percent"?: number,"published_at"?: string | null,"title"?: string
                   }
                   Relationships: [
                     {
@@ -511,14 +537,14 @@ isOneToOne: true
                   ]
                 },"course_resources": {
                   Row: {
-                    "batch_id": string | null,"body": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"sort_order": number,"title": string,"url": string | null
+                    "batch_id": string | null,"body": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"module": string | null,"sort_order": number,"title": string,"url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id"?: string | null,"body"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"sort_order"?: number,"title": string,"url"?: string | null
+                    "batch_id"?: string | null,"body"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"sort_order"?: number,"title": string,"url"?: string | null
                   }
                   Update: {
-                    "batch_id"?: string | null,"body"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"sort_order"?: number,"title"?: string,"url"?: string | null
+                    "batch_id"?: string | null,"body"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"sort_order"?: number,"title"?: string,"url"?: string | null
                   }
                   Relationships: [
                     {
@@ -1025,6 +1051,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"learning_days": {
+                  Row: {
+                    "day": string,"seconds": number,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day": string,"seconds"?: number,"student_id": string
+                  }
+                  Update: {
+                    "day"?: string,"seconds"?: number,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "learning_days_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"leave_requests": {
                   Row: {
                     "created_at": string,"days": number,"decided_at": string | null,"decided_by": string | null,"from_day": string,"half_day": boolean,"id": string,"kind": string,"manager_at": string | null,"manager_id": string | null,"note": string | null,"reason": string,"status": string,"to_day": string,"user_id": string
@@ -1052,6 +1098,58 @@ isOneToOne: false
     },{
       foreignKeyName: "leave_requests_user_id_fkey"
       columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lesson_notes": {
+                  Row: {
+                    "at_second": number | null,"body": string,"course_id": string,"created_at": string,"id": string,"lesson": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at_second"?: number | null,"body": string,"course_id": string,"created_at"?: string,"id"?: string,"lesson": string,"student_id"?: string
+                  }
+                  Update: {
+                    "at_second"?: number | null,"body"?: string,"course_id"?: string,"created_at"?: string,"id"?: string,"lesson"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_notes_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lesson_notes_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lesson_progress": {
+                  Row: {
+                    "at": string,"bookmarked": boolean,"course_id": string,"lesson": string,"position": number,"seconds": number,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"bookmarked"?: boolean,"course_id": string,"lesson": string,"position"?: number,"seconds"?: number,"student_id": string
+                  }
+                  Update: {
+                    "at"?: string,"bookmarked"?: boolean,"course_id"?: string,"lesson"?: string,"position"?: number,"seconds"?: number,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_progress_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lesson_progress_student_id_fkey"
+      columns: ["student_id"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -1973,14 +2071,14 @@ isOneToOne: false
                   ]
                 },"submissions": {
                   Row: {
-                    "assignment_id": string,"feedback": string | null,"grade": string | null,"id": string,"note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": string,"student_id": string,"submitted_at": string,"url": string
+                    "assignment_id": string,"feedback": string | null,"file_path": string | null,"grade": string | null,"id": string,"note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": string,"student_id": string,"submitted_at": string,"url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "assignment_id": string,"feedback"?: string | null,"grade"?: string | null,"id"?: string,"note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"student_id": string,"submitted_at"?: string,"url": string
+                    "assignment_id": string,"feedback"?: string | null,"file_path"?: string | null,"grade"?: string | null,"id"?: string,"note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"student_id": string,"submitted_at"?: string,"url"?: string | null
                   }
                   Update: {
-                    "assignment_id"?: string,"feedback"?: string | null,"grade"?: string | null,"id"?: string,"note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"student_id"?: string,"submitted_at"?: string,"url"?: string
+                    "assignment_id"?: string,"feedback"?: string | null,"file_path"?: string | null,"grade"?: string | null,"id"?: string,"note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"student_id"?: string,"submitted_at"?: string,"url"?: string | null
                   }
                   Relationships: [
                     {

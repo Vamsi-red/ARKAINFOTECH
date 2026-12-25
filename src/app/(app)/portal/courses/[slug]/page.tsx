@@ -12,6 +12,8 @@ import type { Module } from "@/lib/catalog";
 import { todayIST } from "@/lib/enquiry-query";
 import { niceDay } from "@/lib/hr";
 import { has } from "@/lib/roles";
+import { WORK_STATUS } from "@/lib/lms-core";
+import Uploader from "@/components/app/Uploader";
 
 export const metadata: Metadata = { title: "Course" };
 const when = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -54,23 +56,31 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
     completionRule(),
   ]);
   // tests: RLS shows students only published ones in their batch (staff previewing see drafts, so filter)
-  const { data: tests } = bid ? await sb.from("assessments").select("id, title, mode, instructions, due_on, minutes, pass_percent, max_marks, published_at").eq("batch_id", bid).not("published_at", "is", null).order("created_at") : { data: [] };
-  const { data: myResults } = tests?.length ? await sb.from("assessment_results").select("assessment_id, started_at, submitted_at, score, max_score").eq("student_id", profile.id).in("assessment_id", tests.map((t) => t.id)) : { data: [] };
+  const { data: tests } = bid ? await sb.from("assessments").select("id, title, mode, instructions, due_on, minutes, pass_percent, max_marks, published_at, attempts").eq("batch_id", bid).not("published_at", "is", null).order("created_at") : { data: [] };
+  const [{ data: myResults }, { data: myTries }] = tests?.length ? await Promise.all([
+    sb.from("assessment_results").select("assessment_id, started_at, submitted_at, retake_started_at, score, max_score").eq("student_id", profile.id).in("assessment_id", tests.map((t) => t.id)),
+    sb.from("assessment_attempts").select("assessment_id").eq("student_id", profile.id).in("assessment_id", tests.map((t) => t.id)),
+  ]) : [{ data: [] }, { data: [] }];
   const scored = (myResults ?? []).filter((r) => r.score !== null && r.max_score);
   const testAvg = scored.length ? Math.round(scored.reduce((a, r) => a + (Number(r.score) / r.max_score!) * 100, 0) / scored.length) : null;
   const today = todayIST();
-  const prog = progressOf({ held: heldIds, marked: new Set((att ?? []).map((a) => a.session_id)), present: new Set((att ?? []).filter((a) => a.present).map((a) => a.session_id)),
-    assignments: (tasks ?? []).map((t) => t.id), subs: new Map((subs ?? []).map((x) => [x.assignment_id, x.status as "submitted" | "approved" | "changes"])), minAttendance: rule.minAttendance });
+
   const upcoming = (sessions ?? []).filter((x) => x.starts_at > now).slice(0, 5), past = (sessions ?? []).filter((x) => x.starts_at <= now).reverse();
   const here = `/portal/courses/${course.slug}`;
   // lessons as the player lists them (lib/lessons.ts): videos, then recordings of classes so far
   const lessonKeys = [...(resources ?? []).filter((r) => r.kind === "video").map((r) => r.id), ...past.filter((c) => c.recording_url).map((c) => `s-${c.id}`)];
   const { data: seen } = enrolment && lessonKeys.length ? await sb.from("lessons_watched").select("lesson").eq("student_id", profile.id).eq("course_id", course.id) : { data: [] };
   const seenCount = lessonKeys.filter((k) => (seen ?? []).some((w) => w.lesson === k)).length;
+  const prog = progressOf({ held: heldIds, marked: new Set((att ?? []).map((a) => a.session_id)), present: new Set((att ?? []).filter((a) => a.present).map((a) => a.session_id)),
+    assignments: (tasks ?? []).map((t) => t.id), subs: new Map((subs ?? []).map((x) => [x.assignment_id, x.status])), minAttendance: rule.minAttendance, lessons: { watched: seenCount, total: lessonKeys.length } });
   // private files: short-lived signed links (RLS on storage checks the enrolment again)
   const files = (resources ?? []).filter((r) => r.file_path).map((r) => r.file_path!);
   const signed = files.length ? (await sb.storage.from("course-files").createSignedUrls(files, 3600)).data ?? [] : [];
   const fileUrl = (p: string) => signed.find((s) => s.path === p)?.signedUrl;
+  const workFiles = (subs ?? []).filter((x) => x.file_path).map((x) => x.file_path!);
+  const workSigned = workFiles.length ? (await sb.storage.from("submission-files").createSignedUrls(workFiles, 3600)).data ?? [] : [];
+  const workUrl = (p: string) => workSigned.find((s) => s.path === p)?.signedUrl ?? undefined;
+  const fileName = (p: string) => p.split("/").at(-1)!.replace(/^\d+-/, "");
   const modules = (Array.isArray(course.syllabus) ? course.syllabus : []) as Module[];
   const ICON: Record<string, string> = { link: "🔗", video: "▶", file: "📄", note: "📝" };
   return (
@@ -106,8 +116,10 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-lg bg-mist p-3"><dt className="text-slate-500">Attendance</dt><dd className="text-xl font-bold text-navy">{prog.attendance === null ? "-" : `${prog.attendance}%`}</dd><dd className="text-xs text-slate-500">{prog.attended}/{prog.taken} classes</dd></div>
               <div className="rounded-lg bg-mist p-3"><dt className="text-slate-500">Assignments</dt><dd className="text-xl font-bold text-navy">{prog.approved}/{prog.total}</dd><dd className="text-xs text-slate-500">approved</dd></div>
-              {tests?.length ? <div className="col-span-2 rounded-lg bg-mist p-3"><dt className="text-slate-500">Tests</dt><dd className="text-xl font-bold text-navy">{testAvg === null ? "-" : `${testAvg}% average`}</dd><dd className="text-xs text-slate-500">{scored.length} of {tests.length} done</dd></div> : null}
+              {lessonKeys.length ? <div className="rounded-lg bg-mist p-3"><dt className="text-slate-500">Lessons</dt><dd className="text-xl font-bold text-navy">{seenCount}/{lessonKeys.length}</dd><dd className="text-xs text-slate-500">watched</dd></div> : null}
+              {tests?.length ? <div className={`${lessonKeys.length ? "" : "col-span-2 "}rounded-lg bg-mist p-3`}><dt className="text-slate-500">Tests</dt><dd className="text-xl font-bold text-navy">{testAvg === null ? "-" : `${testAvg}% average`}</dd><dd className="text-xs text-slate-500">{scored.length} of {tests.length} done</dd></div> : null}
             </dl>
+            {!preview ? <p className="mt-3 flex flex-wrap gap-x-4 text-sm"><a className="font-semibold text-brand-600 underline" href="/portal/progress">My progress</a><a className="font-semibold text-brand-600 underline" href={`${here}/notes`}>My notes &amp; bookmarks</a></p> : null}
             <p className="muted mt-3 text-xs">Certificate: at least {rule.minAttendance}% attendance and every assignment approved{batch.ends_on ? `, issued after the batch ends (${batch.ends_on})` : ""}.</p>
           </section>
         </div>
@@ -120,14 +132,17 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
               <li key={t.id} className="rounded-xl p-4 ring-1 ring-line">
                 <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-navy">{t.title}</b>
                   <span className="flex gap-2 text-xs">{t.due_on ? <span className="pill bg-mist text-slate-600">due {t.due_on}</span> : null}
-                    {mine ? <span className={`pill ${mine.status === "approved" ? "bg-emerald-50 text-emerald-700" : mine.status === "changes" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>{mine.status === "approved" ? `Approved${mine.grade ? ` · ${mine.grade}` : ""}` : mine.status === "changes" ? "Changes requested" : "Submitted, waiting for review"}</span> : <span className="pill bg-mist text-slate-500">Not submitted</span>}</span></div>
+                    {mine ? <span className={`pill ${WORK_STATUS[mine.status]?.cls}`}>{WORK_STATUS[mine.status]?.label}{mine.status === "approved" && mine.grade ? ` · ${mine.grade}` : ""}</span> : <span className="pill bg-mist text-slate-500">Not started</span>}</span></div>
                 {t.instructions ? <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{t.instructions}</p> : null}
-                {mine?.feedback ? <p className="mt-2 rounded-lg bg-mist p-3 text-sm"><b>Trainer feedback:</b> {mine.feedback}</p> : null}
+                {mine ? <p className="mt-2 flex flex-wrap gap-x-4 text-sm">{mine.url ? <a className="break-all text-brand-600 underline" href={mine.url} target="_blank" rel="noopener">{mine.url}</a> : null}
+                  {mine.file_path ? <a className="text-brand-600 underline" href={workUrl(mine.file_path)} target="_blank" rel="noopener">📎 {fileName(mine.file_path)}</a> : null}</p> : null}
+                {mine?.feedback ? <p className="mt-2 rounded-lg bg-mist p-3 text-sm"><b>Trainer feedback:</b> {mine.feedback}{mine.grade && mine.status !== "approved" ? ` (${mine.grade})` : ""}</p> : null}
                 {mine?.status !== "approved" && !preview ? (
-                  <form action={submitWork} className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"><input type="hidden" name="assignment_id" value={t.id} /><input type="hidden" name="back" value={here} />
-                    <input className="input" name="url" type="url" required defaultValue={mine?.url ?? ""} placeholder="https://github.com/you/project" aria-label="Link to your work" />
-                    <input className="input" name="note" maxLength={1000} placeholder="Note for your trainer (optional)" aria-label="Note" />
-                    <button className="btn">{mine ? "Resubmit" : "Submit"}</button></form>
+                  <form action={submitWork} className="mt-3 grid gap-2 sm:grid-cols-2"><input type="hidden" name="assignment_id" value={t.id} /><input type="hidden" name="back" value={here} />
+                    <label className="block"><span className="label">Link to your work</span><input className="input" name="url" type="url" defaultValue={mine?.url ?? ""} placeholder="https://github.com/you/project" /></label>
+                    <Uploader bucket="submission-files" folder={`${profile.id}/${t.id}`} name="file_path" accept="image/*,.pdf,.zip,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.ipynb,.py,.sql,.java,.js,.html" label={mine?.file_path ? "Replace the file (optional, up to 10 MB)" : "Or a file or screenshot (up to 10 MB)"} />
+                    <input className="input sm:col-span-2" name="note" maxLength={1000} defaultValue={mine?.note ?? ""} placeholder="Note for your trainer (optional)" aria-label="Note" />
+                    <div className="sm:col-span-2"><button className="btn">{mine ? "Resubmit" : "Submit"}</button></div></form>
                 ) : null}
               </li>);
           })}</ul></section>
@@ -144,7 +159,8 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
                   <p className="text-slate-500">{t.mode === "online" ? `Online test${t.minutes ? ` · ${t.minutes} min` : ""}${t.due_on ? ` · by ${niceDay(t.due_on)}` : ""}` : `Exam${t.due_on ? ` on ${niceDay(t.due_on)}` : ""} · ${t.max_marks} marks`} · pass {t.pass_percent}%</p></div>
                 <div className="flex items-center gap-3">
                   {p !== null ? <><span className="font-semibold text-navy">{Number(r!.score)}/{r!.max_score} ({p}%)</span><span className={`pill ${p >= t.pass_percent ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{p >= t.pass_percent ? "Passed" : "Not passed"}</span>
-                    {t.mode === "online" ? <a className="text-brand-600 underline" href={take}>Review</a> : null}</>
+                    {t.mode === "online" ? (r!.retake_started_at ? <a className="btn !py-1.5" href={take}>Continue retake</a>
+                      : <a className="text-brand-600 underline" href={take}>{!closed && 1 + (myTries ?? []).filter((x) => x.assessment_id === t.id).length < t.attempts ? "Review or retake" : "Review"}</a>) : null}</>
                     : t.mode === "offline" ? <span className="pill bg-mist text-slate-600">Marks not in yet</span>
                     : r?.started_at ? <a className="btn !py-1.5" href={take}>Continue</a>
                     : closed ? <span className="pill bg-mist text-slate-600">Missed</span>

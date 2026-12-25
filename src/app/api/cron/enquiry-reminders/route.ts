@@ -6,6 +6,7 @@ import { completionRule } from "@/lib/progress";
 import { eligibleInBatch, issueCertificates } from "@/lib/certificates";
 import { daysLeft, monthOf, monthStats, sweepStaleLeads } from "@/lib/sales-team";
 import { workAlerts } from "@/lib/alerts";
+import { automation } from "@/lib/rules";
 
 // Daily (vercel.json cron, 9:00 IST). Vercel sends "Authorization: Bearer $CRON_SECRET".
 // 1) Arka: leads due for follow-up today (or new and untouched 24h+). 2) Students: "your batch starts in 2 days".
@@ -14,8 +15,8 @@ export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const db = createAdminClient();
-  const today = todayIST();
-  const { data } = await db.from("enquiries").select("name, phone, course_label, next_follow_up, status, created_at").not("status", "in", "(enrolled,closed)")
+  const today = todayIST(), rules = await automation(); // Admin → Rules: each rule on/off and its number
+  const { data } = !rules.lead_digest.on ? { data: [] } : await db.from("enquiries").select("name, phone, course_label, next_follow_up, status, created_at").not("status", "in", "(enrolled,closed)")
     .or(`next_follow_up.lte.${today},and(status.eq.new,created_at.lt.${new Date(Date.now() - 864e5).toISOString()})`).order("next_follow_up", { nullsFirst: true }).limit(100);
   const due = data ?? [];
   if (due.length) {
@@ -25,29 +26,30 @@ export async function GET(req: NextRequest) {
     ], { label: "Open leads", url: `${siteUrl()}/admin/enquiries?due=1` });
   }
 
-  const inTwo = new Date(Date.parse(today) + 2 * 864e5).toISOString().slice(0, 10);
-  const { data: starting } = await db.from("enrolments").select("profiles(full_name, email), courses(title, slug), batches!inner(name, starts_on, schedule)")
-    .eq("status", "active").eq("batches.starts_on", inTwo);
+  const ahead = (d: number) => new Date(Date.parse(today) + d * 864e5).toISOString().slice(0, 10);
+  const startsOn = ahead(rules.batch_start.n), dueOn = ahead(rules.fee_before.n);
+  const { data: starting } = !rules.batch_start.on ? { data: [] } : await db.from("enrolments").select("profiles(full_name, email), courses(title, slug), batches!inner(name, starts_on, schedule)")
+    .eq("status", "active").eq("batches.starts_on", startsOn);
   for (const e of starting ?? []) {
-    await sendEmail(e.profiles?.email ?? "", `Your ${e.courses?.title} batch starts in 2 days`, [
+    await sendEmail(e.profiles?.email ?? "", `Your ${e.courses?.title} batch starts in ${rules.batch_start.n === 1 ? "1 day" : `${rules.batch_start.n} days`}`, [
       `Hi ${e.profiles?.full_name || "there"},`,
-      `Your batch “${e.batches.name}” starts on ${new Date(inTwo).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}${e.batches.schedule ? ` (${e.batches.schedule})` : ""}.`,
+      `Your batch “${e.batches.name}” starts on ${new Date(startsOn).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}${e.batches.schedule ? ` (${e.batches.schedule})` : ""}.`,
       "Your course materials are ready in the student portal. See you in class!",
     ], { label: "Open my course", url: `${siteUrl()}/portal/courses/${e.courses?.slug}` });
   }
-  // 3) Fee instalments: remind the student 2 days before; tell Arka what's overdue.
-  const { data: soon } = await db.from("instalments").select("amount, due_on, profiles!instalments_student_id_fkey(full_name, email), courses(title)")
-    .is("payment_id", null).eq("due_on", inTwo);
+  // 3) Fee instalments: remind the student a few days before; tell Arka what's overdue.
+  const { data: soon } = !rules.fee_before.on ? { data: [] } : await db.from("instalments").select("amount, due_on, profiles!instalments_student_id_fkey(full_name, email), courses(title)")
+    .is("payment_id", null).eq("due_on", dueOn);
   const money = (p: number) => "₹" + (p / 100).toLocaleString("en-IN");
   for (const d of soon ?? []) {
-    await sendEmail(d.profiles?.email ?? "", `Fee reminder: ${money(d.amount)} due on ${inTwo}`, [
-      `Hi ${d.profiles?.full_name || "there"},`, `A friendly reminder that your ${d.courses?.title} instalment of ${money(d.amount)} is due on ${inTwo}.`,
+    await sendEmail(d.profiles?.email ?? "", `Fee reminder: ${money(d.amount)} due on ${dueOn}`, [
+      `Hi ${d.profiles?.full_name || "there"},`, `A friendly reminder that your ${d.courses?.title} instalment of ${money(d.amount)} is due on ${dueOn}.`,
       "Pay by UPI or bank transfer as before and reply with the reference, or message us on WhatsApp. Thank you!",
     ], { label: "My payments", url: `${siteUrl()}/portal/payments` });
   }
   // ...and nudge the student the day after and a week after a missed due date (twice at most, no state needed)
   const ago = (d: number) => new Date(Date.parse(today) - d * 864e5).toISOString().slice(0, 10);
-  const { data: missed } = await db.from("instalments").select("amount, due_on, profiles!instalments_student_id_fkey(full_name, email), courses(title)")
+  const { data: missed } = !rules.fee_overdue.on ? { data: [] } : await db.from("instalments").select("amount, due_on, profiles!instalments_student_id_fkey(full_name, email), courses(title)")
     .is("payment_id", null).in("due_on", [ago(1), ago(7)]);
   for (const d of missed ?? []) {
     await sendEmail(d.profiles?.email ?? "", `Fee overdue: ${money(d.amount)} was due on ${d.due_on}`, [
@@ -55,21 +57,21 @@ export async function GET(req: NextRequest) {
       "Please pay by UPI or bank transfer as before and reply with the reference, or message us on WhatsApp if you need more time. Already paid? Just send us the reference and we'll update it.",
     ], { label: "My payments", url: `${siteUrl()}/portal/payments` });
   }
-  const { data: late } = await db.from("instalments").select("amount").is("payment_id", null).lt("due_on", today);
+  const { data: late } = !rules.fee_overdue.on ? { data: [] } : await db.from("instalments").select("amount").is("payment_id", null).lt("due_on", today);
   if (late?.length) {
     await sendEmail(adminInbox(), `${late.length} fee instalment${late.length === 1 ? "" : "s"} overdue (${money(late.reduce((a, d) => a + d.amount, 0))})`,
       ["Send a reminder from the Dues page."], { label: "Open dues", url: `${siteUrl()}/admin/dues` });
   }
   // 4) Today's classes: remind the batch and its trainer (with the join link).
   const dayStart = `${today}T00:00:00+05:30`, dayEnd = `${today}T23:59:59+05:30`;
-  const { data: classes } = await db.from("class_sessions").select("starts_at, title, meet_url, batch_id, batches(name, trainer_id, courses(title, slug))").is("cancelled_at", null).gte("starts_at", dayStart).lte("starts_at", dayEnd);
+  const { data: classes } = !rules.class_today.on ? { data: [] } : await db.from("class_sessions").select("starts_at, title, meet_url, batch_id, batches(name, trainer_id, courses(title, slug))").is("cancelled_at", null).gte("starts_at", dayStart).lte("starts_at", dayEnd);
   let classMails = 0;
   for (const c of classes ?? []) {
     const time = new Date(c.starts_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
-    const { data: people } = await db.from("enrolments").select("profiles(full_name, email)").eq("batch_id", c.batch_id).eq("status", "active");
-    const { data: tr } = c.batches?.trainer_id ? await db.from("profiles").select("full_name, email").eq("id", c.batches.trainer_id).maybeSingle() : { data: null };
+    const { data: people } = await db.from("enrolments").select("profiles(full_name, email, class_reminders)").eq("batch_id", c.batch_id).eq("status", "active");
+    const { data: tr } = c.batches?.trainer_id ? await db.from("profiles").select("full_name, email, class_reminders").eq("id", c.batches.trainer_id).maybeSingle() : { data: null };
     for (const p of [...(people ?? []).map((x) => x.profiles), tr]) {
-      if (!p?.email) continue;
+      if (!p?.email || !p.class_reminders) continue; // they turned class emails off in their settings
       await sendEmail(p.email, `Class today at ${time}: ${c.batches?.courses?.title}`, [
         `Hi ${p.full_name || "there"},`, `Reminder: ${c.batches?.courses?.title} (${c.batches?.name}) has a class today at ${time} IST${c.title ? `: ${c.title}` : ""}.`,
         c.meet_url ? "Use the button below to join on time." : "The joining link will be on your course page.",
@@ -96,7 +98,8 @@ export async function GET(req: NextRequest) {
     .in("owner_id", stats.map((r) => r.id).concat("00000000-0000-0000-0000-000000000000"))
     .or(`next_follow_up.lte.${today},and(status.eq.new,created_at.lt.${new Date(Date.now() - 864e5).toISOString()})`).limit(1000);
   let digests = 0;
-  for (const r of stats.filter((x) => !x.onLeave && x.email)) {
+  const { data: quiet } = await db.from("profiles").select("id").eq("daily_email", false); // turned the morning summary off
+  for (const r of stats.filter((x) => rules.sales_digest.on && !x.onLeave && x.email && !quiet?.some((q) => q.id === x.id))) {
     const list = (mineDue ?? []).filter((d) => d.owner_id === r.id);
     const gap = Math.max(0, r.targetRevenue - r.collected);
     await sendEmail(r.email, `Today: ${list.length} follow-up${list.length === 1 ? "" : "s"}${r.targetRevenue ? ` · ${Math.round((r.collected / r.targetRevenue) * 100)}% of target` : ""}`, [
@@ -107,6 +110,6 @@ export async function GET(req: NextRequest) {
     digests++;
   }
   // 7) Work alerts: tasks and meetings today, missed check-ins and reports, probation ending, students missing classes.
-  const alerts = await workAlerts(today);
+  const alerts = await workAlerts(today, rules);
   return NextResponse.json({ ok: true, alerts, reassigned, digests, classMails, certificates: certs, followUps: due.length, batchReminders: starting?.length ?? 0, feeReminders: soon?.length ?? 0, overdueReminders: missed?.length ?? 0, overdueFees: late?.length ?? 0 });
 }

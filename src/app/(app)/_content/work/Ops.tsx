@@ -1,4 +1,5 @@
 import Link from "next/link";
+import EmailSettings from "../EmailSettings";
 import type { requireStaff } from "@/lib/auth";
 import type { createClient } from "@/lib/supabase/server";
 import type { createAdminClient } from "@/lib/supabase/admin";
@@ -244,6 +245,7 @@ export async function Projects({ c }: { c: Ctx }) {
 export async function Alerts({ c, unread }: { c: Ctx; unread: number }) {
   const { data } = await c.sb.from("notifications").select("*").order("created_at", { ascending: false }).limit(60);
   return (
+    <>
     <section className="card">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={H}>Notifications{unread ? <span className="ml-2 text-sm font-normal text-slate-500">{unread} unread</span> : null}</h2>
@@ -258,5 +260,7 @@ export async function Alerts({ c, unread }: { c: Ctx; unread: number }) {
         </a></li>))}</ul> : <p className="muted mt-2 text-sm">Nothing yet. New leads, tasks, comments, meetings, leave and daily alerts show up here.</p>}
       <p className="muted mt-3 text-xs">Notifications are kept for 60 days.</p>
     </section>
+    <div className="mt-6"><EmailSettings p={c.profile} back={`${c.here}?tab=alerts`} /></div>
+    </>
   );
 }

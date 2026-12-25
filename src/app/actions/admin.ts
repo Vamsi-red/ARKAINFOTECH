@@ -1,6 +1,7 @@
 "use server";
 // Admin mutations. Every action re-checks the admin role; writes go through the
 // signed-in admin's client, so Postgres RLS (is_admin()) is the second guard.
+import { AUTOMATION, LIMITS } from "@/lib/rules";
 import { teamAccountFor, type GivableRole } from "@/lib/team-account";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -587,4 +588,31 @@ export async function decidePublish(form: FormData) {
     approve ? { label: "View it", url: `${siteUrl()}/${r.site}/${row!.slug}` } : { label: "Open it", url: `${siteUrl()}${who.role === "admin" ? "/admin" : "/manager"}/${r.path}/${r.id}` });
   revalidatePath(approve ? "/" : here, approve ? "layout" : undefined);
   back(here, approve ? "Approved. It's live on the website." : "Sent back with your note.");
+}
+
+// Admin → Rules: switch each daily automatic rule on or off and set its number; approval limits in rupees (blank or 0 = no limit).
+export async function saveAutomation(form: FormData) {
+  await requireAdminWrite();
+  const value = Object.fromEntries(Object.entries(AUTOMATION).map(([k, r]) => [k, { on: form.get(`${k}_on`) === "on", ...(r.n ? { n: Number(str(form, `${k}_n`)) } : {}) }]));
+  for (const [k, r] of Object.entries(AUTOMATION)) {
+    const n = (value[k] as { n?: number }).n;
+    if (r.n && !(Number.isInteger(n) && n! >= r.n.min && n! <= r.n.max)) back("/admin/rules", `${r.label}: ${r.n.label} must be ${r.n.min} to ${r.n.max}.`, "error");
+  }
+  const { error } = await createAdminClient().from("admin_settings").upsert({ key: "automation", value });
+  if (error) back("/admin/rules", error.message, "error");
+  revalidatePath("/admin/rules");
+  back("/admin/rules", "Automatic rules saved. The next morning run follows them.");
+}
+export async function saveLimits(form: FormData) {
+  await requireAdminWrite();
+  const value: Record<string, number> = {};
+  for (const [k, l] of Object.entries(LIMITS)) {
+    const raw = str(form, k).replace(/[₹,\s]/g, ""), n = raw ? Number(raw) : 0;
+    if (!(n >= 0 && n <= 1e9)) back("/admin/rules#limits", `${l.label}: enter an amount in rupees, or leave it empty for no limit.`, "error");
+    value[k] = Math.round(n * 100);
+  }
+  const { error } = await createAdminClient().from("admin_settings").upsert({ key: "approvals", value });
+  if (error) back("/admin/rules#limits", error.message, "error");
+  for (const p of ["/admin/rules", "/operations/purchases", "/accounts/expenses", "/accounts/refunds"]) revalidatePath(p);
+  back("/admin/rules#limits", "Approval limits saved.");
 }

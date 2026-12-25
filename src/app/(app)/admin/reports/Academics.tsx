@@ -11,16 +11,21 @@ const pc = (n: number | null) => (n === null ? "-" : `${n}%`);
 
 // Every batch that ran in the period (started, and not finished before it began): attendance, assignments, tests, certificates, who's at risk.
 // Then each course: students, new in the period, certificates and rating.
-export default async function Academics({ sb, from }: { sb: SupabaseClient<Database>; from: string }) {
-  const today = todayIST(), fromDay = from.slice(0, 10);
-  const [{ data: batches }, enrols, { data: reviews }, { data: courses }, rule] = await Promise.all([
-    sb.from("batches").select("id, name, starts_on, ends_on, course_id, courses(title), profiles!batches_trainer_id_fkey(full_name)").lte("starts_on", today).or(`ends_on.is.null,ends_on.gte.${fromDay}`).order("starts_on", { ascending: false }),
+// Admin → Reports → Academics; with `trainer`, the same report for one trainer's own batches (Trainer → Reports).
+export default async function Academics({ sb, from, trainer }: { sb: SupabaseClient<Database>; from: string; trainer?: string }) {
+  const today = todayIST(), fromDay = from.slice(0, 10), area = trainer ? "/trainer" : "/admin";
+  let bq = sb.from("batches").select("id, name, starts_on, ends_on, course_id, courses(title), profiles!batches_trainer_id_fkey(full_name)").lte("starts_on", today).or(`ends_on.is.null,ends_on.gte.${fromDay}`).order("starts_on", { ascending: false });
+  if (trainer) bq = bq.eq("trainer_id", trainer);
+  const [{ data: batches }, allEnrols, { data: reviews }, { data: allCourses }, rule] = await Promise.all([
+    bq,
     allRows((a, b) => sb.from("enrolments").select("course_id, batch_id, student_id, status, completed_at, created_at").order("id").range(a, b)),
     sb.from("testimonials").select("course_id, rating").not("student_id", "is", null).not("rating", "is", null),
     sb.from("courses").select("id, title, published").order("sort_order"),
     completionRule(),
   ]);
-  const trainers = await trainerReport(from, new Date(Date.parse(`${today}T00:00:00+05:30`) + 864e5).toISOString());
+  const mine = new Set((batches ?? []).map((b) => b.id)), enrols = trainer ? allEnrols.filter((e) => e.batch_id && mine.has(e.batch_id)) : allEnrols;
+  const courses = trainer ? (allCourses ?? []).filter((c) => (batches ?? []).some((b) => b.course_id === c.id)) : allCourses;
+  const trainers = await trainerReport(from, new Date(Date.parse(`${today}T00:00:00+05:30`) + 864e5).toISOString(), trainer);
   const active = enrols.filter((e) => e.status === "active");
   const rows = await Promise.all((batches ?? []).map(async (b) => {
     const ids = active.filter((e) => e.batch_id === b.id).map((e) => e.student_id);
@@ -45,25 +50,25 @@ export default async function Academics({ sb, from }: { sb: SupabaseClient<Datab
   return (
     <>
       <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Stat label="Active students" value={new Set(active.map((e) => e.student_id)).size} hint={`${active.filter((e) => !e.batch_id).length} enrolments waiting for a batch`} />
+        <Stat label="Active students" value={new Set(active.map((e) => e.student_id)).size} hint={trainer ? "in your batches" : `${active.filter((e) => !e.batch_id).length} enrolments waiting for a batch`} />
         <Stat label="Batches running" value={running.length} hint={`${running.reduce((a, r) => a + r.students, 0)} students in them`} />
         <Stat label="Attendance" value={pc(avg(running.map((r) => r.attendance).filter((x): x is number => x !== null)))} hint="Average across running batches" />
         <Stat label="Certificates" value={certs} hint={`Earned in this period · ${risk} student${risk === 1 ? "" : "s"} at risk`} />
       </div>
       <section className="card mb-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Batches</h2>
-        {rows.length ? <table className="table mt-2"><thead><tr><th>Batch</th><th>Trainer</th><th>Students</th><th>Classes held</th><th>Attendance</th><th>Assignments approved</th><th>Tests average</th><th>Certificates</th><th>At risk</th></tr></thead>
+        {rows.length ? <table className="table mt-2"><thead><tr><th>Batch</th>{trainer ? null : <th>Trainer</th>}<th>Students</th><th>Classes held</th><th>Attendance</th><th>Assignments approved</th><th>Tests average</th><th>Certificates</th><th>At risk</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.b.id}>
-            <td><a className="font-semibold text-navy underline-offset-4 hover:underline" href={`/admin/batches/${r.b.id}`}>{r.b.courses?.title} · {r.b.name}</a><p className="muted text-xs">{r.b.starts_on} → {r.b.ends_on ?? "open"}{r.running ? "" : " · finished"}</p></td>
-            <td className="text-sm">{r.b.profiles?.full_name ?? "-"}</td><td>{r.students}</td><td>{r.held}</td>
+            <td><a className="font-semibold text-navy underline-offset-4 hover:underline" href={`${area}/batches/${r.b.id}`}>{r.b.courses?.title} · {r.b.name}</a><p className="muted text-xs">{r.b.starts_on} → {r.b.ends_on ?? "open"}{r.running ? "" : " · finished"}</p></td>
+            {trainer ? null : <td className="text-sm">{r.b.profiles?.full_name ?? "-"}</td>}<td>{r.students}</td><td>{r.held}</td>
             <td className={r.attendance !== null && r.attendance < rule.minAttendance ? "font-semibold text-red-600" : undefined}>{pc(r.attendance)}</td>
             <td>{pc(r.assignments)}</td><td>{pc(r.tests)}</td><td>{r.certs}</td>
-            <td>{r.atRisk ? <a className="font-semibold text-red-600 underline" href={`/admin/batches/${r.b.id}`}>{r.atRisk}</a> : 0}</td></tr>)}</tbody></table>
+            <td>{r.atRisk ? <a className="font-semibold text-red-600 underline" href={`${area}/batches/${r.b.id}`}>{r.atRisk}</a> : 0}</td></tr>)}</tbody></table>
           : <p className="muted p-5">No batches ran in this period.</p>}
         <p className="muted px-5 pb-5 text-xs">At risk: missed their last 2 classes. Attendance in red is under the {rule.minAttendance}% needed for a certificate.</p>
       </section>
       <section className="card overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Courses</h2>
         <table className="table mt-2"><thead><tr><th>Course</th><th>Active students</th><th>New in period</th><th>Waiting for a batch</th><th>Completed</th><th>Completion rate</th><th>Rating</th></tr></thead>
-          <tbody>{byCourse.map((x) => <tr key={x.c.id}><td>{x.c.title}</td><td>{x.active}</td><td>{x.fresh}</td><td>{x.waiting ? <a className="text-amber-700 underline" href="/admin/students">{x.waiting}</a> : 0}</td>
+          <tbody>{byCourse.map((x) => <tr key={x.c.id}><td>{x.c.title}</td><td>{x.active}</td><td>{x.fresh}</td><td>{trainer ? "-" : x.waiting ? <a className="text-amber-700 underline" href="/admin/students">{x.waiting}</a> : 0}</td>
             <td>{x.done}</td><td>{x.all ? `${Math.round((x.done / x.all) * 100)}%` : "-"}</td><td>{x.rating ? `${x.rating} ★ (${x.reviews})` : "-"}</td></tr>)}</tbody></table>
       </section>
       <section className="card mt-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Trainer attendance</h2>

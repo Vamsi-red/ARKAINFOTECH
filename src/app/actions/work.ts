@@ -5,7 +5,7 @@
 // Users can only read these tables (RLS); each action checks the rules, then writes with the service key.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireStaff } from "@/lib/auth";
+import { getSession, requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/email";
@@ -232,4 +232,22 @@ export async function markAllRead() {
   const { here } = await who();
   await (await createClient()).from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null); // RLS: only their own
   go(`${here}?tab=alerts`, "All marked as read.");
+}
+
+// Their own email choices (staff in My Work → Notifications, students on their profile). Bells always arrive.
+export async function saveEmailSettings(form: FormData) {
+  const { user, profile } = await getSession();
+  if (!user || !profile) redirect("/login");
+  const raw = str(form, "back"), back = /^\/(admin|sales|trainer|manager|hr|accounts|placement-cell|operations)\/work\?tab=alerts$|^\/portal\/profile$/.test(raw) ? raw : "/";
+  const on = (k: string) => form.get(k) === "on", student = profile.role === "student";
+  const db = createAdminClient();
+  const { error } = await db.from("profiles").update({ email_alerts: on("email_alerts"), class_reminders: on("class_reminders"), ...(student ? {} : { daily_email: on("daily_email") }) }).eq("id", user.id);
+  if (error) redirect(`${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(error.message)}#email-settings`);
+  const email = (profile.email ?? "").toLowerCase();
+  if (student && email) { // offers and news: the same list the unsubscribe link uses
+    if (on("offers")) await db.from("email_optouts").delete().eq("email", email);
+    else await db.from("email_optouts").upsert({ email }, { onConflict: "email", ignoreDuplicates: true });
+  }
+  revalidatePath(back.split("?")[0]);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}ok=${encodeURIComponent("Email settings saved.")}#email-settings`);
 }

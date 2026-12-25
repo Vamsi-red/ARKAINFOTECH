@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { approvalLimits, overLimit } from "@/lib/rules";
 import { requireFinance } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
@@ -12,8 +13,8 @@ const PAY = "id, amount, status, receipt_no, paid_at, courses(title), profiles!p
 
 // Refunds: start one against a payment (from Payments, or by receipt number), then mark it paid once the money is sent.
 export default async function Refunds({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; payment?: string; receipt?: string }> }) {
-  await requireFinance();
-  const sp = await searchParams;
+  const { isAdmin } = await requireFinance();
+  const [sp, lim] = await Promise.all([searchParams, approvalLimits()]);
   const db = createAdminClient(); // role checked above
   const today = todayIST();
   const receipt = Number((sp.receipt ?? "").replace(/^ARKA-/i, "").trim());
@@ -59,11 +60,11 @@ export default async function Refunds({ searchParams }: { searchParams: Promise<
         {pending.length ? <table className="table mt-2"><thead><tr><th>Student</th><th>Amount</th><th>Reason</th><th>Paid out</th></tr></thead>
           <tbody>{pending.map((r) => <tr key={r.id}><td>{who(r.payment_id)}</td><td className="font-semibold">{paise(r.amount)}</td><td className="max-w-64 text-sm">{r.reason}<p className="muted text-xs">Added {when(r.created_at)}</p></td>
             <td><div className="flex flex-wrap items-center gap-2">
-              <form action={payRefund} className="flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={r.id} />
+              {overLimit(lim, "refund", r.amount, isAdmin) ? <span className="pill bg-amber-50 text-amber-800">Over {paise(lim.refund)}: an admin marks it paid</span> : <form action={payRefund} className="flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={r.id} />
                 <select className="input !w-auto !py-1.5 text-sm" name="method" aria-label="Sent by" defaultValue="razorpay">{Object.entries(REFUND_METHODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                 <input className="input !w-32 !py-1.5 text-sm" name="reference" placeholder="Reference" aria-label="Reference" maxLength={120} />
                 <input className="input !w-auto !py-1.5 text-sm" type="date" name="paid_on" defaultValue={today} max={today} aria-label="Sent on" />
-                <button className="btn !py-2">Mark paid</button></form>
+                <button className="btn !py-2">Mark paid</button></form>}
               <form action={cancelRefund}><input type="hidden" name="id" value={r.id} /><Confirm message={`Cancel this refund of ${paise(r.amount)}?`} className="text-xs text-red-600 underline">Cancel</Confirm></form>
             </div></td></tr>)}</tbody></table> : <p className="muted px-5 pb-5 pt-2 text-sm">Nothing to pay out.</p>}
       </section>

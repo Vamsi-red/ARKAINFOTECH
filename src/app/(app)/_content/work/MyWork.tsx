@@ -14,6 +14,7 @@ import LeaveRequest from "../hr/LeaveRequest";
 import { Alerts, Meetings, Projects, Reports, Team, type Ctx } from "./Ops";
 import { MyActivity, Performance } from "./Mine";
 import { MyCalendar } from "./MyCalendar";
+import { Approvals } from "./Approvals";
 import { DeptWorkspace } from "../DeptWorkspace";
 import { Documents, Requests } from "./Requests";
 import type { Tables } from "@/lib/database.types";
@@ -36,7 +37,7 @@ export default async function MyWork({ sp }: { sp: Sp }) {
   const team = people ?? [], reports = reportsData ?? [];
   const name = (id: string | null) => { const p = team.find((x) => x.id === id); return p ? p.full_name || p.email || "-" : "someone"; };
   const ctx: Ctx = { me: user.id, profile, role: profile.role, isAdmin, reports, team, name, here, today, sb, db };
-  const tabs: [string, string][] = [["tasks", "Tasks"], ["reports", "Daily report"], ...(isAdmin || profile.role === "operations" || reports.length ? [["team", "Team"] as [string, string]] : []), ["calendar", "Calendar"], ["meetings", "Meetings"], ["projects", "Projects"], ...(heads?.length ? [["department", heads.length > 1 ? "My departments" : "My department"] as [string, string]] : []), ["requests", "Requests"], ["documents", "Documents"],
+  const tabs: [string, string][] = [["tasks", "Tasks"], ["approvals", "Approvals"], ["reports", "Daily report"], ...(isAdmin || profile.role === "operations" || reports.length ? [["team", "Team"] as [string, string]] : []), ["calendar", "Calendar"], ["meetings", "Meetings"], ["projects", "Projects"], ...(heads?.length ? [["department", heads.length > 1 ? "My departments" : "My department"] as [string, string]] : []), ["requests", "Requests"], ["documents", "Documents"],
     ...(isAdmin ? [] : [["performance", "My performance"] as [string, string]]), ["activity", "Activity"], ["alerts", unread ? `Notifications (${unread})` : "Notifications"]];
   const tab = tabs.some(([k]) => k === sp.tab) ? sp.tab! : "tasks";
   return (
@@ -47,7 +48,7 @@ export default async function MyWork({ sp }: { sp: Sp }) {
           className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${tab === k ? "border-navy text-navy" : "border-transparent text-slate-500 hover:text-navy"}`}>{l}</Link>)}
       </nav>
       <Flash ok={sp.ok} error={sp.error} />
-      {tab === "calendar" ? <MyCalendar c={ctx} month={sp.m} /> : tab === "department" ? <MyDepartment heads={heads!} pick={sp.day} here={here} /> : tab === "reports" ? <Reports c={ctx} day={sp.day} /> : tab === "team" ? <Team c={ctx} day={sp.day} /> : tab === "meetings" ? <Meetings c={ctx} />
+      {tab === "approvals" ? <Approvals c={ctx} /> : tab === "calendar" ? <MyCalendar c={ctx} month={sp.m} /> : tab === "department" ? <MyDepartment heads={heads!} pick={sp.day} here={here} /> : tab === "reports" ? <Reports c={ctx} day={sp.day} /> : tab === "team" ? <Team c={ctx} day={sp.day} /> : tab === "meetings" ? <Meetings c={ctx} />
         : tab === "projects" ? <Projects c={ctx} /> : tab === "performance" ? <Performance c={ctx} month={sp.m} /> : tab === "activity" ? <MyActivity c={ctx} who={sp.who} before={sp.before} /> : tab === "requests" ? <Requests c={ctx} /> : tab === "documents" ? <Documents c={ctx} /> : tab === "alerts" ? <Alerts c={ctx} unread={unread ?? 0} /> : <Tasks c={ctx} project={sp.project} />}
     </>
   );
@@ -198,7 +199,7 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
       {!isAdmin && working && !att?.check_in ? <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">You haven&apos;t checked in today. <Link href={meFor(role)} className="font-semibold underline">Check in on My HR</Link></p> : null}
 
       {waiting && !proj ? <section id="approvals" className="card mb-6 scroll-mt-6">
-        <h2 className="font-bold text-navy">Waiting for you</h2>
+        <h2 className="flex flex-wrap items-baseline justify-between gap-2 font-bold text-navy">Waiting for you<Link href={`${here}?tab=approvals`} className="text-sm font-semibold text-brand-600 underline">See each one in Approvals</Link></h2>
         {inbox.some(([n]) => n) ? <ul className="mt-2 space-y-1 text-sm">{inbox.filter(([n]) => n).map(([n, l], i) => <li key={i}><b>{n}</b> {l}</li>)}</ul> : null}
         {myLeave?.length ? <div className="mt-2 divide-y divide-line">{myLeave.map((r) => <LeaveRequest key={r.id} r={r} name={name(r.user_id)} back={`${here}#approvals`} extra="reports to you" />)}</div> : null}
       </section> : null}

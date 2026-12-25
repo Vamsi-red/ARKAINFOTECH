@@ -150,3 +150,14 @@ eq(readItems(form({ item_1: "x", rate_1: "0" })), "Line 1: enter the rate in ₹
 eq(readItems(form({ item_1: "x", rate_1: "5", qty_1: "-1" })), "Line 1: the quantity must be more than 0.", "negative quantity");
 eq(JSON.stringify(readItems(form({ item_3: "Workshop", rate_3: "₹1,500.50", sac_3: "99 92" }))), JSON.stringify([{ description: "Workshop", sac: "9992", qty: 1, rate: 1500_50 }]), "rupees to paise, qty 1 by default, blank lines skipped");
 console.log("invoices check ok");
+
+import { overLimit, readLimits, readRules } from "../src/lib/rules-core.ts";
+const r0 = readRules({});
+eq(r0.batch_start.on && r0.fee_before.n === 2 && r0.absent_students.n === 3 && r0.probation.n === 7, true, "defaults: everything on, usual numbers");
+const r1 = readRules({ class_today: { on: false }, absent_students: { on: true, n: 5 }, fee_before: { n: 99 }, probation: { n: "x" } });
+eq(r1.class_today.on, false, "switched off"); eq(r1.absent_students.n, 5, "number kept"); eq(r1.fee_before.n, 2, "out of range falls back"); eq(r1.probation.n, 7, "junk falls back");
+const l = readLimits({ purchase: 500000, expense: -1, refund: "9" });
+eq(JSON.stringify(l), JSON.stringify({ purchase: 500000, expense: 0, refund: 0 }), "only whole positive paise kept");
+eq(overLimit(l, "purchase", 500001, false), true, "over the limit needs an admin"); eq(overLimit(l, "purchase", 500000, false), false, "at the limit is fine");
+eq(overLimit(l, "purchase", 900000, true), false, "admins any amount"); eq(overLimit(l, "expense", 9e9, false), false, "no limit set");
+console.log("rules check ok");

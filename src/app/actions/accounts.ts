@@ -1,4 +1,5 @@
 "use server";
+import { approvalLimits, overLimit } from "@/lib/rules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { meFor, requireFinance, requireStaff } from "@/lib/auth";
@@ -80,13 +81,14 @@ export async function claimExpense(form: FormData) {
   const { error } = await createAdminClient().from("expenses").insert({ ...v, payee: profile.full_name || profile.email, status: "submitted", claimed_by: user.id, created_by: user.id });
   saved(error, back);
   const who = profile.full_name || profile.email || "A team member";
-  let to = (await financePeople()).filter((p) => p.id !== user.id);
-  // the only Accounts person can't approve their own claim: tell the admins
-  if (!to.length) to = (await createAdminClient().from("profiles").select("id, email, role").eq("role", "admin").eq("is_demo", false)).data ?? [];
+  const lim = await approvalLimits(), over = lim.expense > 0 && v.amount > lim.expense; // over the limit: an admin approves (Admin → Rules)
+  let to = over ? [] : (await financePeople()).filter((p) => p.id !== user.id);
+  // over the limit, or the only Accounts person can't approve their own claim: tell the admins
+  if (!to.length) to = ((await createAdminClient().from("profiles").select("id, email, role").eq("role", "admin").eq("is_demo", false)).data ?? []).filter((p) => p.id !== user.id);
   await tell(to, `Expense claim from ${who}: ${rs(v.amount)}`,
     [`${v.category}: ${v.description}`, `Spent on ${v.spent_on}.`], { label: "Review the claim", url: `${siteUrl()}${EXP}#claims` });
   refresh(); revalidatePath(meFor(profile.role));
-  go(back, "Claim sent to Accounts.");
+  go(back, over ? `Claim sent. It's over ${rs(lim.expense)}, so an admin approves it.` : "Claim sent to Accounts.");
 }
 
 export async function withdrawClaim(form: FormData) {
@@ -109,6 +111,8 @@ export async function decideExpense(form: FormData) {
   const { data: e } = await db.from("expenses").select("*").eq("id", id).eq("status", "submitted").maybeSingle();
   if (!e) go(back, "Already decided.");
   if (e!.claimed_by === user.id && !isAdmin) go(back, "Someone else has to approve your own claim.", "error");
+  const lim = await approvalLimits();
+  if (approve && overLimit(lim, "expense", e!.amount, isAdmin)) go(back, `It's over the ${rs(lim.expense)} limit: an admin approves this one.`, "error");
   if (!approve && !note) go(back, "Say why it's rejected.", "error");
   await db.from("expenses").update({ status: approve ? "approved" : "rejected", note, decided_by: user.id, decided_at: new Date().toISOString() }).eq("id", id).eq("status", "submitted");
   const { data: p } = e!.claimed_by ? await db.from("profiles").select("id, email, role").eq("id", e!.claimed_by).maybeSingle() : { data: null };
@@ -150,21 +154,24 @@ export async function requestRefund(form: FormData) {
   if (!reason) go(back, "Say why it's refunded.", "error");
   const { error } = await db.from("refunds").insert({ payment_id: pid, amount, reason, requested_by: user.id });
   saved(error, back);
-  const others = (await financePeople()).filter((x) => x.id !== user.id);
+  const lim = await approvalLimits(), over = lim.refund > 0 && amount > lim.refund; // over the limit: an admin marks it paid (Admin → Rules)
+  const others = (over ? (await db.from("profiles").select("id, email, role").eq("role", "admin").eq("is_demo", false)).data ?? [] : await financePeople()).filter((x) => x.id !== user.id);
   if (others.length) await tell(others, `Refund to pay: ${rs(amount)} to ${p!.profiles?.full_name || "a student"}`,
-    [`Receipt ARKA-${p!.receipt_no}. Reason: ${reason}`, `Added by ${profile.full_name || profile.email}.`], { label: "Open refunds", url: `${siteUrl()}/accounts/refunds` });
+    [`Receipt ARKA-${p!.receipt_no}. Reason: ${reason}`, `Added by ${profile.full_name || profile.email}.`, ...(over ? [`It's over the ${rs(lim.refund)} limit, so an admin marks it paid.`] : [])], { label: "Open refunds", url: `${siteUrl()}/accounts/refunds` });
   refresh();
   go("/accounts/refunds", `Refund of ${rs(amount)} added. Mark it paid once the money is sent.`);
 }
 
 export async function payRefund(form: FormData) {
-  const { user } = await requireFinance();
+  const { user, isAdmin } = await requireFinance();
   const id = str(form, "id"), method = str(form, "method"), on = str(form, "paid_on") || todayIST(), ref = str(form, "reference").slice(0, 120) || null;
   const back = "/accounts/refunds";
   if (!isId(id)) go(back, "Nothing to pay.", "error");
   if (!(method in REFUND_METHODS)) go(back, "Pick how the money was sent.", "error");
   if (!isDay(on) || on > todayIST()) go(back, "Pick the day it was sent (not a future date).", "error");
-  const db = createAdminClient();
+  const db = createAdminClient(), lim = await approvalLimits();
+  const { data: pre } = await db.from("refunds").select("amount").eq("id", id).maybeSingle();
+  if (pre && overLimit(lim, "refund", pre.amount, isAdmin)) go(back, `It's over the ${rs(lim.refund)} limit: an admin marks this one paid.`, "error");
   const { data: r } = await db.from("refunds").update({ status: "paid", method, reference: ref, paid_on: on, decided_by: user.id, decided_at: new Date().toISOString() })
     .eq("id", id).eq("status", "pending").select("*").maybeSingle();
   if (!r) go(back, "Already handled.");

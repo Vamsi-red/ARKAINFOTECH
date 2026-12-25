@@ -21,7 +21,9 @@ export async function tell(to: Who | Who[], subject: string, lines: string[], ct
   const list = Array.isArray(to) ? to : [to], site = siteUrl();
   const url = cta?.url.startsWith(`${site}/`) ? cta.url.slice(site.length) : null;
   await notify(list.map((p) => ({ user_id: p.id, title: subject, body: lines.join(" ").slice(0, 300), url })));
-  const emails = list.map((p) => p.email).filter((e): e is string => !!e);
+  // Their settings: people who turned email alerts off get the bell only.
+  const { data: off } = await createAdminClient().from("profiles").select("id").in("id", list.map((p) => p.id)).eq("email_alerts", false);
+  const emails = list.filter((p) => !off?.some((o) => o.id === p.id)).map((p) => p.email).filter((e): e is string => !!e);
   if (emails.length) await sendEmail(emails.length === 1 ? emails[0] : emails, subject, lines, cta);
 }
 

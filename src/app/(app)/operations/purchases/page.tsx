@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { decidePurchase } from "@/app/actions/operations";
 import { PURCHASE_STATE, purchaseState } from "@/lib/ops";
 import { niceDay } from "@/lib/hr";
+import { approvalLimits, overLimit } from "@/lib/rules";
 import { Flash, PageTitle, paise, when } from "@/components/app/ui";
 
 export const metadata: Metadata = { title: "Purchases" };
@@ -11,10 +12,10 @@ const TABS = [["requested", "To approve"], ["to_buy", "Approved · to buy"], ["b
 
 // Purchase requests from the team: approve (Accounts then buys and records the expense) or turn down with a note.
 export default async function Purchases({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; tab?: string }> }) {
-  const { profile } = await requireOps();
+  const { profile, isAdmin } = await requireOps();
   const sp = await searchParams, tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "requested";
   const db = createAdminClient(); // role checked above
-  const { data } = await db.from("purchase_requests").select("*").order("created_at", { ascending: false }).limit(500);
+  const [{ data }, lim] = await Promise.all([db.from("purchase_requests").select("*").order("created_at", { ascending: false }).limit(500), approvalLimits()]);
   const all = data ?? [], state = (p: (typeof all)[number]) => { const s = purchaseState(p); return s === "rejected" || s === "cancelled" ? "closed" : s; };
   const list = all.filter((p) => state(p) === tab).sort((a, b) => tab === "requested" ? a.created_at.localeCompare(b.created_at) : 0);
   const ids = [...new Set(all.flatMap((p) => [p.requested_by, p.decided_by]).filter((x): x is string => !!x))];
@@ -46,7 +47,7 @@ export default async function Purchases({ searchParams }: { searchParams: Promis
             {p.status === "requested" ? p.requested_by === profile.id ? <p className="muted mt-2 text-xs">Your own request: someone else approves it.</p> : (
               <form action={decidePurchase} className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3"><input type="hidden" name="id" value={p.id} />
                 <input className="input !h-9 min-w-48 flex-1" name="note" maxLength={500} placeholder="Note (needed to turn it down)" aria-label={`Note on ${p.item}`} />
-                <button className="btn !h-9" name="decision" value="approve">Approve</button><button className="btn-ghost !h-9" name="decision" value="reject">Turn down</button></form>) : null}
+                {overLimit(lim, "purchase", p.estimate, isAdmin) ? <span className="pill bg-amber-50 text-amber-800">Over {paise(lim.purchase)}: an admin approves</span> : <button className="btn !h-9" name="decision" value="approve">Approve</button>}<button className="btn-ghost !h-9" name="decision" value="reject">Turn down</button></form>) : null}
           </section>); })}</div>
       </> : <p className="muted card text-center">{tab === "requested" ? "Nothing waiting for approval." : "Nothing here."}</p>}
       <p className="muted mt-4 text-xs">Anyone on the team asks from My Work → Requests. Bought = Accounts recorded the expense; if that expense is deleted, it&apos;s back in “to buy”.</p>

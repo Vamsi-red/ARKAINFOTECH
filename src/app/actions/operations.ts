@@ -2,6 +2,7 @@
 // Operations: purchase requests (anyone asks, Operations approves, Accounts buys and records the expense), the issue desk
 // (anyone reports, Operations assigns and resolves), and documents. Written with the service key after checks;
 // recorded_by names who did it in the history.
+import { approvalLimits, overLimit } from "@/lib/rules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireFinance, requireOps, requireStaff } from "@/lib/auth";
@@ -27,6 +28,9 @@ const nowIso = () => new Date().toISOString();
 const refresh = () => { for (const p of ["/operations", "/accounts/purchases", "/accounts", "/admin"]) revalidatePath(p, "layout"); };
 // Who hears about new requests: the Operations team, or the admins when there's none yet. Same for Accounts.
 // The role's people other than whoever acted (their own request still needs someone else); admins when nobody is left.
+async function admins(not?: string) {
+  return (await createAdminClient().from("profiles").select("id, email, role").eq("role", "admin").eq("is_demo", false).neq("id", not ?? "00000000-0000-0000-0000-000000000000")).data ?? [];
+}
 async function people(role: "operations" | "accounts", not?: string) {
   const { data } = await createAdminClient().from("profiles").select("id, email, role").in("role", [role, "admin"]).eq("is_demo", false).neq("id", not ?? "00000000-0000-0000-0000-000000000000");
   const own = (data ?? []).filter((p) => p.role === role);
@@ -49,7 +53,10 @@ export async function requestPurchase(form: FormData) {
   const { error } = await db.from("purchase_requests").insert({ id, requested_by: user.id, department_id: profile.department_id, item, details: opt(form, "details", 2000), quantity: qty,
     estimate, needed_by: needed || null, quote_path: ownFile(str(form, "quote_path"), "purchases", id), recorded_by: user.id });
   if (error) go(back, error.code === "23505" ? "That request was sent already." : error.message, "error");
-  await tell(await people("operations", user.id), `Purchase request: ${item}`, [`${who(profile)} asks for ${qty} × ${item}, about ${rs(estimate)} in all${needed ? `, needed by ${needed}` : ""}.`, "Approve or turn it down in Operations → Purchases."],
+  const lim = await approvalLimits(), over = lim.purchase > 0 && estimate > lim.purchase; // over the limit: an admin approves (Admin → Rules)
+  const to = await people("operations", user.id), extra = over ? (await admins(user.id)).filter((a) => !to.some((t) => t.id === a.id)) : [];
+  await tell([...to, ...extra], `Purchase request: ${item}`, [`${who(profile)} asks for ${qty} × ${item}, about ${rs(estimate)} in all${needed ? `, needed by ${needed}` : ""}.`,
+    over ? `It's over the ${rs(lim.purchase)} limit, so an admin approves it in Operations → Purchases.` : "Approve or turn it down in Operations → Purchases."],
     { label: "Open purchase requests", url: `${siteUrl()}/operations/purchases` });
   refresh(); revalidatePath(back.split("?")[0]);
   go(back, "Sent to Operations for approval. You'll hear back here and by email.");
@@ -65,7 +72,7 @@ export async function cancelPurchase(form: FormData) {
 }
 // Operations approves or turns down a request (never their own). Approved ones go to Accounts to buy.
 export async function decidePurchase(form: FormData) {
-  const { user, profile } = await requireOps();
+  const { user, profile, isAdmin } = await requireOps();
   const back = "/operations/purchases", id = str(form, "id"), yes = str(form, "decision") === "approve", note = opt(form, "note", 500);
   if (!isId(id)) go(back, "Unknown request.", "error");
   if (!yes && !note) go(back, "Say why it's turned down, so they know.", "error");
@@ -73,6 +80,8 @@ export async function decidePurchase(form: FormData) {
   const { data: p } = await db.from("purchase_requests").select("*").eq("id", id).maybeSingle();
   if (!p || p.status !== "requested") go(back, "That request isn't waiting any more.", "error");
   if (p!.requested_by === user.id) go(back, "Someone else has to approve your own request.", "error");
+  const lim = await approvalLimits();
+  if (yes && overLimit(lim, "purchase", p!.estimate, isAdmin)) go(back, `It's over the ${rs(lim.purchase)} limit: an admin approves this one.`, "error");
   const { error } = await db.from("purchase_requests").update({ status: yes ? "approved" : "rejected", decided_by: user.id, decided_at: nowIso(), decision_note: note, recorded_by: user.id, updated_at: nowIso() })
     .eq("id", id).eq("status", "requested");
   if (error) go(back, error.message, "error");

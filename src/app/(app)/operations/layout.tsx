@@ -6,7 +6,7 @@ import { workFor } from "@/lib/work";
 export default async function OperationsLayout({ children }: { children: React.ReactNode }) {
   const { profile, isAdmin } = await requireOps();
   const nav: [string, string][] = [["/operations", "Dashboard"], ["/operations/work", "My Work"], ["/operations/departments", "Departments"], ["/operations/purchases", "Purchases"],
-    ["/operations/issues", "Issues"], ["/operations/work?tab=documents", "Documents"]];
+    ["/operations/issues", "Issues"], ["/operations/reports", "Reports"], ["/operations/work?tab=documents", "Documents"]];
   nav.push(isAdmin ? ["/admin", "← Admin dashboard"] : ["/operations/me", "My HR"]);
   return <Shell bell={`${workFor(profile.role)}?tab=alerts`} search="/operations/search" area="Operations" nav={nav} name={profile.full_name || profile.email || "Operations"}>{children}</Shell>;
 }

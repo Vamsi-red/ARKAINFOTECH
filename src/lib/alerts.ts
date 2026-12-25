@@ -2,15 +2,16 @@ import "server-only";
 import { createAdminClient } from "./supabase/admin";
 import { sendEmail, siteUrl } from "./email";
 import { notify } from "./notify";
+import type { Rules } from "./rules-core";
 import { addDays, holidaySet, hrSettings, istTime, niceDay, probationEnd, STAFF_ROLES, weekday } from "./hr";
 import { workFor } from "./work";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 // Daily work alerts, from the 9:00 IST job. Every alert has a key, so running twice in a day adds and sends nothing new.
-export async function workAlerts(today: string) {
+export async function workAlerts(today: string, rules: Rules) {
   const db = createAdminClient(), s = await hrSettings(), yesterday = addDays(today, -1), site = siteUrl();
-  const { data } = await db.from("profiles").select("id, full_name, email, role, reports_to, employment_status, joined_on").in("role", [...STAFF_ROLES]).eq("is_demo", false);
+  const { data } = await db.from("profiles").select("id, full_name, email, role, reports_to, employment_status, joined_on, email_alerts, daily_email").in("role", [...STAFF_ROLES]).eq("is_demo", false);
   const staff = data ?? [], byId = new Map(staff.map((p) => [p.id, p]));
   const nm = (id: string) => byId.get(id)?.full_name || byId.get(id)?.email || "someone";
   const sent = { days: 0, absent: 0, reports: 0, probation: 0, students: 0 };
@@ -21,7 +22,7 @@ export async function workAlerts(today: string) {
     db.from("meetings").select("id, title, starts_at, created_by, place").gte("starts_at", `${today}T00:00:00+05:30`).lte("starts_at", `${today}T23:59:59+05:30`).order("starts_at"),
   ]);
   const mp = meetings?.length ? (await db.from("meeting_people").select("meeting_id, user_id").in("meeting_id", meetings.map((m) => m.id))).data ?? [] : [];
-  for (const p of staff) {
+  for (const p of rules.your_day.on ? staff : []) {
     const mine = (tasks ?? []).filter((t) => t.assignee_id === p.id), late = mine.filter((t) => t.due_on! < today), dueToday = mine.filter((t) => t.due_on === today);
     const ms = (meetings ?? []).filter((m) => m.created_by === p.id || mp.some((x) => x.meeting_id === m.id && x.user_id === p.id));
     if (!mine.length && !ms.length) continue;
@@ -30,7 +31,7 @@ export async function workAlerts(today: string) {
     const url = `${workFor(p.role)}${mine.length ? "" : "?tab=meetings"}`;
     if (!(await notify([{ user_id: p.id, title, body: lines.join(" "), url, key: `day:${today}:${p.id}` }])).length) continue;
     sent.days++;
-    if (p.email && (late.length || ms.length)) await sendEmail(p.email, `Today: ${title}`, [`Good morning ${(p.full_name || "there").split(" ")[0]},`, ...lines.slice(0, 20)], { label: "Open My Work", url: `${site}${url}` });
+    if (p.email && p.daily_email && (late.length || ms.length)) await sendEmail(p.email, `Today: ${title}`, [`Good morning ${(p.full_name || "there").split(" ")[0]},`, ...lines.slice(0, 20)], { label: "Open My Work", url: `${site}${url}` });
   }
 
   // 2) Didn't check in yesterday (a working day, not on leave) → their manager. Only people who use check-in
@@ -38,7 +39,7 @@ export async function workAlerts(today: string) {
   const offYesterday = s.weekOff.includes(weekday(yesterday)) || (await holidaySet(yesterday, yesterday)).has(yesterday);
   const { data: leave } = await db.from("leave_requests").select("user_id, kind").eq("status", "approved").lte("from_day", yesterday).gte("to_day", yesterday);
   const away = new Set((leave ?? []).filter((l) => l.kind !== "wfh").map((l) => l.user_id));
-  if (!offYesterday) {
+  if (!offYesterday && rules.absent.on) {
     const { data: att } = await db.from("staff_attendance").select("user_id, day").not("check_in", "is", null).gte("day", addDays(today, -14)).lt("day", today);
     const uses = new Set((att ?? []).map((a) => a.user_id)), wasIn = new Set((att ?? []).filter((a) => a.day === yesterday).map((a) => a.user_id));
     const missing = staff.filter((p) => p.role !== "admin" && uses.has(p.id) && !wasIn.has(p.id) && !away.has(p.id) && p.reports_to && byId.has(p.reports_to));
@@ -47,7 +48,7 @@ export async function workAlerts(today: string) {
       const title = `Didn't check in on ${niceDay(yesterday)}: ${list}`, url = `${workFor(b.role)}?tab=team&day=${yesterday}`;
       if (!(await notify([{ user_id: boss, title, url, key: `absent:${yesterday}:${boss}` }])).length) continue;
       sent.absent++;
-      if (b.email) await sendEmail(b.email, title, [`These people didn't check in on ${niceDay(yesterday)} and weren't on leave: ${list}.`, "If they were working, HR can correct the attendance register."], { label: "Open your team", url: `${site}${url}` });
+      if (b.email && b.email_alerts) await sendEmail(b.email, title, [`These people didn't check in on ${niceDay(yesterday)} and weren't on leave: ${list}.`, "If they were working, HR can correct the attendance register."], { label: "Open your team", url: `${site}${url}` });
     }
   }
 
@@ -61,21 +62,22 @@ export async function workAlerts(today: string) {
   }
 
   // 4) Probation ending: a week before and on the day → HR (or the admins if there's no one in HR).
-  if (s.probation > 0) {
+  if (s.probation > 0 && rules.probation.on) {
     const hr = staff.filter((p) => p.role === "hr"), to = hr.length ? hr : staff.filter((p) => p.role === "admin");
     for (const p of staff.filter((x) => x.employment_status === "probation" && x.joined_on)) {
       const e = probationEnd(p.joined_on!, s.probation);
-      if (e !== today && e !== addDays(today, 7)) continue;
+      if (e !== today && e !== addDays(today, rules.probation.n)) continue;
       const title = `${nm(p.id)}'s probation ${e === today ? "ends today" : `ends on ${niceDay(e)}`}`, url = `/hr/employees/${p.id}`;
-      if (!(await notify(to.map((h) => ({ user_id: h.id, title, body: "Confirm them, extend it or end it on their employee page.", url, key: `probation:${p.id}:${e}:${e === today ? 0 : 7}:${h.id}` })))).length) continue;
+      if (!(await notify(to.map((h) => ({ user_id: h.id, title, body: "Confirm them, extend it or end it on their employee page.", url, key: `probation:${p.id}:${e}:${e === today ? 0 : rules.probation.n}:${h.id}` })))).length) continue;
       sent.probation++;
-      const emails = to.map((h) => h.email).filter((x): x is string => !!x);
+      const emails = to.filter((h) => h.email_alerts).map((h) => h.email).filter((x): x is string => !!x);
       if (emails.length) await sendEmail(emails, title, [`${nm(p.id)} joined on ${niceDay(p.joined_on!)}; ${s.probation} months of probation ${e === today ? "end today" : `end on ${niceDay(e)}`}.`, "Change their status on their employee page once you decide."], { label: "Open their details", url: `${site}${url}` });
     }
   }
 
-  // 5) Students absent from their last 3 marked classes in a batch → the batch's trainer. Fires again only if they miss another.
-  const { data: sess } = await db.from("class_sessions").select("id, batch_id, starts_at").is("cancelled_at", null).gte("starts_at", new Date(Date.now() - 45 * 864e5).toISOString()).lt("starts_at", new Date().toISOString());
+  // 5) Students absent from their last few marked classes in a batch (3 unless Admin → Rules says otherwise) → the batch's trainer.
+  // Fires again only if they miss another.
+  const { data: sess } = !rules.absent_students.on ? { data: [] } : await db.from("class_sessions").select("id, batch_id, starts_at").is("cancelled_at", null).gte("starts_at", new Date(Date.now() - 45 * 864e5).toISOString()).lt("starts_at", new Date().toISOString());
   if (sess?.length) {
     const at = new Map(sess.map((x) => [x.id, x]));
     const { data: marks } = await db.from("attendance").select("session_id, student_id, present").in("session_id", sess.map((x) => x.id));
@@ -86,7 +88,7 @@ export async function workAlerts(today: string) {
       if (!v.stop) { if (m.present) v.stop = true; else v.n++; }
       streak.set(k, v);
     }
-    const flagged = [...streak.values()].filter((v) => v.n >= 3);
+    const flagged = [...streak.values()].filter((v) => v.n >= rules.absent_students.n);
     if (flagged.length) {
       const [{ data: bs }, { data: kids }] = await Promise.all([
         db.from("batches").select("id, name, trainer_id, courses(title)").in("id", [...new Set(flagged.map((f) => f.batch))]),
@@ -98,7 +100,7 @@ export async function workAlerts(today: string) {
         const got = await notify(list.map((f) => ({ user_id: t.id, title: `${who(f.student)} missed ${f.n} classes in a row`, body: `${b.courses?.title ?? ""} · ${b.name}`, url, key: `absent3:${f.batch}:${f.student}:${f.last}` })));
         if (!got.length) continue;
         sent.students += got.length;
-        if (t.email) await sendEmail(t.email, `${plural(got.length, "student")} missing classes: ${b.courses?.title ?? b.name}`, [
+        if (t.email && t.email_alerts) await sendEmail(t.email, `${plural(got.length, "student")} missing classes: ${b.courses?.title ?? b.name}`, [
           `These students in ${b.name} have missed their last few classes:`, ...list.map((f) => `• ${who(f.student)}: ${f.n} in a row`), "A quick call or message often brings them back.",
         ], { label: "Open the batch", url: `${site}${url}` });
       }

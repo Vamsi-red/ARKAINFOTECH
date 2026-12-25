@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { approvalLimits, overLimit } from "@/lib/rules";
 import { requireFinance } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
@@ -21,8 +22,8 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
   const cat = (EXPENSE_CATEGORIES as readonly string[]).includes(sp.category ?? "") ? sp.category! : "";
   let q = db.from("expenses").select("*").gte("spent_on", `${month}-01`).lt("spent_on", nextMonthStart(month)).order("spent_on", { ascending: false }).order("created_at", { ascending: false });
   if (cat) q = q.eq("category", cat);
-  const [{ data: open }, { data: list }, { data: vendors }] = await Promise.all([db.from("expenses").select("*").in("status", ["submitted", "approved"]).order("spent_on"), q,
-    db.from("vendors").select("id, name").eq("active", true).order("name")]);
+  const [{ data: open }, { data: list }, { data: vendors }, lim] = await Promise.all([db.from("expenses").select("*").in("status", ["submitted", "approved"]).order("spent_on"), q,
+    db.from("vendors").select("id, name").eq("active", true).order("name"), approvalLimits()]);
   const all = [...(open ?? []), ...(list ?? [])];
   const ids = [...new Set(all.flatMap((e) => [e.claimed_by, e.created_by]).filter((x): x is string => !!x))];
   const bills = [...new Set(all.map((e) => e.bill_path).filter((x): x is string => !!x))];
@@ -51,7 +52,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
           <tbody>{claims.map((e) => <tr key={e.id}><td className="whitespace-nowrap">{e.spent_on}</td><td>{what(e)}</td><td>{amt(e)}</td><td>{bill(e)}</td>
             <td><div className="flex flex-wrap items-center gap-3">
               {e.claimed_by === user.id && !isAdmin ? <span className="muted text-xs">Your own claim: someone else approves it</span>
-                : <form action={decideExpense}><input type="hidden" name="id" value={e.id} /><button name="decision" value="approve" className="btn !py-2">Approve</button></form>}
+                : overLimit(lim, "expense", e.amount, isAdmin) ? <span className="pill bg-amber-50 text-amber-800">Over {paise(lim.expense)}: an admin approves</span> : <form action={decideExpense}><input type="hidden" name="id" value={e.id} /><button name="decision" value="approve" className="btn !py-2">Approve</button></form>}
               <form action={decideExpense} className="flex items-center gap-2"><input type="hidden" name="id" value={e.id} />
                 <input className="input !w-44 !py-1.5 text-sm" name="note" placeholder="Reason to reject" aria-label="Reason to reject" maxLength={300} />
                 <button name="decision" value="reject" className="text-sm text-red-600 underline">Reject</button></form>

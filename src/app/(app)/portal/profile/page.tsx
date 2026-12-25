@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import EmailSettings from "@/app/(app)/_content/EmailSettings";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Flash, PageTitle, when } from "@/components/app/ui";
@@ -14,6 +16,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const [{ profile }, sp] = await Promise.all([requireStudent(), searchParams]);
   const next = sp.next;
   const sb = await createClient();
+  const { data: optOut } = await createAdminClient().from("email_optouts").select("email").eq("email", (profile.email ?? "").toLowerCase()).maybeSingle(); // server-only table
   const { data: docs } = await sb.from("student_documents").select("id, kind, file_path, verified_at, created_at").eq("student_id", profile.id).order("created_at", { ascending: false });
   // private files: short-lived links, storage RLS checks the folder is theirs
   const signed = docs?.length ? (await sb.storage.from("student-files").createSignedUrls(docs.map((d) => d.file_path), 3600)).data ?? [] : [];
@@ -25,6 +28,8 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
       {next?.startsWith("/checkout/") ? <p className="mb-4 rounded-lg bg-sky-50 px-4 py-3 text-sm text-navy">Add your phone / WhatsApp number, then we&apos;ll take you straight to payment.</p> : null}
       <ProfileForm name={profile.full_name} phone={profile.phone ?? ""} email={profile.email ?? ""} next={next?.startsWith("/checkout/") ? next : ""}
         more={{ date_of_birth, city, address, qualification, specialization, college, graduation_year, linkedin_url }} />
+
+      <div className="mt-6 max-w-4xl"><EmailSettings p={profile} back="/portal/profile" offers={!optOut} /></div>
 
       <section id="documents" className="card mt-6 max-w-4xl scroll-mt-6">
         <h2 className="font-bold text-navy">Documents</h2>

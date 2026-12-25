@@ -4,10 +4,10 @@ import Bell from "./Bell";
 import Areas from "./Areas";
 
 // Shared frame for the student portal and the admin dashboard.
-// `bell`: where the notifications bell links (staff portals).
-export default function Shell({ area, nav, name, children, search, bell }: { area: string; nav: Nav; name: string; children: ReactNode; search?: string; bell?: string }) {
+// `bell`: where the notifications bell links. `theme`: dark or auto (follow the device) for the student portal (dark.css).
+export default function Shell({ area, nav, name, children, search, bell, theme }: { area: string; nav: Nav; name: string; children: ReactNode; search?: string; bell?: string; theme?: "dark" | "auto" }) {
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[250px_1fr]">
+    <div className={`min-h-screen lg:grid lg:grid-cols-[250px_1fr] ${theme ? `theme-${theme} bg-mist text-ink` : ""}`}>
       <aside className="border-b border-line bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between gap-3 px-5 py-4">
           <a href="/" className="flex min-w-0 items-center gap-2 lg:flex-col lg:items-start lg:gap-1.5" aria-label="Arka Infotech website">

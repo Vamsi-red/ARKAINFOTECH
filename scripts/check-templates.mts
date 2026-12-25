@@ -193,7 +193,7 @@ eq(openUrl("staff-files", "staff/a b/1-x.pdf", "/hr/employees/1#documents"), "/o
 eq(againUrl("/payslip/1"), "/login?again=1&next=%2Fpayslip%2F1", "sign in again link");
 console.log("sensitive check ok");
 
-import { clock, hm, streaks, lastDays, byModule } from "../src/lib/lms-core.ts";
+import { clock, hm, streaks, lastDays, byModule, accessOpen, ownPath, badges, points } from "../src/lib/lms-core.ts";
 eq(clock(222), "3:42", "clock minutes");
 eq(clock(3723), "1:02:03", "clock hours");
 eq(hm(7800), "2h 10m", "hours and minutes");
@@ -208,4 +208,11 @@ const lmsBase = { held: [], present: new Set<string>(), marked: new Set<string>(
 eq(progressOf({ ...lmsBase, lessons: { watched: 1, total: 4 } }).completion, 25, "self-paced: lessons alone");
 eq(progressOf({ ...lmsBase, assignments: ["a"], subs: new Map([["a", "approved"]]), lessons: { watched: 0, total: 2 } }).completion, 50, "assignments and lessons averaged");
 eq(progressOf({ ...lmsBase, held: ["s"], marked: new Set(["s"]), present: new Set(["s"]) }).completion, 100, "attendance alone");
+eq(accessOpen(null, "2027-01-10") && accessOpen("2027-01-10", "2027-01-10") && !accessOpen("2027-01-09", "2027-01-10"), true, "access: lifetime, last day open, day after closed");
+eq(ownPath("u1/a.png", "u1") && !ownPath("u2/a.png", "u1") && !ownPath("u1/../u2/a.png", "u1") && !ownPath("u1/" + "x".repeat(300), "u1"), true, "ownPath: own folder only");
+eq(points(3, 1, [80, 50.4]), 30 + 50 + 130, "points: 10 a lesson, 50 approved work, test %");
+{ const zero = badges({ lessons: 0, bestStreak: 0, notes: 0, approved: 0, testsPassed: 0, perfect: 0, completed: 0, hours: 0 });
+  const some = badges({ lessons: 12, bestStreak: 8, notes: 0, approved: 1, testsPassed: 0, perfect: 0, completed: 0, hours: 0.5 });
+  eq(zero.earned === 0 && zero.next?.name === "First lesson", true, "badges: none yet, next is the first lesson");
+  eq(!!some.all.find((b) => b.name === "10 lessons")?.got && !!some.all.find((b) => b.name === "7-day streak")?.got && !some.all.find((b) => b.name === "50 lessons")?.got, true, "badges: earned by count and best streak"); }
 console.log("lms check ok");

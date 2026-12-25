@@ -142,7 +142,9 @@ export async function addMaterial(form: FormData) {
   const { data: b } = await sb.from("batches").select("course_id").eq("id", batch).single();
   const title = str(form, "title").slice(0, 160), url = https(str(form, "url")), body = str(form, "body").slice(0, 4000);
   if (!title || (!url && !body)) go(base, batch, "materials", "Give it a title and a link (https://…) or a note.", "error");
-  const { error } = await sb.from("course_resources").insert({ course_id: b!.course_id, batch_id: batch, title, kind: url ? (/youtu|vimeo|drive\.google.*video|\.mp4/i.test(url) ? "video" : "link") : "note", url, body: body || null, module: str(form, "module").slice(0, 120) || null, sort_order: 0 });
+  const sid = str(form, "session_id");
+  const { data: cls } = isId(sid) ? await sb.from("class_sessions").select("id").eq("id", sid).eq("batch_id", batch).maybeSingle() : { data: null }; // only a class of this batch
+  const { error } = await sb.from("course_resources").insert({ course_id: b!.course_id, batch_id: batch, title, kind: url ? (/youtu|vimeo|drive\.google.*video|\.mp4/i.test(url) ? "video" : "link") : "note", url, body: body || null, module: str(form, "module").slice(0, 120) || null, session_id: cls?.id ?? null, sort_order: 0 });
   if (error) go(base, batch, "materials", error.message, "error");
   go(base, batch, "materials", "Material added. Students in this batch can see it now.");
 }
@@ -179,6 +181,8 @@ export async function reviewSubmission(form: FormData) {
   const feedback = str(form, "feedback").slice(0, 2000) || null;
   await db.from("submissions").update({ status, feedback, grade: str(form, "grade").slice(0, 20) || null, reviewed_by: profile.id, reviewed_at: new Date().toISOString() }).eq("id", id);
   if (status === "reviewing") go(base, batch, "assignments", "Marked under review. The student sees it.");
+  const { data: c } = await db.from("batches").select("courses(slug)").eq("id", batch).single();
+  await notify([{ user_id: sub!.student_id, title: `${status === "approved" ? "✓ Approved" : "Needs improvement"}: ${sub!.assignments.title}`, body: feedback, url: c?.courses?.slug ? `/portal/courses/${c.courses.slug}#assignments` : "/portal" }]);
   await sendEmail(sub!.profiles?.email ?? "", `${status === "approved" ? "Approved" : "Needs improvement"}: ${sub!.assignments.title}`, [
     `Hi ${sub!.profiles?.full_name || "there"},`, status === "approved" ? `Your work on “${sub!.assignments.title}” was approved. Well done!` : `Your trainer asked for some changes on “${sub!.assignments.title}”.`,
     ...(feedback ? [`Feedback: ${feedback}`] : []),

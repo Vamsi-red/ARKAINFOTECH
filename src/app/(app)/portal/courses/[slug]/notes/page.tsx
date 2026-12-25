@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { lessonsOf } from "@/lib/lessons";
-import { clock } from "@/lib/lms-core";
+import { accessOpen, clock } from "@/lib/lms-core";
+import { todayIST } from "@/lib/enquiry-query";
 import { deleteNote } from "@/app/actions/student";
 import { PageTitle } from "@/components/app/ui";
 
@@ -16,8 +17,9 @@ export default async function Notes({ params }: { params: Promise<{ slug: string
   const sb = await createClient();
   const { data: course } = await sb.from("courses").select("id, title").eq("slug", slug).maybeSingle();
   if (!course) notFound();
-  const { data: e } = await sb.from("enrolments").select("batch_id").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
+  const { data: e } = await sb.from("enrolments").select("batch_id, access_until").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
   if (!e) notFound();
+  if (!accessOpen(e.access_until, todayIST())) redirect(`/portal/courses/${slug}`); // access ended: the course page offers renewal
   const [{ lessons }, { data: notes }, { data: marks }] = await Promise.all([
     lessonsOf(sb, course.id, e.batch_id),
     sb.from("lesson_notes").select("id, lesson, body, at_second").eq("student_id", profile.id).eq("course_id", course.id).order("at_second", { nullsFirst: false }).order("created_at"),

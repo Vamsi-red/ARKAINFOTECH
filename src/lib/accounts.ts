@@ -7,7 +7,7 @@ export const PAY_METHODS = { cash: "Cash", upi: "UPI", bank: "Bank transfer", ca
 export const REFUND_METHODS = { razorpay: "Razorpay", upi: "UPI", bank: "Bank transfer", cash: "Cash", other: "Other" } as const;
 // [label, Status tone]
 export const EXPENSE_STATUS: Record<string, [string, string]> = { submitted: ["Waiting for approval", "new"], approved: ["To pay", "created"], paid: ["Paid", "paid"], rejected: ["Rejected", "failed"] };
-export const REFUND_STATUS: Record<string, [string, string]> = { pending: ["To pay out", "created"], paid: ["Paid", "paid"], cancelled: ["Cancelled", "closed"] };
+export const REFUND_STATUS: Record<string, [string, string]> = { requested: ["Asked by the student", "created"], pending: ["To pay out", "created"], paid: ["Paid", "paid"], cancelled: ["Cancelled", "closed"], declined: ["Declined", "closed"] };
 
 import { fyMonths } from "./periods";
 import { has, roleOrAdmin } from "@/lib/roles";

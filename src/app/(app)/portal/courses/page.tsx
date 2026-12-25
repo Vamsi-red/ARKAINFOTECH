@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { accessOpen } from "@/lib/lms-core";
+import { todayIST } from "@/lib/enquiry-query";
 import { Empty, PageTitle, day } from "@/components/app/ui";
 import { batchProgress } from "@/lib/progress";
 import { lockedCourses } from "@/lib/register";
@@ -30,7 +32,8 @@ export default async function MyCourses() {
                   <div className="h-2 rounded-full bg-mist" role="progressbar" aria-valuenow={p.completion} aria-valuemin={0} aria-valuemax={100} aria-label="Course progress"><div className="h-2 rounded-full bg-navy" style={{ width: `${p.completion}%` }} /></div>
                   <p className="mt-1 text-xs text-slate-600">{p.completion}% complete · attendance {p.attendance === null ? "-" : `${p.attendance}%`} · assignments {p.approved}/{p.total}</p>
                 </div>) : null; })()}
-              {e.completed_at ? <p className="pill mt-3 bg-emerald-50 text-emerald-700">🎓 Completed: open for your certificate</p> : null}</div>
+              {e.completed_at ? <p className="pill mt-3 bg-emerald-50 text-emerald-700">🎓 Completed: open for your certificate</p> : null}
+              {e.access_until ? (accessOpen(e.access_until, todayIST()) ? <p className="muted mt-2 text-xs">Access until {day(e.access_until + "T12:00:00+05:30")}</p> : <p className="pill mt-3 bg-amber-50 text-amber-800">⏳ Access ended: open to renew</p>) : null}</div>
           </a>
         ))}</div>
       ) : locked.length ? null : <Empty>No courses yet. <a className="font-semibold text-brand-600 underline" href="/portal/browse">Browse courses</a></Empty>}

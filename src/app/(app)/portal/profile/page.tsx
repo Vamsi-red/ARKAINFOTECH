@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { Flash, PageTitle, when } from "@/components/app/ui";
 import Uploader from "@/components/app/Uploader";
 import Confirm from "@/components/app/Confirm";
-import { addDocument, deleteDocument } from "@/app/actions/student";
+import { addDocument, deleteDocument, setTheme } from "@/app/actions/student";
+import { cookies } from "next/headers";
 import { DOC_KINDS } from "@/lib/support";
 import ProfileForm from "./ProfileForm";
 
@@ -20,6 +21,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const { data: docs } = await sb.from("student_documents").select("id, kind, file_path, verified_at, created_at").eq("student_id", profile.id).order("created_at", { ascending: false });
   // private files: short-lived links, storage RLS checks the folder is theirs
   const signed = docs?.length ? (await sb.storage.from("student-files").createSignedUrls(docs.map((d) => d.file_path), 3600)).data ?? [] : [];
+  const theme = (await cookies()).get("theme")?.value ?? "light";
   const { date_of_birth, city, state_code, address, qualification, specialization, college, graduation_year, linkedin_url } = profile;
   return (
     <>
@@ -30,6 +32,12 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         more={{ date_of_birth, city, state_code, address, qualification, specialization, college, graduation_year, linkedin_url }} />
 
       <div className="mt-6 max-w-4xl"><EmailSettings p={profile} back="/portal/profile" offers={!optOut} /></div>
+
+      <form id="appearance" action={setTheme} className="card mt-6 max-w-4xl scroll-mt-6"><h2 className="font-bold text-navy">Appearance</h2>
+        <p className="muted">Dark mode is easier on the eyes at night. It applies to the student portal on this device.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">{([["light", "Light"], ["dark", "Dark"], ["auto", "Same as my device"]] as const).map(([v, l]) => (
+          <label key={v} className="flex items-center gap-2"><input type="radio" name="theme" value={v} defaultChecked={theme === v} />{l}</label>))}
+          <button className="btn-ghost !py-1.5 text-sm">Save</button></div></form>
 
       <section id="documents" className="card mt-6 max-w-4xl scroll-mt-6">
         <h2 className="font-bold text-navy">Documents</h2>

@@ -33,3 +33,7 @@ export const forCourses = (opening: string[], mine: string[]) => !opening.length
 // Yearly package in paise → "₹4.5 LPA"
 export const lpa = (p: number | null | undefined) => (p ? `₹${(p / 1e7).toFixed(2).replace(/\.?0+$/, "")} LPA` : "-");
 export const median = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b), m = v.length >> 1; return v.length ? (v.length % 2 ? v[m] : Math.round((v[m - 1] + v[m]) / 2)) : 0; };
+
+// Career prep (Placements → Career prep, the student's Career page).
+export const PREP_KINDS = { resume: "Resume tips", interview: "Interview prep", challenge: "Coding challenge" } as const;
+export const MOCK_STATUS: Record<string, [string, string]> = { requested: ["Requested", "bg-amber-50 text-amber-800"], scheduled: ["Scheduled", "bg-sky-50 text-navy"], done: ["Done", "bg-emerald-50 text-emerald-700"], cancelled: ["Cancelled", "bg-mist text-slate-600"] };

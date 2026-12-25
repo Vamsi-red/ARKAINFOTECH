@@ -89,6 +89,8 @@ const courseSchema = z.object({
   description: z.string().max(8000),
   fee: z.coerce.number().int("Fee must be whole rupees").min(0).max(10_000_000),
   original_fee: z.union([z.literal("").transform(() => null), z.coerce.number().int().min(0).max(10_000_000)]),
+  validity_months: z.union([z.literal("").transform(() => null), z.coerce.number().int("Access: whole months").min(1, "Access: 1 to 60 months").max(60, "Access: 1 to 60 months")]),
+  renewal_fee: z.union([z.literal("").transform(() => null), z.coerce.number().int("Renewal fee: whole rupees").min(1).max(10_000_000)]),
   duration: z.string().max(80),
   image_url: httpUrl,
   sample_url: httpUrl.transform((u) => u || null),
@@ -107,7 +109,7 @@ const list = (text: string) => text.split(/[\n,]/).map((s) => s.trim()).filter(B
 export async function saveCourse(form: FormData) {
   await requireEditorWrite();
   const id = str(form, "id");
-  const raw = Object.fromEntries(["title", "slug", "track", "mode", "summary", "description", "fee", "original_fee", "duration", "image_url", "sample_url", "sort_order", "seo_title", "seo_description"].map((k) => [k, str(form, k)]));
+  const raw = Object.fromEntries(["title", "slug", "track", "mode", "summary", "description", "fee", "original_fee", "validity_months", "renewal_fee", "duration", "image_url", "sample_url", "sort_order", "seo_title", "seo_description"].map((k) => [k, str(form, k)]));
   if (!raw.slug) raw.slug = slugify(raw.title);
   raw.image_url = str(form, "image_upload") || raw.image_url;
   const here = id ? `${area(form)}/courses/${id}` : `${area(form)}/courses/new`;
@@ -277,6 +279,14 @@ export async function setEnrolmentStatus(form: FormData) {
   const sb = await createClient();
   await sb.from("enrolments").update({ status }).eq("id", str(form, "id"));
   back(`/admin/students/${str(form, "student_id")}`, status === "active" ? "Access restored." : "Access removed.");
+}
+// Course access end date, set by hand (blank = lifetime): to extend a student without a renewal payment, or end it early.
+export async function setAccessUntil(form: FormData) {
+  await requireAdminWrite();
+  const until = str(form, "access_until"), student = str(form, "student_id");
+  if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) back(`/admin/students/${student}`, "Pick a valid date.", "error");
+  await (await createClient()).from("enrolments").update({ access_until: until || null }).eq("id", str(form, "id"));
+  back(`/admin/students/${student}`, until ? `Access now ends on ${until}.` : "Access is now lifetime.");
 }
 export async function updateStudent(form: FormData) {
   await requireAdminWrite();

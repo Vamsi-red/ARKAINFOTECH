@@ -1,17 +1,21 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { addNote, deleteNote, lessonEnded } from "@/app/actions/student";
+import { askDoubt } from "@/app/actions/support";
 import { clock } from "@/lib/lms-core";
+import { TICKET_STATUS } from "@/lib/support";
+import Uploader from "@/components/app/Uploader";
 
 type Note = { id: string; body: string; at_second: number | null };
 type Track = { courseId: string; slug: string; lesson: string };
+type Doubts = { me: string; trainer: boolean; list: { id: string; subject: string; status: string }[] };
 const YT = ["https://www.youtube-nocookie.com", "https://www.youtube.com"], VIMEO = "https://player.vimeo.com";
 
 // The video, plus what the page can't do on the server: start where they left off, report where they are every minute
 // (for resuming and learning time), mark the lesson watched when the video ends and count down to the next one,
 // and notes at the current second. Uploaded videos, YouTube and Vimeo report their position; other embeds just play.
-export default function LessonPlayer({ kind, src, title, start, next, track, notes, children }: {
-  kind: "iframe" | "video"; src: string; title: string; start: number; next: string | null; track: Track | null; notes: Note[];
+export default function LessonPlayer({ kind, src, title, start, next, track, notes, doubts, children }: {
+  kind: "iframe" | "video"; src: string; title: string; start: number; next: string | null; track: Track | null; notes: Note[]; doubts: Doubts | null;
   children: React.ReactNode; // the lesson's title and buttons, between the video and the notes
 }) {
   const frame = useRef<HTMLIFrameElement>(null), video = useRef<HTMLVideoElement>(null);
@@ -108,6 +112,24 @@ export default function LessonPlayer({ kind, src, title, start, next, track, not
             <textarea className="input min-h-16" name="body" required maxLength={2000} placeholder="Write a note: a command to remember, a question for later…" aria-label="Note" />
             <button className="btn-ghost">Add note{kind === "video" || yt || vimeo ? ` at ${clock(now)}` : ""}</button>
           </form>
+        </section>
+      ) : null}
+      {track && doubts ? (
+        <section id="doubts" className="card mt-6 scroll-mt-6">
+          <h2 className="font-bold text-navy">Doubts about this lesson</h2>
+          <p className="muted text-xs">{doubts.trainer ? "Your trainer" : "The Arka team"} answers in <a className="underline" href="/portal/support">Help &amp; support</a>; you get a notification and an email.</p>
+          {doubts.list.length ? <ul className="mt-3 divide-y divide-line text-sm">{doubts.list.map((d) => { const [label, tone] = TICKET_STATUS[d.status] ?? [d.status, ""]; return (
+            <li key={d.id}><a className="flex items-center justify-between gap-2 py-2 hover:underline" href={`/portal/support/${d.id}`}><span className="min-w-0">{d.subject}</span><span className={`pill shrink-0 ${tone}`}>{label}</span></a></li>); })}</ul> : null}
+          <details className="mt-3">
+            <summary className="btn-ghost cursor-pointer list-none">Ask a doubt{kind === "video" || yt || vimeo ? ` at ${clock(now)}` : ""}</summary>
+            <form action={askDoubt} className="mt-3 space-y-2">
+              <input type="hidden" name="course_id" value={track.courseId} /><input type="hidden" name="slug" value={track.slug} /><input type="hidden" name="lesson" value={track.lesson} />
+              <input type="hidden" name="at_second" value={kind === "video" || yt || vimeo ? now : ""} />
+              <textarea className="input min-h-20" name="body" required maxLength={4000} placeholder="What's not clear? Paste the error or the command you ran." aria-label="Your doubt" />
+              <Uploader bucket="ticket-files" folder={doubts.me} name="file_path" accept="image/*,.pdf,.txt,.log" label="Screenshot (optional, up to 10 MB)" />
+              <button className="btn">Send to {doubts.trainer ? "my trainer" : "the Arka team"}</button>
+            </form>
+          </details>
         </section>
       ) : null}
     </>

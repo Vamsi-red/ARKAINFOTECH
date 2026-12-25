@@ -4,7 +4,7 @@ import { requireFinance } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { REFUND_METHODS, REFUND_STATUS, refundedOn } from "@/lib/accounts";
-import { cancelRefund, payRefund, requestRefund } from "@/app/actions/accounts";
+import { cancelRefund, decideRefundRequest, payRefund, requestRefund } from "@/app/actions/accounts";
 import { Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 
@@ -25,7 +25,7 @@ export default async function Refunds({ searchParams }: { searchParams: Promise<
   const pids = [...new Set((list ?? []).map((r) => r.payment_id))];
   const { data: pays } = pids.length ? await db.from("payments").select(PAY).in("id", pids) : { data: [] };
   const pOf = (id: string) => (pays ?? []).find((p) => p.id === id);
-  const pending = (list ?? []).filter((r) => r.status === "pending"), past = (list ?? []).filter((r) => r.status !== "pending");
+  const asked = (list ?? []).filter((r) => r.status === "requested"), pending = (list ?? []).filter((r) => r.status === "pending"), past = (list ?? []).filter((r) => r.status !== "pending" && r.status !== "requested");
   const who = (id: string) => { const p = pOf(id); return <><p className="font-semibold">{p?.profiles?.full_name || p?.profiles?.email || "-"}</p><p className="muted text-xs">{p?.courses?.title}{p?.receipt_no ? ` · ARKA-${p.receipt_no}` : ""}</p></>; };
 
   return (
@@ -54,6 +54,18 @@ export default async function Refunds({ searchParams }: { searchParams: Promise<
         </div> : null}
       </section>
 
+      {asked.length ? <section id="requests" className="card mb-6 scroll-mt-6 overflow-x-auto p-0">
+        <h2 className="px-5 pt-5 font-bold text-navy">Asked by students ({asked.length})</h2>
+        <p className="muted px-5 text-sm">Accept (you can lower the amount) to move it to &quot;To pay out&quot;, or decline with a reason. The student is told either way.</p>
+        <table className="table mt-2"><thead><tr><th>Student</th><th>Asked for</th><th>Their reason</th><th>Decide</th></tr></thead>
+          <tbody>{asked.map((r) => <tr key={r.id}><td>{who(r.payment_id)}</td><td className="font-semibold">{paise(r.amount)}<p className="muted text-xs font-normal">paid {paise(pOf(r.payment_id)?.amount ?? 0)}</p></td>
+            <td className="max-w-64 text-sm">{r.reason}<p className="muted text-xs">Asked {when(r.created_at)}</p></td>
+            <td><form action={decideRefundRequest} className="flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="decision" value="accept" />
+                <input className="input !w-28 !py-1.5 text-sm" name="amount" inputMode="decimal" defaultValue={r.amount / 100} aria-label="Amount to refund (₹)" /><button className="btn !py-2">Accept</button></form>
+              <form action={decideRefundRequest} className="mt-2 flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={r.id} /><input type="hidden" name="decision" value="decline" />
+                <input className="input !w-48 !py-1.5 text-sm" name="reason" maxLength={500} placeholder="Why it's declined" aria-label="Why it's declined" /><button className="btn-ghost !py-1.5 text-sm">Decline</button></form></td></tr>)}</tbody></table>
+      </section> : null}
+
       <section id="pending" className="card mb-6 overflow-x-auto p-0">
         <h2 className="px-5 pt-5 font-bold text-navy">To pay out ({pending.length}{pending.length ? ` · ${paise(pending.reduce((a, r) => a + r.amount, 0))}` : ""})</h2>
         <p className="muted px-5 text-sm">Send the money (Razorpay dashboard, UPI or bank), then mark it paid here. The student gets an email; a payment that&apos;s fully refunded is marked refunded.</p>
@@ -71,7 +83,7 @@ export default async function Refunds({ searchParams }: { searchParams: Promise<
 
       {past.length ? <section className="card overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Earlier refunds</h2>
         <table className="table mt-2"><thead><tr><th>Student</th><th>Amount</th><th>Reason</th><th>Status</th></tr></thead>
-          <tbody>{past.map((r) => <tr key={r.id}><td>{who(r.payment_id)}</td><td className="font-semibold">{paise(r.amount)}</td><td className="max-w-64 text-sm">{r.reason}</td>
+          <tbody>{past.map((r) => <tr key={r.id}><td>{who(r.payment_id)}</td><td className="font-semibold">{paise(r.amount)}</td><td className="max-w-64 text-sm">{r.reason}{r.decline_reason ? <p className="muted text-xs">Declined: {r.decline_reason}</p> : null}</td>
             <td><Status s={REFUND_STATUS[r.status][1]} label={REFUND_STATUS[r.status][0]} />{r.status === "paid" ? <p className="muted mt-1 text-xs">{REFUND_METHODS[r.method as keyof typeof REFUND_METHODS] ?? ""} · {r.paid_on}{r.reference ? ` · ${r.reference}` : ""}</p> : null}</td></tr>)}</tbody></table>
       </section> : null}
     </>

@@ -7,7 +7,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const { user, profile } = await getSession();
   if (!user) return NextResponse.redirect(new URL(`/login?next=/n/${encodeURIComponent(id)}`, req.url));
-  const inbox = `${homeFor(profile?.role)}/work?tab=alerts`;
+  const inbox = profile?.role === "student" ? "/portal/notifications" : `${homeFor(profile?.role)}/work?tab=alerts`;
   if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.redirect(new URL(inbox, req.url));
   const sb = await createClient();
   const { data } = await sb.from("notifications").select("url, read_at").eq("id", id).maybeSingle();

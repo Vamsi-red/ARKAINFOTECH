@@ -3,14 +3,22 @@ import type { Database } from "@/lib/database.types";
 import Confirm from "@/components/app/Confirm";
 import { addQuestion, createAssessment, deleteAssessment, deleteQuestion, publishAssessment, saveMarks, unpublishAssessment } from "@/app/actions/assessments";
 import { niceDay } from "@/lib/hr";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { Module } from "@/lib/catalog";
 
 type Student = { student_id: string; profiles: { full_name: string; email: string | null } | null };
 const pct = (score: number, max: number) => Math.round((score / max) * 100);
 const ist = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 // The batch hub's Tests tab: online multiple-choice tests and offline exams, for admins and the batch's trainer.
-export default async function Tests({ sb, batchId, students, open }: { sb: SupabaseClient<Database>; batchId: string; students: Student[]; open?: string }) {
-  const { data: tests } = await sb.from("assessments").select("*").eq("batch_id", batchId).order("created_at");
+export default async function Tests({ sb, batchId, courseId, students, open }: { sb: SupabaseClient<Database>; batchId: string; courseId: string; students: Student[]; open?: string }) {
+  const [{ data: tests }, { data: course }, { data: mods }] = await Promise.all([
+    sb.from("assessments").select("*").eq("batch_id", batchId).order("created_at"),
+    createAdminClient().from("courses").select("syllabus").eq("id", courseId).maybeSingle(),
+    createAdminClient().from("course_resources").select("module").eq("course_id", courseId).not("module", "is", null),
+  ]);
+  // module names for a module quiz: the lesson modules, then the syllabus
+  const modules = [...new Set([...(mods ?? []).map((m) => m.module!), ...((Array.isArray(course?.syllabus) ? course.syllabus : []) as Module[]).map((m) => m.title)])];
   const ids = (tests ?? []).map((t) => t.id);
   const [{ data: qs }, { data: res }, { data: tries }] = ids.length ? await Promise.all([
     sb.from("assessment_questions").select("*").in("assessment_id", ids).order("sort_order").order("id"),
@@ -34,7 +42,7 @@ export default async function Tests({ sb, batchId, students, open }: { sb: Supab
                 {t.due_on ? <span className="pill bg-mist text-slate-600">{t.mode === "online" ? "by" : "on"} {niceDay(t.due_on)}</span> : null}
                 {t.published_at ? <span className="pill bg-mist text-slate-600">{scored.length}/{students.length} {t.mode === "online" ? "taken" : "marked"}{avg !== null ? ` · avg ${avg}%` : ""}</span> : <span className="pill bg-amber-50 text-amber-800">Draft</span>}</span></summary>
             {t.instructions ? <p className="mt-3 whitespace-pre-line text-sm text-slate-600">{t.instructions}</p> : null}
-            <p className="muted mt-2 text-xs">Pass mark {t.pass_percent}%{t.minutes ? ` · ${t.minutes} minutes once started` : ""}{t.mode === "online" ? ` · ${t.attempts > 1 ? `${t.attempts} attempts, best counts` : "one attempt"}` : ""}</p>
+            <p className="muted mt-2 text-xs">{t.module ? `Module quiz: ${t.module} · ` : ""}Pass mark {t.pass_percent}%{t.minutes ? ` · ${t.minutes} minutes once started` : ""}{t.mode === "online" ? ` · ${t.attempts > 1 ? `${t.attempts} attempts, best counts` : "one attempt"}` : ""}</p>
 
             {t.mode === "online" ? <>
               <ol className="mt-3 space-y-3">{questions.map((q, i) => (
@@ -91,6 +99,8 @@ export default async function Tests({ sb, batchId, students, open }: { sb: Supab
         <label className="block"><span className="label">Type</span><select className="input" name="mode" defaultValue="online"><option value="online">Online test (marked automatically)</option><option value="offline">Offline exam (enter marks)</option></select></label>
         <label className="block"><span className="label">Title</span><input className="input" name="title" required minLength={3} maxLength={160} placeholder="e.g. Week 4 quiz: Docker basics" /></label>
         <label className="block"><span className="label">Instructions (optional)</span><textarea className="input min-h-20" name="instructions" maxLength={4000} /></label>
+        <label className="block"><span className="label">Module (optional: a module quiz)</span><input className="input" name="module" list="test-modules" maxLength={120} placeholder="Shown at the end of that module's lessons" />
+          <datalist id="test-modules">{modules.map((m) => <option key={m} value={m} />)}</datalist></label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block"><span className="label">Last day / exam date</span><input className="input" type="date" name="due_on" /></label>
           <label className="block"><span className="label">Pass mark %</span><input className="input" type="number" name="pass_percent" min={0} max={100} defaultValue={40} /></label>

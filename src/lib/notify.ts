@@ -1,4 +1,5 @@
 import "server-only";
+import { pushTo } from "./push";
 import { createAdminClient } from "./supabase/admin";
 import { sendEmail, siteUrl } from "./email";
 import { niceDay } from "./hr";
@@ -13,7 +14,9 @@ export async function notify(rows: Note[]): Promise<string[]> {
   const { data } = await createAdminClient().from("notifications")
     .upsert(rows.map((r) => ({ ...r, title: r.title.slice(0, 300), body: r.body?.slice(0, 1000) ?? null, url: r.url ?? null })), { onConflict: "key", ignoreDuplicates: true })
     .select("user_id");
-  return (data ?? []).map((r) => r.user_id);
+  const fresh = (data ?? []).map((r) => r.user_id);
+  await pushTo(rows.filter((r) => fresh.includes(r.user_id))).catch((e) => console.error("push", e)); // only new bells (a re-run's skipped keys don't push again)
+  return fresh;
 }
 
 // The bell plus an email: what staff alerts go through. One email to everyone listed, as before.

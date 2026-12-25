@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createOrder, paymentsOpenFor, publicKeyId } from "@/lib/razorpay";
 import { quote, upcomingBatches } from "@/lib/sales";
+import { gstOn } from "@/lib/register";
 
 export type CheckoutResult =
   | { ok: true; orderId: string; paymentId: string; amount: number; keyId: string; course: string; name: string; email: string; phone: string }
@@ -63,6 +64,35 @@ export async function startCheckout(slug: string, batchId: string | null, code: 
     return { ok: true, orderId: order.id, paymentId: pay.id, amount: q.finalPaise, keyId: publicKeyId(), course: course.title, name: profile?.full_name ?? "", email: profile?.email ?? user.email ?? "", phone: profile?.phone ?? "" };
   } catch (e) {
     console.error("razorpay order", e);
+    await db.from("payments").update({ status: "failed", error_description: "Could not create Razorpay order" }).eq("id", pay.id);
+    return { ok: false, error: "Payment gateway is not responding. Please try again in a minute." };
+  }
+}
+
+// Renewing course access: the course's renewal fee + GST, for a student whose enrolment has an end date.
+// Paid (lib/payments markOrderPaid), it adds the course's months from today, or from the end date if that's still ahead.
+export async function startRenewal(slug: string): Promise<CheckoutResult> {
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return { ok: false, error: "Please sign in again." };
+  if (!paymentsOpenFor()) return { ok: false, error: "Online payments are not switched on yet. Ask us through Help & support to extend your access." };
+  const db = createAdminClient();
+  const [{ data: course }, { data: profile }] = await Promise.all([
+    db.from("courses").select("id, title, slug, validity_months, renewal_fee").eq("slug", slug).maybeSingle(),
+    db.from("profiles").select("full_name, email, phone").eq("id", user.id).single(),
+  ]);
+  if (!course?.validity_months || !course.renewal_fee) return { ok: false, error: "This course can't be renewed online. Ask us through Help & support." };
+  const { data: e } = await db.from("enrolments").select("id, access_until").eq("course_id", course.id).eq("student_id", user.id).eq("status", "active").maybeSingle();
+  if (!e?.access_until) return { ok: false, error: "Your access to this course doesn't end, so there's nothing to renew." };
+  const base = course.renewal_fee * 100, gst = gstOn(base), amount = base + gst;
+  const { data: pay, error } = await db.from("payments").insert({ student_id: user.id, course_id: course.id, amount, list_amount: amount, gst_amount: gst, renewal: true, currency: "INR", status: "created" }).select("id").single();
+  if (error || !pay) return { ok: false, error: "Could not start the payment. Please try again." };
+  try {
+    const order = await createOrder(amount, pay.id, { payment_id: pay.id, course: course.slug, student_id: user.id, renewal: "1" });
+    await db.from("payments").update({ razorpay_order_id: order.id }).eq("id", pay.id);
+    return { ok: true, orderId: order.id, paymentId: pay.id, amount, keyId: publicKeyId(), course: `${course.title}: ${course.validity_months} more months`, name: profile?.full_name ?? "", email: profile?.email ?? user.email ?? "", phone: profile?.phone ?? "" };
+  } catch (err) {
+    console.error("razorpay order", err);
     await db.from("payments").update({ status: "failed", error_description: "Could not create Razorpay order" }).eq("id", pay.id);
     return { ok: false, error: "Payment gateway is not responding. Please try again in a minute." };
   }

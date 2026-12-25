@@ -21,11 +21,13 @@ export async function markOrderPaid(orderId: string, paymentId: string, method?:
   let firstTime = false;
   if (pay.status !== "paid") {
     const { data: flipped } = await db.from("payments").update({
-      status: "paid", razorpay_payment_id: paymentId, method: method ?? pay.method, credited_to: await creditFor(pay.student_id, pay.link_code),
+      status: "paid", razorpay_payment_id: paymentId, method: method ?? pay.method, credited_to: pay.renewal ? null : await creditFor(pay.student_id, pay.link_code),
       paid_at: new Date().toISOString(), error_code: null, error_description: null,
     }).eq("id", pay.id).neq("status", "paid").select("id");
     firstTime = !!flipped?.length;
   }
+  // a renewal adds months to an existing enrolment, once (no new enrolment, sales credit or referral)
+  if (pay.renewal) { if (firstTime) await renewed(pay.id, pay.student_id, pay.course_id); return pay.id; }
   const courses = pay.course_ids?.length ? pay.course_ids : [pay.course_id]; // /enrol can pay for several at once
   // Link payments can be part payments: enrol only once the link's whole fee is paid.
   const link = pay.link_code ? (await db.from("registration_links").select("code, fee, due_on, payment_id").eq("code", pay.link_code).maybeSingle()).data : null;
@@ -124,4 +126,20 @@ async function purchaseEmails(paymentId: string, part: Part = null) {
     `${p.profiles?.full_name} (${p.profiles?.email}, ${p.profiles?.phone ?? "no phone"}) paid ${amount} for ${p.courses?.title}.`,
     ...(batch ? [`Batch: ${batch}.`] : []), ...(p.coupons?.code ? [`Code used: ${p.coupons.code}.`] : []),
   ], { label: "View payments", url: `${siteUrl()}/admin/payments` });
+}
+
+async function renewed(paymentId: string, studentId: string, courseId: string) {
+  const db = createAdminClient();
+  const { data: e } = await db.from("enrolments").select("id").eq("student_id", studentId).eq("course_id", courseId).eq("status", "active").maybeSingle();
+  const { data: until } = e ? await db.rpc("renew_access", { p_enrolment: e.id }) : { data: null };
+  const { data: p } = await db.from("payments").select("amount, courses(title, slug, validity_months), profiles!payments_student_id_fkey(full_name, email, phone)").eq("id", paymentId).single();
+  const day = until ? new Date(`${until}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }) : null;
+  const amount = "₹" + ((p?.amount ?? 0) / 100).toLocaleString("en-IN");
+  if (!until) console.error(`renewal ${paymentId}: no active enrolment to extend`);
+  await sendEmail(p?.profiles?.email ?? "", `Access renewed: ${p?.courses?.title}`, [
+    `Hi ${p?.profiles?.full_name || "there"},`,
+    `Your payment of ${amount} (incl. GST) was successful.${day ? ` Your access to ${p?.courses?.title} now runs until ${day}.` : " Our team will update your access shortly."}`,
+  ], { label: "Continue learning", url: `${siteUrl()}/portal/courses/${p?.courses?.slug ?? ""}` });
+  await sendEmail(adminInbox(), `Renewal: ${p?.courses?.title} (${amount})`, [`${p?.profiles?.full_name} (${p?.profiles?.email}, ${p?.profiles?.phone ?? "no phone"}) renewed access${day ? ` until ${day}` : " (no active enrolment found: check it)"}.`],
+    { label: "View payments", url: `${siteUrl()}/admin/payments` });
 }

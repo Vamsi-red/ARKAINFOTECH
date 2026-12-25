@@ -24,6 +24,10 @@ export default function CourseForm({ course, tracks, trainers, assigned, base, c
       <F id="f-duration" label="Duration (e.g. 8 weeks)"><input className="input" name="duration" defaultValue={course?.duration} maxLength={80} /></F>
       <F label="Fee in ₹ (what students pay) *"><input className="input" name="fee" type="number" min={0} step={1} required defaultValue={course?.fee} /></F>
       <F label="Original fee in ₹ (shown struck out, optional)"><input className="input" name="original_fee" type="number" min={0} step={1} defaultValue={course?.original_fee ?? ""} /></F>
+      <F label="Access, in months (blank = lifetime)"><input className="input" name="validity_months" type="number" min={1} max={60} step={1} defaultValue={course?.validity_months ?? ""} placeholder="Lifetime" />
+        <span className="muted mt-1 block text-xs">Counts from the day a student is enrolled. Changing it affects new enrolments only.</span></F>
+      <F label="Renewal fee in ₹, before GST (optional)"><input className="input" name="renewal_fee" type="number" min={1} step={1} defaultValue={course?.renewal_fee ?? ""} placeholder="No online renewal" />
+        <span className="muted mt-1 block text-xs">When access ends, students pay this online for another {course?.validity_months ?? "set number of"} months. Blank: they ask us to extend.</span></F>
       <F label="Short summary" wide><input className="input" name="summary" defaultValue={course?.summary} maxLength={400} /></F>
       <F label="Description (blank line = new paragraph)" wide><textarea className="input min-h-36" name="description" defaultValue={course?.description} maxLength={8000} /></F>
       <F id="f-syllabus" label="Syllabus: one module per line, as “Module: what it covers”" wide><textarea className="input min-h-40 font-mono text-xs" name="syllabus" defaultValue={syllabus} /></F>

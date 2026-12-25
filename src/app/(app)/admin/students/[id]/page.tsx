@@ -10,7 +10,7 @@ import { requireAdmin } from "@/lib/auth";
 import { studentPool } from "@/lib/placement-pool";
 import { STANDING } from "@/lib/placements";
 import { createClient } from "@/lib/supabase/server";
-import { allocateBatch, enrolStudent, setEnrolmentStatus, updateStudent } from "@/app/actions/admin";
+import { allocateBatch, enrolStudent, setAccessUntil, setEnrolmentStatus, updateStudent } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
 import RecordPayment from "./RecordPayment";
 import Timeline from "./Timeline";
@@ -81,6 +81,10 @@ export default async function Student({ params, searchParams }: { params: Promis
           {enrolments?.length ? <ul className="mb-5 divide-y divide-line">{enrolments.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
               <div><p className="font-medium">{e.courses?.title}{e.batches ? <span className="muted"> · {e.batches.name}</span> : null}</p><p className="muted">{e.source === "manual" ? "Added manually" : "Paid online"} · {when(e.created_at)}</p>
+                <form action={setAccessUntil} className="mt-1 flex flex-wrap items-center gap-1 text-xs"><input type="hidden" name="id" value={e.id} /><input type="hidden" name="student_id" value={s.id} />
+                  <span className={e.access_until && e.access_until < today ? "font-semibold text-red-600" : "text-slate-600"}>{e.access_until ? (e.access_until < today ? "Access ended" : "Access until") : "Access: lifetime"}</span>
+                  <input className="input !h-7 !w-auto !py-0 text-xs" type="date" name="access_until" defaultValue={e.access_until ?? ""} aria-label={`Access end date for ${e.courses?.title}`} />
+                  <button className="underline">Save</button><span className="muted">(blank = lifetime)</span></form>
                 {progressFor.get(e.id) ? (() => { const p = progressFor.get(e.id)!; return <p className="mt-1 text-xs text-slate-600"><a className="underline" href={`/admin/batches/${e.batch_id}`}>Progress {p.completion}%</a> · attendance {p.attendance === null ? "-" : `${p.attendance}%`} · assignments {p.approved}/{p.total}{(() => { const x = testsFor.get(e.id); return x?.total ? <> · <a className="underline" href={`/admin/batches/${e.batch_id}?tab=tests`}>tests {x.taken ? `avg ${x.avg}%, ${x.passed}/${x.total} passed` : `0/${x.total} taken`}</a></> : null; })()}{p.missedTwo ? <b className="ml-1 text-red-600">· missed last 2 classes</b> : null}</p>; })() : null}</div>
               <div className="flex flex-wrap items-center gap-3">
                 {(() => { const bs = (courses ?? []).find((c) => c.id === e.course_id)?.batches ?? []; return bs.length ? (

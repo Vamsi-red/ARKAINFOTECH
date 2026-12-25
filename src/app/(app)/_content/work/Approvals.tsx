@@ -25,7 +25,7 @@ export async function Approvals({ c }: { c: Ctx }) {
     isFinance ? db.from("cash_logs").select("id, amount, method, logged_by, created_at, profiles!cash_logs_student_id_fkey(full_name, email)").eq("status", "pending") : none,
     isFinance ? db.from("expenses").select("id, amount, category, description, claimed_by, created_at").eq("status", "submitted").neq("claimed_by", me) : none,
     isOps ? db.from("purchase_requests").select("id, item, quantity, estimate, requested_by, created_at").eq("status", "requested").neq("requested_by", me) : none,
-    isFinance ? db.from("refunds").select("id, amount, reason, requested_by, created_at").eq("status", "pending") : none,
+    isFinance ? db.from("refunds").select("id, amount, reason, status, requested_by, created_at").in("status", ["pending", "requested"]) : none,
     isAdmin ? db.from("courses").select("id, title, review_at").not("review_at", "is", null) : none,
     isAdmin ? db.from("posts").select("id, title, review_at").not("review_at", "is", null) : none,
     isHr ? db.from("hr_requests").select("id, user_id, kind, created_at").eq("status", "open").neq("user_id", me) : none,
@@ -45,7 +45,8 @@ export async function Approvals({ c }: { c: Ctx }) {
     ...(cash.data ?? []).map((x) => ({ kind: "Cash payment", title: `${x.profiles?.full_name || x.profiles?.email || "A student"} · ${x.method}`, who: name(x.logged_by), amount: x.amount, since: x.created_at, href: isAdmin ? "/admin/dues#cash" : "/accounts/dues#cash" })),
     ...(claims.data ?? []).map((e) => ({ kind: "Expense claim", title: `${e.category}: ${e.description}`, who: name(e.claimed_by), amount: e.amount, since: e.created_at, href: "/accounts/expenses#claims", flag: overLimit(lim, "expense", e.amount, isAdmin) ? "an admin approves" : undefined })),
     ...(buys.data ?? []).map((p) => ({ kind: "Purchase", title: `${p.quantity} × ${p.item}`, who: name(p.requested_by), amount: p.estimate, since: p.created_at, href: "/operations/purchases", flag: overLimit(lim, "purchase", p.estimate, isAdmin) ? "an admin approves" : undefined })),
-    ...(refunds.data ?? []).map((r) => ({ kind: "Refund to pay", title: r.reason, who: name(r.requested_by), amount: r.amount, since: r.created_at, href: "/accounts/refunds", flag: overLimit(lim, "refund", r.amount, isAdmin) ? "an admin pays" : undefined })),
+    ...(refunds.data ?? []).map((r) => r.status === "requested" ? { kind: "Refund request", title: r.reason, who: "A student", amount: r.amount, since: r.created_at, href: "/accounts/refunds#requests" }
+      : { kind: "Refund to pay", title: r.reason, who: name(r.requested_by), amount: r.amount, since: r.created_at, href: "/accounts/refunds", flag: overLimit(lim, "refund", r.amount, isAdmin) ? "an admin pays" : undefined }),
     ...(courses.data ?? []).map((x) => ({ kind: "Course", title: `${x.title} · to go live`, since: x.review_at!, href: "/admin/courses" })),
     ...(posts.data ?? []).map((x) => ({ kind: "Blog post", title: `${x.title} · to go live`, since: x.review_at!, href: "/admin/blog" })),
     ...(hrReqs.data ?? []).map((r) => ({ kind: "Request to HR", title: REQ[r.kind] ?? r.kind, who: name(r.user_id), since: r.created_at, href: "/hr/requests" })),

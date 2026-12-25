@@ -5,7 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { playerFor } from "@/lib/video";
 import { has } from "@/lib/roles";
 import { lessonsOf, type Lesson } from "@/lib/lessons";
-import { clock } from "@/lib/lms-core";
+import { accessOpen, clock } from "@/lib/lms-core";
+import { todayIST } from "@/lib/enquiry-query";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { bookmarkLesson, watchLesson } from "@/app/actions/student";
 import LessonPlayer from "./LessonPlayer";
 
@@ -19,12 +21,14 @@ export default async function Watch({ params, searchParams }: { params: Promise<
   const sb = await createClient();
   const { data: course } = await sb.from("courses").select("id, title, slug").eq("slug", slug).maybeSingle();
   if (!course) notFound();
-  const { data: enrolment } = await sb.from("enrolments").select("batch_id").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
-  if (!enrolment && profile.role !== "admin" && !has(profile, "manager")) redirect(`/portal/courses/${slug}`); // the course page explains (buy, or fee due)
-  const [{ lessons, groups }, { data: seen }, { data: marks }] = await Promise.all([
+  const { data: e } = await sb.from("enrolments").select("batch_id, access_until").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
+  const enrolment = e && accessOpen(e.access_until, todayIST()) ? e : null;
+  if (!enrolment && profile.role !== "admin" && !has(profile, "manager")) redirect(`/portal/courses/${slug}`); // the course page explains (buy, fee due, or renew)
+  const [{ lessons, groups }, { data: seen }, { data: marks }, { data: quizzes }] = await Promise.all([
     lessonsOf(sb, course.id, enrolment?.batch_id ?? null),
     sb.from("lessons_watched").select("lesson").eq("student_id", profile.id).eq("course_id", course.id),
     sb.from("lesson_progress").select("lesson, position, bookmarked, at").eq("student_id", profile.id).eq("course_id", course.id).order("at", { ascending: false }),
+    enrolment?.batch_id ? sb.from("assessments").select("id, title, module").eq("batch_id", enrolment.batch_id).not("published_at", "is", null).not("module", "is", null) : Promise.resolve({ data: [] }),
   ]);
   const watched = new Set((seen ?? []).map((w) => w.lesson)), starred = new Set((marks ?? []).filter((m) => m.bookmarked).map((m) => m.lesson));
   const back = <a className="text-sm underline" href={`/portal/courses/${slug}`}>← {course.title}</a>;
@@ -38,7 +42,12 @@ export default async function Watch({ params, searchParams }: { params: Promise<
   const done = watched.has(now.key), next = lessons[i + 1], count = lessons.filter((l) => watched.has(l.key)).length;
   const t = Number(sp.t), saved = (marks ?? []).find((m) => m.lesson === now.key)?.position ?? 0;
   const start = sp.t !== undefined && Number.isInteger(t) && t >= 0 ? t : done ? 0 : saved; // a watched lesson starts again from the top
-  const { data: notes } = enrolment ? await sb.from("lesson_notes").select("id, body, at_second").eq("student_id", profile.id).eq("lesson", now.key).order("at_second", { nullsFirst: false }).order("created_at") : { data: [] };
+  const [{ data: notes }, { data: asked }, { data: b }] = enrolment ? await Promise.all([
+    sb.from("lesson_notes").select("id, body, at_second").eq("student_id", profile.id).eq("lesson", now.key).order("at_second", { nullsFirst: false }).order("created_at"),
+    sb.from("tickets").select("id, subject, status").eq("student_id", profile.id).eq("lesson", now.key).order("created_at", { ascending: false }),
+    enrolment.batch_id ? createAdminClient().from("batches").select("trainer_id").eq("id", enrolment.batch_id).maybeSingle() : Promise.resolve({ data: null }), // students can't read a batch's trainer
+  ]) : [{ data: [] }, { data: [] }, { data: null }];
+  const doubts = enrolment ? { me: profile.id, trainer: !!b?.trainer_id, list: asked ?? [] } : null;
   const hidden = (extra: Record<string, string>) => <>{Object.entries({ course_id: course.id, slug, lesson: now.key, ...extra }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}</>;
   // Ticks are for enrolled students (admins and content managers previewing see none).
   const tick = (on: boolean, label: string, then?: Lesson, cls = "btn-ghost") => (
@@ -67,7 +76,7 @@ export default async function Watch({ params, searchParams }: { params: Promise<
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
         <section className="min-w-0">
           {safe && play.kind !== "link" ? <LessonPlayer key={now.key} kind={play.kind} src={play.src} title={now.title} start={start} next={next ? go(next) : null}
-              track={enrolment ? { courseId: course.id, slug, lesson: now.key } : null} notes={notes ?? []}>{info}</LessonPlayer>
+              track={enrolment ? { courseId: course.id, slug, lesson: now.key } : null} notes={notes ?? []} doubts={doubts}>{info}</LessonPlayer>
             : <><div className="grid aspect-video place-items-center rounded-xl bg-navy p-6 text-center text-white"><div><p className="font-semibold">This video plays on its own site.</p>
                 {safe ? <a className="btn mt-4 bg-white text-navy" href={play.src} target="_blank" rel="noopener">Open the video ↗</a> : <p className="mt-2 text-sm text-white/70">The link is missing. Ask your trainer to add it again.</p>}</div></div>{info}</>}
         </section>
@@ -79,7 +88,9 @@ export default async function Watch({ params, searchParams }: { params: Promise<
                   className={`flex gap-3 px-4 py-2.5 text-sm ${n === i ? "bg-mist font-semibold text-navy" : "text-slate-700 hover:bg-mist"}`}>
                   <span className={`w-5 shrink-0 text-right ${watched.has(l.key) && n !== i ? "text-emerald-600" : "text-slate-400"}`} aria-label={watched.has(l.key) ? "watched" : undefined}>{n === i ? "▶" : watched.has(l.key) ? "✓" : n + 1}</span>
                   <span className="min-w-0 flex-1"><span className="block">{l.title}</span>{l.starts_at ? <span className="block text-xs text-slate-500">Class on {day(l.starts_at)}</span> : null}</span>
-                  {starred.has(l.key) ? <span className="text-amber-500" aria-label="bookmarked">★</span> : null}</a></li>); })}</ol></div>))}</div>
+                  {starred.has(l.key) ? <span className="text-amber-500" aria-label="bookmarked">★</span> : null}</a></li>); })}</ol>
+              {(quizzes ?? []).filter((q) => q.module === g.name || (groups.length === 1 && !groups.some((x) => x.name === q.module))).map((q) => (
+                <a key={q.id} href={`/portal/courses/${slug}/tests/${q.id}`} className="flex gap-3 px-4 py-2 text-sm font-semibold text-brand-600 hover:bg-mist"><span className="w-5 shrink-0 text-right" aria-hidden="true">📝</span>Module quiz: {q.title}</a>))}</div>))}</div>
         </nav>
       </div>
     </>

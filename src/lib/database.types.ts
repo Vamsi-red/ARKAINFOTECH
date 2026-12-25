@@ -149,14 +149,14 @@ isOneToOne: false
                   ]
                 },"assessments": {
                   Row: {
-                    "attempts": number,"batch_id": string,"created_at": string,"created_by": string | null,"due_on": string | null,"id": string,"instructions": string | null,"max_marks": number | null,"minutes": number | null,"mode": string,"pass_percent": number,"published_at": string | null,"title": string
+                    "attempts": number,"batch_id": string,"created_at": string,"created_by": string | null,"due_on": string | null,"id": string,"instructions": string | null,"max_marks": number | null,"minutes": number | null,"mode": string,"module": string | null,"pass_percent": number,"published_at": string | null,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"batch_id": string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"id"?: string,"instructions"?: string | null,"max_marks"?: number | null,"minutes"?: number | null,"mode"?: string,"pass_percent"?: number,"published_at"?: string | null,"title": string
+                    "attempts"?: number,"batch_id": string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"id"?: string,"instructions"?: string | null,"max_marks"?: number | null,"minutes"?: number | null,"mode"?: string,"module"?: string | null,"pass_percent"?: number,"published_at"?: string | null,"title": string
                   }
                   Update: {
-                    "attempts"?: number,"batch_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"id"?: string,"instructions"?: string | null,"max_marks"?: number | null,"minutes"?: number | null,"mode"?: string,"pass_percent"?: number,"published_at"?: string | null,"title"?: string
+                    "attempts"?: number,"batch_id"?: string,"created_at"?: string,"created_by"?: string | null,"due_on"?: string | null,"id"?: string,"instructions"?: string | null,"max_marks"?: number | null,"minutes"?: number | null,"mode"?: string,"module"?: string | null,"pass_percent"?: number,"published_at"?: string | null,"title"?: string
                   }
                   Relationships: [
                     {
@@ -367,6 +367,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"career_resources": {
+                  Row: {
+                    "body": string | null,"course_id": string | null,"created_at": string,"created_by": string | null,"id": string,"kind": string,"title": string,"url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string | null,"course_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind": string,"title": string,"url"?: string | null
+                  }
+                  Update: {
+                    "body"?: string | null,"course_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"kind"?: string,"title"?: string,"url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "career_resources_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "career_resources_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cash_logs": {
                   Row: {
                     "amount": number,"course_id": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"id": string,"instalment_id": string | null,"logged_by": string | null,"method": string,"note": string | null,"payment_id": string | null,"reference": string | null,"status": string,"student_id": string
@@ -411,6 +437,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "cash_logs_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"challenge_solves": {
+                  Row: {
+                    "at": string,"resource_id": string,"student_id": string,"url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"resource_id": string,"student_id"?: string,"url"?: string | null
+                  }
+                  Update: {
+                    "at"?: string,"resource_id"?: string,"student_id"?: string,"url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "challenge_solves_resource_id_fkey"
+      columns: ["resource_id"]
+isOneToOne: false
+      referencedRelation: "career_resources"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "challenge_solves_student_id_fkey"
       columns: ["student_id"]
 isOneToOne: false
       referencedRelation: "profiles"
@@ -537,14 +589,14 @@ isOneToOne: true
                   ]
                 },"course_resources": {
                   Row: {
-                    "batch_id": string | null,"body": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"module": string | null,"sort_order": number,"title": string,"url": string | null
+                    "batch_id": string | null,"body": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"module": string | null,"session_id": string | null,"sort_order": number,"title": string,"url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id"?: string | null,"body"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"sort_order"?: number,"title": string,"url"?: string | null
+                    "batch_id"?: string | null,"body"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"session_id"?: string | null,"sort_order"?: number,"title": string,"url"?: string | null
                   }
                   Update: {
-                    "batch_id"?: string | null,"body"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"sort_order"?: number,"title"?: string,"url"?: string | null
+                    "batch_id"?: string | null,"body"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"session_id"?: string | null,"sort_order"?: number,"title"?: string,"url"?: string | null
                   }
                   Relationships: [
                     {
@@ -558,6 +610,12 @@ isOneToOne: false
       columns: ["course_id"]
 isOneToOne: false
       referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "course_resources_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "class_sessions"
       referencedColumns: ["id"]
     }
                   ]
@@ -589,14 +647,14 @@ isOneToOne: false
                   ]
                 },"courses": {
                   Row: {
-                    "created_at": string,"description": string,"duration": string,"fee": number,"id": string,"image_url": string | null,"included": (string)[],"mode": string,"original_fee": number | null,"published": boolean,"review_at": string | null,"review_by": string | null,"review_note": string | null,"sample_url": string | null,"seo_description": string | null,"seo_title": string | null,"skills": (string)[],"slug": string,"sort_order": number,"summary": string,"syllabus": NonNullable<Json>,"syllabus_pdf_url": string | null,"title": string,"track": string,"updated_at": string
+                    "created_at": string,"description": string,"duration": string,"fee": number,"id": string,"image_url": string | null,"included": (string)[],"mode": string,"original_fee": number | null,"published": boolean,"renewal_fee": number | null,"review_at": string | null,"review_by": string | null,"review_note": string | null,"sample_url": string | null,"seo_description": string | null,"seo_title": string | null,"skills": (string)[],"slug": string,"sort_order": number,"summary": string,"syllabus": NonNullable<Json>,"syllabus_pdf_url": string | null,"title": string,"track": string,"updated_at": string,"validity_months": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"description"?: string,"duration"?: string,"fee": number,"id"?: string,"image_url"?: string | null,"included"?: (string)[],"mode"?: string,"original_fee"?: number | null,"published"?: boolean,"review_at"?: string | null,"review_by"?: string | null,"review_note"?: string | null,"sample_url"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"skills"?: (string)[],"slug": string,"sort_order"?: number,"summary"?: string,"syllabus"?: NonNullable<Json>,"syllabus_pdf_url"?: string | null,"title": string,"track": string,"updated_at"?: string
+                    "created_at"?: string,"description"?: string,"duration"?: string,"fee": number,"id"?: string,"image_url"?: string | null,"included"?: (string)[],"mode"?: string,"original_fee"?: number | null,"published"?: boolean,"renewal_fee"?: number | null,"review_at"?: string | null,"review_by"?: string | null,"review_note"?: string | null,"sample_url"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"skills"?: (string)[],"slug": string,"sort_order"?: number,"summary"?: string,"syllabus"?: NonNullable<Json>,"syllabus_pdf_url"?: string | null,"title": string,"track": string,"updated_at"?: string,"validity_months"?: number | null
                   }
                   Update: {
-                    "created_at"?: string,"description"?: string,"duration"?: string,"fee"?: number,"id"?: string,"image_url"?: string | null,"included"?: (string)[],"mode"?: string,"original_fee"?: number | null,"published"?: boolean,"review_at"?: string | null,"review_by"?: string | null,"review_note"?: string | null,"sample_url"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"skills"?: (string)[],"slug"?: string,"sort_order"?: number,"summary"?: string,"syllabus"?: NonNullable<Json>,"syllabus_pdf_url"?: string | null,"title"?: string,"track"?: string,"updated_at"?: string
+                    "created_at"?: string,"description"?: string,"duration"?: string,"fee"?: number,"id"?: string,"image_url"?: string | null,"included"?: (string)[],"mode"?: string,"original_fee"?: number | null,"published"?: boolean,"renewal_fee"?: number | null,"review_at"?: string | null,"review_by"?: string | null,"review_note"?: string | null,"sample_url"?: string | null,"seo_description"?: string | null,"seo_title"?: string | null,"skills"?: (string)[],"slug"?: string,"sort_order"?: number,"summary"?: string,"syllabus"?: NonNullable<Json>,"syllabus_pdf_url"?: string | null,"title"?: string,"track"?: string,"updated_at"?: string,"validity_months"?: number | null
                   }
                   Relationships: [
                     {
@@ -656,6 +714,58 @@ isOneToOne: false
       columns: ["head_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"discussion_posts": {
+                  Row: {
+                    "author_id": string,"body": string,"course_id": string,"created_at": string,"id": string,"kind": string,"title": string,"url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"body": string,"course_id": string,"created_at"?: string,"id"?: string,"kind": string,"title": string,"url"?: string | null
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"course_id"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"title"?: string,"url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discussion_posts_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "discussion_posts_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"discussion_replies": {
+                  Row: {
+                    "author_id": string,"body": string,"created_at": string,"id": string,"post_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"body": string,"created_at"?: string,"id"?: string,"post_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"created_at"?: string,"id"?: string,"post_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "discussion_replies_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "discussion_replies_post_id_fkey"
+      columns: ["post_id"]
+isOneToOne: false
+      referencedRelation: "discussion_posts"
       referencedColumns: ["id"]
     }
                   ]
@@ -745,14 +855,14 @@ isOneToOne: false
                   ]
                 },"enrolments": {
                   Row: {
-                    "batch_id": string | null,"certificate_code": string | null,"completed_at": string | null,"course_id": string,"created_at": string,"id": string,"payment_id": string | null,"source": string,"status": string,"student_id": string
+                    "access_until": string | null,"batch_id": string | null,"certificate_code": string | null,"completed_at": string | null,"course_id": string,"created_at": string,"id": string,"payment_id": string | null,"source": string,"status": string,"student_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id"?: string | null,"certificate_code"?: string | null,"completed_at"?: string | null,"course_id": string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id": string
+                    "access_until"?: string | null,"batch_id"?: string | null,"certificate_code"?: string | null,"completed_at"?: string | null,"course_id": string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id": string
                   }
                   Update: {
-                    "batch_id"?: string | null,"certificate_code"?: string | null,"completed_at"?: string | null,"course_id"?: string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id"?: string
+                    "access_until"?: string | null,"batch_id"?: string | null,"certificate_code"?: string | null,"completed_at"?: string | null,"course_id"?: string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id"?: string
                   }
                   Relationships: [
                     {
@@ -1247,6 +1357,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"mock_interviews": {
+                  Row: {
+                    "at": string | null,"created_at": string,"feedback": string | null,"id": string,"interviewer_id": string | null,"note": string | null,"place": string | null,"rating": number | null,"status": string,"student_id": string,"topic": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string | null,"created_at"?: string,"feedback"?: string | null,"id"?: string,"interviewer_id"?: string | null,"note"?: string | null,"place"?: string | null,"rating"?: number | null,"status"?: string,"student_id": string,"topic": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "at"?: string | null,"created_at"?: string,"feedback"?: string | null,"id"?: string,"interviewer_id"?: string | null,"note"?: string | null,"place"?: string | null,"rating"?: number | null,"status"?: string,"student_id"?: string,"topic"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mock_interviews_interviewer_id_fkey"
+      columns: ["interviewer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mock_interviews_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"notifications": {
                   Row: {
                     "body": string | null,"created_at": string,"id": string,"key": string | null,"read_at": string | null,"title": string,"url": string | null,"user_id": string
@@ -1327,14 +1463,14 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "amount": number,"batch_id": string | null,"coupon_id": string | null,"course_id": string,"course_ids": (string)[] | null,"created_at": string,"credited_to": string | null,"currency": string,"error_code": string | null,"error_description": string | null,"fee_review": string | null,"gst_amount": number,"id": string,"link_code": string | null,"list_amount": number | null,"method": string | null,"notes": string | null,"paid_at": string | null,"provider": string,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"receipt_no": number | null,"recorded_by": string | null,"reference": string | null,"status": Database["public"]['Enums']["payment_status"],"student_id": string,"supply_state": string | null,"updated_at": string
+                    "amount": number,"batch_id": string | null,"coupon_id": string | null,"course_id": string,"course_ids": (string)[] | null,"created_at": string,"credited_to": string | null,"currency": string,"error_code": string | null,"error_description": string | null,"fee_review": string | null,"gst_amount": number,"id": string,"link_code": string | null,"list_amount": number | null,"method": string | null,"notes": string | null,"paid_at": string | null,"provider": string,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"receipt_no": number | null,"recorded_by": string | null,"reference": string | null,"renewal": boolean,"status": Database["public"]['Enums']["payment_status"],"student_id": string,"supply_state": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id": string,"course_ids"?: (string)[] | null,"created_at"?: string,"credited_to"?: string | null,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"fee_review"?: string | null,"gst_amount"?: number,"id"?: string,"link_code"?: string | null,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id": string,"supply_state"?: string | null,"updated_at"?: string
+                    "amount": number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id": string,"course_ids"?: (string)[] | null,"created_at"?: string,"credited_to"?: string | null,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"fee_review"?: string | null,"gst_amount"?: number,"id"?: string,"link_code"?: string | null,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"renewal"?: boolean,"status"?: Database["public"]['Enums']["payment_status"],"student_id": string,"supply_state"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "amount"?: number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id"?: string,"course_ids"?: (string)[] | null,"created_at"?: string,"credited_to"?: string | null,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"fee_review"?: string | null,"gst_amount"?: number,"id"?: string,"link_code"?: string | null,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id"?: string,"supply_state"?: string | null,"updated_at"?: string
+                    "amount"?: number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id"?: string,"course_ids"?: (string)[] | null,"created_at"?: string,"credited_to"?: string | null,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"fee_review"?: string | null,"gst_amount"?: number,"id"?: string,"link_code"?: string | null,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"renewal"?: boolean,"status"?: Database["public"]['Enums']["payment_status"],"student_id"?: string,"supply_state"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1589,14 +1725,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "address": string | null,"city": string | null,"class_reminders": boolean,"college": string | null,"created_at": string,"daily_email": boolean,"date_of_birth": string | null,"department_id": string | null,"designation": string | null,"email": string | null,"email_alerts": boolean,"emergency_name": string | null,"emergency_phone": string | null,"emergency_relation": string | null,"employee_code": string | null,"employment_status": string,"employment_type": string,"extra_roles": (string)[],"full_name": string,"graduation_year": number | null,"id": string,"is_demo": boolean,"is_team_lead": boolean,"joined_on": string | null,"linkedin_url": string | null,"on_leave": boolean,"phone": string | null,"qualification": string | null,"reports_to": string | null,"role": Database["public"]['Enums']["app_role"],"sales_level": string,"signup_channel": string | null,"specialization": string | null,"state_code": string | null,"updated_at": string,"work_location": string | null
+                    "address": string | null,"city": string | null,"class_reminders": boolean,"college": string | null,"created_at": string,"daily_email": boolean,"date_of_birth": string | null,"department_id": string | null,"designation": string | null,"email": string | null,"email_alerts": boolean,"emergency_name": string | null,"emergency_phone": string | null,"emergency_relation": string | null,"employee_code": string | null,"employment_status": string,"employment_type": string,"extra_roles": (string)[],"full_name": string,"graduation_year": number | null,"hide_leaderboard": boolean,"id": string,"is_demo": boolean,"is_team_lead": boolean,"joined_on": string | null,"linkedin_url": string | null,"on_leave": boolean,"phone": string | null,"qualification": string | null,"reports_to": string | null,"role": Database["public"]['Enums']["app_role"],"sales_level": string,"signup_channel": string | null,"specialization": string | null,"state_code": string | null,"updated_at": string,"work_location": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"id": string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
+                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"hide_leaderboard"?: boolean,"id": string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
                   }
                   Update: {
-                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"id"?: string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
+                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"hide_leaderboard"?: boolean,"id"?: string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
                   }
                   Relationships: [
                     {
@@ -1689,6 +1825,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"push_subscriptions": {
+                  Row: {
+                    "auth": string,"created_at": string,"endpoint": string,"p256dh": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth": string,"created_at"?: string,"endpoint": string,"p256dh": string,"user_id": string
+                  }
+                  Update: {
+                    "auth"?: string,"created_at"?: string,"endpoint"?: string,"p256dh"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_subscriptions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"recognitions": {
                   Row: {
                     "created_at": string,"created_by": string | null,"id": string,"note": string | null,"title": string,"user_id": string
@@ -1749,14 +1905,14 @@ isOneToOne: false
                   ]
                 },"refunds": {
                   Row: {
-                    "amount": number,"created_at": string,"decided_at": string | null,"decided_by": string | null,"id": string,"method": string | null,"paid_on": string | null,"payment_id": string,"reason": string,"reference": string | null,"requested_by": string | null,"status": string
+                    "amount": number,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decline_reason": string | null,"id": string,"method": string | null,"paid_on": string | null,"payment_id": string,"reason": string,"reference": string | null,"requested_by": string | null,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"method"?: string | null,"paid_on"?: string | null,"payment_id": string,"reason": string,"reference"?: string | null,"requested_by"?: string | null,"status"?: string
+                    "amount": number,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decline_reason"?: string | null,"id"?: string,"method"?: string | null,"paid_on"?: string | null,"payment_id": string,"reason": string,"reference"?: string | null,"requested_by"?: string | null,"status"?: string
                   }
                   Update: {
-                    "amount"?: number,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"method"?: string | null,"paid_on"?: string | null,"payment_id"?: string,"reason"?: string,"reference"?: string | null,"requested_by"?: string | null,"status"?: string
+                    "amount"?: number,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decline_reason"?: string | null,"id"?: string,"method"?: string | null,"paid_on"?: string | null,"payment_id"?: string,"reason"?: string,"reference"?: string | null,"requested_by"?: string | null,"status"?: string
                   }
                   Relationships: [
                     {
@@ -2193,14 +2349,14 @@ isOneToOne: false
                   ]
                 },"ticket_messages": {
                   Row: {
-                    "author_id": string | null,"body": string,"created_at": string,"id": string,"ticket_id": string
+                    "author_id": string | null,"body": string,"created_at": string,"file_path": string | null,"id": string,"ticket_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string | null,"body": string,"created_at"?: string,"id"?: string,"ticket_id": string
+                    "author_id"?: string | null,"body": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"ticket_id": string
                   }
                   Update: {
-                    "author_id"?: string | null,"body"?: string,"created_at"?: string,"id"?: string,"ticket_id"?: string
+                    "author_id"?: string | null,"body"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"ticket_id"?: string
                   }
                   Relationships: [
                     {
@@ -2219,14 +2375,14 @@ isOneToOne: false
                   ]
                 },"tickets": {
                   Row: {
-                    "batch_id": string | null,"category": string,"created_at": string,"id": string,"status": string,"student_id": string,"subject": string,"updated_at": string
+                    "at_second": number | null,"batch_id": string | null,"category": string,"course_id": string | null,"created_at": string,"id": string,"lesson": string | null,"status": string,"student_id": string,"subject": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id"?: string | null,"category"?: string,"created_at"?: string,"id"?: string,"status"?: string,"student_id": string,"subject": string,"updated_at"?: string
+                    "at_second"?: number | null,"batch_id"?: string | null,"category"?: string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"lesson"?: string | null,"status"?: string,"student_id": string,"subject": string,"updated_at"?: string
                   }
                   Update: {
-                    "batch_id"?: string | null,"category"?: string,"created_at"?: string,"id"?: string,"status"?: string,"student_id"?: string,"subject"?: string,"updated_at"?: string
+                    "at_second"?: number | null,"batch_id"?: string | null,"category"?: string,"course_id"?: string | null,"created_at"?: string,"id"?: string,"lesson"?: string | null,"status"?: string,"student_id"?: string,"subject"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -2234,6 +2390,12 @@ isOneToOne: false
       columns: ["batch_id"]
 isOneToOne: false
       referencedRelation: "batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "tickets_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "tickets_student_id_fkey"
@@ -2446,6 +2608,9 @@ isOneToOne: false
 "is_team":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"moderates_course":
+{ Args: { "c": string }; Returns: boolean
+                           },
 "my_meetings":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
@@ -2454,6 +2619,9 @@ isOneToOne: false
                            },
 "my_sales_tree":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"renew_access":
+{ Args: { "p_enrolment": string }; Returns: string
                            },
 "seats_taken":
 { Args: { "b": string }; Returns: number

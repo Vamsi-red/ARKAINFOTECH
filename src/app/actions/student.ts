@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { z } from "@/lib/zod-friendly";
 import { createClient } from "@/lib/supabase/server";
 import { requireStudent } from "@/lib/auth";
@@ -8,7 +9,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { DOC_KINDS, type DocKind } from "@/lib/support";
 import type { FormState } from "./auth";
 import { STATES } from "@/lib/invoices";
-import { LESSON_KEY } from "@/lib/lms-core";
+import { LESSON_KEY, accessOpen } from "@/lib/lms-core";
+import { todayIST } from "@/lib/enquiry-query";
+import { financePeople, refundedOn } from "@/lib/accounts";
+import { tell } from "@/lib/notify";
+import { siteUrl } from "@/lib/email";
 
 const schema = z.object({
   full_name: z.string().trim().min(2, "Please enter your full name").max(120),
@@ -108,8 +113,10 @@ export async function watchLesson(form: FormData) {
 
 /* ---------- lesson player: where they are, time spent, bookmarks, notes ---------- */
 const isUuid = (v: string) => /^[0-9a-f-]{36}$/.test(v);
-const enrolledIn = async (studentId: string, courseId: string) =>
-  !!(await createAdminClient().from("enrolments").select("id").eq("course_id", courseId).eq("student_id", studentId).eq("status", "active").maybeSingle()).data;
+const enrolledIn = async (studentId: string, courseId: string) => {
+  const { data } = await createAdminClient().from("enrolments").select("access_until").eq("course_id", courseId).eq("student_id", studentId).eq("status", "active").maybeSingle();
+  return !!data && accessOpen(data.access_until, todayIST());
+};
 
 // A video played to the end counts as watched.
 export async function lessonEnded(courseId: string, slug: string, lesson: string) {
@@ -144,4 +151,64 @@ export async function deleteNote(form: FormData) {
   const back = get("back");
   if (back.startsWith("/portal/courses/") && !back.includes("//")) redirect(back);
   revalidatePath(`/portal/courses/${/^[a-z0-9-]+$/.test(get("slug")) ? get("slug") : ""}`, "layout");
+}
+
+// Leaderboard: a student can keep themselves off their batch's board (they still see their own place).
+export async function setLeaderboard(form: FormData) {
+  const { profile } = await requireStudent("/portal/progress");
+  const hide = String(form.get("hide")) === "1";
+  await createAdminClient().from("profiles").update({ hide_leaderboard: hide }).eq("id", profile.id);
+  revalidatePath("/portal/progress");
+  redirect(`/portal/progress?ok=${encodeURIComponent(hide ? "Done: others won't see you on the leaderboard." : "You're on the leaderboard again.")}`);
+}
+
+// A student asks for money back on one of their payments, with a reason (and an amount, or everything still refundable).
+// Accounts accepts or declines it on Accounts → Refunds; one open request per payment.
+export async function askRefund(form: FormData) {
+  const { profile } = await requireStudent("/portal/payments");
+  const pid = String(form.get("payment_id") ?? ""), reason = String(form.get("reason") ?? "").trim().slice(0, 500), raw = String(form.get("amount") ?? "").replace(/[₹,\s]/g, "");
+  const back = (msg: string, kind = "error") => redirect(`/portal/payments?${kind}=${encodeURIComponent(msg)}#p-${pid}`);
+  if (!isUuid(pid)) redirect("/portal/payments");
+  if (reason.length < 10) back("Tell us why in a sentence or two.");
+  const db = createAdminClient();
+  const { data: p } = await db.from("payments").select("id, amount, status, receipt_no").eq("id", pid).eq("student_id", profile.id).maybeSingle();
+  if (!p || p.status !== "paid") back("Only a paid payment can be refunded.");
+  const done = await refundedOn(pid), left = p!.amount - done.paid - done.pending;
+  const amount = raw ? Math.round(Number(raw) * 100) : left;
+  if (left <= 0) back("Everything on this payment is already refunded or on its way.");
+  if (!(amount >= 100) || amount > left) back(`Enter an amount up to ₹${(left / 100).toLocaleString("en-IN")}.`);
+  const { error } = await db.from("refunds").insert({ payment_id: pid, amount, reason, status: "requested", requested_by: profile.id });
+  if (error) back(error.code === "23505" ? "You've already asked for a refund on this payment." : "Could not send. Please try again.");
+  const to = await financePeople();
+  if (to.length) await tell(to, `Refund request: ₹${(amount / 100).toLocaleString("en-IN")} from ${profile.full_name || profile.email}`, [`Receipt ARKA-${p!.receipt_no}. Reason: ${reason}`], { label: "Decide", url: `${siteUrl()}/accounts/refunds#requests` });
+  revalidatePath("/portal/payments");
+  back("Sent. Accounts will look at it and you'll hear back by email and in your notifications.", "ok");
+}
+
+export async function readAllNotes() {
+  const { profile } = await requireStudent("/portal/notifications");
+  await (await createClient()).from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", profile.id).is("read_at", null); // RLS: only their own
+  redirect("/portal/notifications?ok=" + encodeURIComponent("All marked as read."));
+}
+
+// Light, dark or follow the device: a cookie on this device, read by the portal layout.
+export async function setTheme(form: FormData) {
+  await requireStudent("/portal/profile");
+  const t = String(form.get("theme") ?? "");
+  (await cookies()).set("theme", ["dark", "auto"].includes(t) ? t : "light", { path: "/", maxAge: 31536000, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
+  redirect("/portal/profile?ok=" + encodeURIComponent("Appearance saved.") + "#appearance");
+}
+
+// Push on this device (Notifications → Phone notifications). Saved server-side only; one row per browser.
+export async function savePush(sub: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }) {
+  const { profile } = await requireStudent("/portal/notifications");
+  const endpoint = String(sub?.endpoint ?? ""), p256dh = String(sub?.keys?.p256dh ?? ""), auth = String(sub?.keys?.auth ?? "");
+  if (!/^https:\/\/\S+$/.test(endpoint) || endpoint.length > 1000 || !p256dh || p256dh.length > 200 || !auth || auth.length > 100) return false;
+  const { error } = await createAdminClient().from("push_subscriptions").upsert({ endpoint, user_id: profile.id, p256dh, auth }, { onConflict: "endpoint" });
+  return !error;
+}
+export async function removePush(endpoint: string) {
+  const { profile } = await requireStudent("/portal/notifications");
+  await createAdminClient().from("push_subscriptions").delete().eq("endpoint", String(endpoint).slice(0, 1000)).eq("user_id", profile.id);
+  return true;
 }

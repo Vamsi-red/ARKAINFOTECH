@@ -200,16 +200,18 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
   }
 
   if (tab === "materials") {
-    const [{ data: mats }, { data: mods }] = await Promise.all([
+    const [{ data: mats }, { data: mods }, { data: classes }] = await Promise.all([
       sb.from("course_resources").select("*").eq("batch_id", id).order("created_at", { ascending: false }),
       createAdminClient().from("course_resources").select("module").eq("course_id", b.course_id).not("module", "is", null),
+      sb.from("class_sessions").select("id, starts_at, title").eq("batch_id", id).is("cancelled_at", null).order("starts_at", { ascending: false }).limit(100),
     ]);
+    const classLabel = (c: { starts_at: string; title: string | null }) => `${new Date(c.starts_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })} · ${c.title || "Class"}`;
     body = (
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <section className="card"><h2 className="mb-2 font-bold text-navy">This batch&apos;s materials</h2>
           <p className="muted mb-3 text-sm">Only students in this batch see these (recordings, datasets, slides). Course-wide materials are on the course page{isAdmin ? <> (<a className="underline" href={`/admin/courses/${b.course_id}#resources`}>edit</a>)</> : null}.</p>
           {mats?.length ? <ul className="divide-y divide-line">{mats.map((m) => (
-            <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><div><p className="font-semibold">{m.kind === "video" ? "▶ " : m.kind === "note" ? "📝 " : "🔗 "}{m.title}</p>{m.url ? <a className="break-all text-xs text-brand-600 underline" href={m.url} target="_blank" rel="noopener">{m.url}</a> : <p className="muted text-xs">{m.body?.slice(0, 120)}</p>}</div>
+            <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><div><p className="font-semibold">{m.kind === "video" ? "▶ " : m.kind === "note" ? "📝 " : "🔗 "}{m.title}{m.session_id ? <span className="font-normal text-slate-500"> · for {(() => { const c = classes?.find((x) => x.id === m.session_id); return c ? classLabel(c) : "a class"; })()}</span> : null}</p>{m.url ? <a className="break-all text-xs text-brand-600 underline" href={m.url} target="_blank" rel="noopener">{m.url}</a> : <p className="muted text-xs">{m.body?.slice(0, 120)}</p>}</div>
               <form action={deleteMaterial}>{bid}<input type="hidden" name="id" value={m.id} /><Confirm message="Remove this material?" className="text-xs text-red-600 underline">Remove</Confirm></form></li>
           ))}</ul> : <p className="muted">Nothing yet.</p>}
         </section>
@@ -220,6 +222,8 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
           <label className="block"><span className="label">Or a note</span><textarea className="input min-h-20" name="body" placeholder="Text students should read" /></label>
           <label className="block"><span className="label">Module (optional)</span><input className="input" name="module" list="modules" maxLength={120} placeholder="Groups videos in the lesson list" />
             <datalist id="modules">{[...new Set((mods ?? []).map((m) => m.module))].map((m) => <option key={m} value={m!} />)}</datalist></label>
+          {classes?.length ? <label className="block"><span className="label">For a class (optional)</span><select className="input" name="session_id" defaultValue=""><option value="">Not for one class</option>
+            {classes.map((c) => <option key={c.id} value={c.id}>{classLabel(c)}</option>)}</select><span className="muted mt-1 block text-xs">Shown with that class on the student&apos;s Live classes page.</span></label> : null}
           <button className="btn">Add</button>
         </form>
       </div>
@@ -274,7 +278,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
     );
   }
 
-  if (tab === "tests") body = <Tests sb={sb} batchId={id} students={active} open={sp.open} />;
+  if (tab === "tests") body = <Tests sb={sb} batchId={id} courseId={b.course_id} students={active} open={sp.open} />;
 
   if (tab === "messages") {
     const [{ data: qs }, { data: notes }] = await Promise.all([

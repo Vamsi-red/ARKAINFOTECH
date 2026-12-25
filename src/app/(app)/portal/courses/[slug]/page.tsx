@@ -12,8 +12,9 @@ import type { Module } from "@/lib/catalog";
 import { todayIST } from "@/lib/enquiry-query";
 import { niceDay } from "@/lib/hr";
 import { has } from "@/lib/roles";
-import { WORK_STATUS } from "@/lib/lms-core";
+import { WORK_STATUS, accessOpen } from "@/lib/lms-core";
 import Uploader from "@/components/app/Uploader";
+import RenewButton from "./RenewButton";
 
 export const metadata: Metadata = { title: "Course" };
 const when = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -25,7 +26,14 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
   const sb = await createClient();
   const { data: course } = await sb.from("courses").select("*").eq("slug", slug).maybeSingle();
   if (!course) notFound();
-  const { data: enrolment } = await sb.from("enrolments").select("id, certificate_code, batch_id").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
+  const { data: enrolment } = await sb.from("enrolments").select("id, certificate_code, batch_id, access_until").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
+  const today = todayIST(), renewFor = course.renewal_fee && course.validity_months ? `Renew for ${paise(course.renewal_fee * 100)} + GST` : null;
+  if (enrolment?.access_until && !accessOpen(enrolment.access_until, today)) return ( // access ended: renew (or ask), the certificate stays
+    <div className="card max-w-xl"><p className="pill bg-amber-50 text-amber-800">⏳ Access ended</p><h1 className="h1 mt-3">{course.title}</h1>
+      <p className="mt-2 text-slate-600">Your access ended on {niceDay(enrolment.access_until)}. {renewFor ? <>Renew to get {course.validity_months} more months of lessons, classes, materials, tests and the community.</> : "Ask us to extend it."} Your progress, notes and certificate are kept.</p>
+      <div className="mt-5 flex flex-wrap items-start gap-3">{renewFor ? <RenewButton slug={course.slug} label={renewFor} /> : null}<a className="btn-ghost" href="/portal/support">{renewFor ? "Questions? Ask us" : "Ask us to extend"}</a></div>
+      {enrolment.certificate_code ? <p className="mt-4 text-sm"><a className="font-semibold text-brand-600 underline" href={`/certificate/${enrolment.certificate_code}`} target="_blank" rel="noopener">🎓 Your certificate</a></p> : null}</div>
+  );
   const preview = !enrolment && (profile.role === "admin" || has(profile, "manager")); // staff "view as student"
   if (!enrolment && !preview) {
     const lock = (await lockedCourses(profile.id)).find((l) => l.courses.some((c) => c.slug === course.slug));
@@ -63,7 +71,6 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
   ]) : [{ data: [] }, { data: [] }];
   const scored = (myResults ?? []).filter((r) => r.score !== null && r.max_score);
   const testAvg = scored.length ? Math.round(scored.reduce((a, r) => a + (Number(r.score) / r.max_score!) * 100, 0) / scored.length) : null;
-  const today = todayIST();
 
   const upcoming = (sessions ?? []).filter((x) => x.starts_at > now).slice(0, 5), past = (sessions ?? []).filter((x) => x.starts_at <= now).reverse();
   const here = `/portal/courses/${course.slug}`;
@@ -86,11 +93,15 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
   return (
     <>
       <PageTitle title={course.title} sub={`${course.mode}${course.duration ? ` · ${course.duration}` : ""}`}>
-        <a className="btn-ghost" href={`/courses/${course.slug}`}>Public course page</a>
+        <a className="btn-ghost" href={`/portal/courses/${course.slug}/community`}>Community</a><a className="btn-ghost" href={`/courses/${course.slug}`}>Public course page</a>
       </PageTitle>
       {preview ? <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Student view preview. This is what enrolled students see{course.published ? "" : " (course is still a draft)"}. <a className="underline" href={`/${profile.role}/courses/${course.id}`}>Back to editing</a></p> : null}
       {enrolment?.certificate_code ? <p className="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">🎓 You have completed this course. <a className="font-semibold underline" href={`/certificate/${enrolment.certificate_code}`} target="_blank" rel="noopener">View &amp; share your certificate</a></p> : null}
       <Flash ok={sp.ok} error={sp.error} />
+      {enrolment?.access_until ? (() => { const left = Math.round((Date.parse(enrolment.access_until) - Date.parse(today)) / 864e5); return (
+        <div className={`mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm ring-1 ${left <= 30 ? "bg-amber-50 text-amber-900 ring-amber-200" : "bg-mist text-slate-600 ring-line"}`}>
+          <span>Your access runs until <b>{niceDay(enrolment.access_until)}</b>{left <= 30 ? ` (${left === 0 ? "ends today" : `${left} day${left === 1 ? "" : "s"} left`})` : ""}.</span>
+          {left <= 30 && renewFor ? <RenewButton slug={course.slug} label={`${renewFor} (adds ${course.validity_months} months)`} /> : null}</div>); })() : null}
       {batch ? (
         <div className="mb-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
           <section className="card">
@@ -119,7 +130,8 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
               {lessonKeys.length ? <div className="rounded-lg bg-mist p-3"><dt className="text-slate-500">Lessons</dt><dd className="text-xl font-bold text-navy">{seenCount}/{lessonKeys.length}</dd><dd className="text-xs text-slate-500">watched</dd></div> : null}
               {tests?.length ? <div className={`${lessonKeys.length ? "" : "col-span-2 "}rounded-lg bg-mist p-3`}><dt className="text-slate-500">Tests</dt><dd className="text-xl font-bold text-navy">{testAvg === null ? "-" : `${testAvg}% average`}</dd><dd className="text-xs text-slate-500">{scored.length} of {tests.length} done</dd></div> : null}
             </dl>
-            {!preview ? <p className="mt-3 flex flex-wrap gap-x-4 text-sm"><a className="font-semibold text-brand-600 underline" href="/portal/progress">My progress</a><a className="font-semibold text-brand-600 underline" href={`${here}/notes`}>My notes &amp; bookmarks</a></p> : null}
+            {!preview ? <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm"><a className="font-semibold text-brand-600 underline" href="/portal/progress">My progress</a><a className="font-semibold text-brand-600 underline" href={`${here}/notes`}>My notes &amp; bookmarks</a>
+              <a className="font-semibold text-brand-600 underline" href={`${here}/community`}>Community</a><a className="font-semibold text-brand-600 underline" href="/portal/classes">Live classes</a></p> : null}
             <p className="muted mt-3 text-xs">Certificate: at least {rule.minAttendance}% attendance and every assignment approved{batch.ends_on ? `, issued after the batch ends (${batch.ends_on})` : ""}.</p>
           </section>
         </div>

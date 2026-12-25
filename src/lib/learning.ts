@@ -2,7 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { todayIST } from "./enquiry-query";
-import { lastDays, streaks } from "./lms-core";
+import { lastDays, points, streaks } from "./lms-core";
+import { createAdminClient } from "./supabase/admin";
+import { lessonsOf } from "./lessons";
 
 type DB = SupabaseClient<Database>;
 
@@ -25,4 +27,35 @@ export async function recentLessons(db: DB, studentId: string, courseIds: string
   ]);
   const title = (l: string) => l.startsWith("s-") ? (c ?? []).find((x) => `s-${x.id}` === l)?.title || "Class recording" : (v ?? []).find((x) => x.id === l)?.title;
   return (rows ?? []).map((r) => ({ ...r, title: title(r.lesson) })).filter((r): r is typeof r & { title: string } => !!r.title); // a lesson since removed drops out
+}
+
+// A batch's leaderboard: points from lessons watched, approved assignments and test scores (best attempt). Read with the
+// service key and reduced to first name + initial and points; students who chose to stay off it aren't listed (they still see their own place).
+export async function batchBoard(batchId: string, courseId: string, me: string) {
+  const db = createAdminClient();
+  const [{ data: kids }, { keys }, { data: tasks }, { data: tests }] = await Promise.all([
+    db.from("enrolments").select("student_id, profiles(full_name, hide_leaderboard)").eq("batch_id", batchId).eq("status", "active"),
+    lessonsOf(db, courseId, batchId),
+    db.from("assignments").select("id").eq("batch_id", batchId),
+    db.from("assessments").select("id").eq("batch_id", batchId).not("published_at", "is", null),
+  ]);
+  const ids = (kids ?? []).map((k) => k.student_id);
+  if (!ids.length) return null;
+  const [{ data: seen }, { data: subs }, { data: res }] = await Promise.all([
+    keys.length ? db.from("lessons_watched").select("student_id, lesson").eq("course_id", courseId).in("student_id", ids) : Promise.resolve({ data: [] }),
+    tasks?.length ? db.from("submissions").select("student_id").eq("status", "approved").in("assignment_id", tasks.map((t) => t.id)) : Promise.resolve({ data: [] }),
+    tests?.length ? db.from("assessment_results").select("student_id, score, max_score").in("assessment_id", tests.map((t) => t.id)).not("score", "is", null) : Promise.resolve({ data: [] }),
+  ]);
+  const inBatch = new Set(keys);
+  const rows = (kids ?? []).map((k) => {
+    const [first, ...rest] = (k.profiles?.full_name || "Student").trim().split(/\s+/);
+    return {
+      id: k.student_id, hidden: !!k.profiles?.hide_leaderboard, name: `${first}${rest.length ? ` ${rest.at(-1)![0]}.` : ""}`,
+      points: points((seen ?? []).filter((w) => w.student_id === k.student_id && inBatch.has(w.lesson)).length, (subs ?? []).filter((x) => x.student_id === k.student_id).length,
+        (res ?? []).filter((r) => r.student_id === k.student_id && r.max_score).map((r) => (Number(r.score) / r.max_score!) * 100)),
+    };
+  }).sort((a, b) => b.points - a.points);
+  const mine = rows.findIndex((r) => r.id === me);
+  return { top: rows.filter((r) => !r.hidden || r.id === me).slice(0, 10).map((r) => ({ rank: rows.indexOf(r) + 1, name: r.id === me ? "You" : r.name, points: r.points, me: r.id === me })),
+    rank: mine + 1, points: rows[mine]?.points ?? 0, of: rows.length, hidden: rows[mine]?.hidden ?? false };
 }

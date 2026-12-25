@@ -5,6 +5,7 @@ import { requireBatchWrite, requireStudent } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { todayIST } from "@/lib/enquiry-query";
+import { accessOpen } from "@/lib/lms-core";
 import { niceDay } from "@/lib/hr";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -38,7 +39,7 @@ export async function createAssessment(form: FormData) {
   if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) go(base, batch, "Pick a valid date.", "error");
   const { data, error } = await createAdminClient().from("assessments").insert({
     batch_id: batch, title, mode, instructions: str(form, "instructions").slice(0, 4000) || null, due_on: due || null,
-    pass_percent: pass!, minutes: mode === "online" ? minutes : null, max_marks: max, attempts: attempts!, created_by: profile.id,
+    pass_percent: pass!, minutes: mode === "online" ? minutes : null, max_marks: max, attempts: attempts!, created_by: profile.id, module: str(form, "module").slice(0, 120) || null,
   }).select("id").single();
   if (error || !data) go(base, batch, "Could not save the test. Please try again.", "error");
   go(base, batch, mode === "online" ? "Test created. Add questions, then publish it." : "Exam created. Publish it so students see the date; enter marks after.", "ok", `a-${data!.id}`);
@@ -153,8 +154,8 @@ async function myTest(studentId: string, id: string) {
   const db = createAdminClient();
   const { data: t } = await db.from("assessments").select("*, batches(courses(slug))").eq("id", id).not("published_at", "is", null).eq("mode", "online").maybeSingle();
   if (!t) return null;
-  const { data: e } = await db.from("enrolments").select("id").eq("batch_id", t.batch_id).eq("student_id", studentId).eq("status", "active").maybeSingle();
-  return e ? t : null;
+  const { data: e } = await db.from("enrolments").select("access_until").eq("batch_id", t.batch_id).eq("student_id", studentId).eq("status", "active").maybeSingle();
+  return e && accessOpen(e.access_until, todayIST()) ? t : null;
 }
 const page = (slug: string | undefined, id: string, q = "") => `/portal/courses/${slug ?? ""}/tests/${id}${q}`;
 

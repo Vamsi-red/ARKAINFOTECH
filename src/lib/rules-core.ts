@@ -9,6 +9,7 @@ export const AUTOMATION: Record<string, { label: string; who: string; n?: Num }>
   absent_students: { label: "Student missing classes", who: "Bell and email to the batch's trainer", n: { label: "classes in a row", d: 3, min: 2, max: 10 } },
   enrolment: { label: "New enrolment", who: "Bell to the Academics department head (the admins if there's no head)" },
   fee_before: { label: "Fee due soon", who: "Email to the student", n: { label: "days before", d: 2, min: 1, max: 14 } },
+  access_end: { label: "Course access ending", who: "Bell and email to the student before their access ends, and the day after it ends", n: { label: "days before", d: 7, min: 1, max: 30 } },
   fee_overdue: { label: "Fee overdue", who: "Email to the student 1 and 7 days after the due date, and the overdue total to the admin inbox" },
   your_day: { label: "Your day", who: "Bell to everyone with tasks due or meetings; an email too when a task is overdue or there's a meeting" },
   absent: { label: "Didn't check in", who: "Bell to their manager the next morning (only people who use check-in)" },

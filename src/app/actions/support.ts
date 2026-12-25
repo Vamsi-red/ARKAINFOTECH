@@ -8,6 +8,7 @@ import { notify, tell } from "@/lib/notify";
 import { todayIST } from "@/lib/enquiry-query";
 import { TICKET_TOPICS, type TicketTopic } from "@/lib/support";
 import { has } from "@/lib/roles";
+import { LESSON_KEY, accessOpen, clock, ownPath } from "@/lib/lms-core";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -64,18 +65,49 @@ export async function openTicket(form: FormData) {
   go(`${back}/${t!.id}`, batchId ? "Sent to your trainer. You'll get their reply here and by email." : "Sent. We'll reply here and by email.");
 }
 
+// A doubt about a lesson, from under the video: to their batch's trainer (the Arka team if there's none), with the lesson,
+// the second in the video and an optional screenshot. The thread links back to that moment.
+export async function askDoubt(form: FormData) {
+  const { profile } = await requireStudent("/portal/courses");
+  const courseId = str(form, "course_id"), slug = str(form, "slug"), lesson = str(form, "lesson"), body = str(form, "body").slice(0, 4000), file = str(form, "file_path");
+  const sec = /^\d+$/.test(str(form, "at_second")) ? Math.min(86400, Number(str(form, "at_second"))) : null;
+  const back = `/portal/courses/${slug}/watch?v=${lesson}`;
+  if (!isId(courseId) || !LESSON_KEY.test(lesson) || !/^[a-z0-9-]+$/.test(slug)) redirect("/portal/courses");
+  if (!body) go(back, "Write your doubt first.", "error");
+  if (file && !ownPath(file, profile.id)) go(back, "Upload the screenshot again.", "error");
+  const db = createAdminClient();
+  const { data: e } = await db.from("enrolments").select("batch_id, access_until, batches(trainer_id)").eq("student_id", profile.id).eq("course_id", courseId).eq("status", "active").maybeSingle();
+  if (!e || !accessOpen(e.access_until, todayIST())) redirect(`/portal/courses/${slug}`);
+  const { data: l } = lesson.startsWith("s-") ? await db.from("class_sessions").select("title").eq("id", lesson.slice(2)).maybeSingle()
+    : await db.from("course_resources").select("title").eq("id", lesson).eq("course_id", courseId).maybeSingle();
+  const batchId = e!.batches?.trainer_id ? e!.batch_id : null;
+  const subject = `Doubt: ${l?.title || "Class recording"}${sec !== null ? ` at ${clock(sec)}` : ""}`.slice(0, 150);
+  const { data: t, error } = await db.from("tickets").insert({ student_id: profile.id, subject, category: "course", batch_id: batchId, course_id: courseId, lesson, at_second: sec }).select("id").single();
+  if (error || !t) go(back, "Could not send. Please try again.", "error");
+  await db.from("ticket_messages").insert({ ticket_id: t!.id, author_id: profile.id, body, file_path: file || null });
+  const who = profile.full_name || profile.email;
+  if (batchId) await tellTrainer(batchId, subject, `${who}: ${body.slice(0, 250)}`, t!.id);
+  else await tellAdmins(`Support: ${subject}`, `${who}: ${body.slice(0, 250)}`, t!.id);
+  revalidatePath("/portal/support");
+  go(`/portal/support/${t!.id}`, batchId ? "Sent to your trainer. You'll get their reply here, in your notifications and by email." : "Sent to the Arka team. You'll get the reply here, in your notifications and by email.");
+}
+
 // Either side replies. A student's reply (re)opens the ticket; an admin's marks it answered and emails the student.
 export async function replyTicket(form: FormData) {
-  const id = str(form, "id"), body = str(form, "body").slice(0, 4000);
+  const id = str(form, "id"), body = str(form, "body").slice(0, 4000), file = str(form, "file_path");
   const { db, profile, t, mine, back } = await ticketFor(id);
   if (!body) go(back, "Write a reply first.", "error");
-  await db.from("ticket_messages").insert({ ticket_id: id, author_id: profile.id, body });
+  if (file && !ownPath(file, profile.id)) go(back, "Upload the file again.", "error");
+  await db.from("ticket_messages").insert({ ticket_id: id, author_id: profile.id, body, file_path: file || null });
   await db.from("tickets").update({ status: mine ? "open" : "answered", updated_at: new Date().toISOString() }).eq("id", id);
   const who = profile.full_name || profile.email;
   if (mine && t.batch_id) await tellTrainer(t.batch_id, `Reply: ${t.subject}`, `${who}: ${body.slice(0, 250)}`, id);
   else if (mine) await tellAdmins(`Support reply: ${t.subject}`, `${who}: ${body.slice(0, 250)}`, id);
-  else await sendEmail(t.profiles?.email ?? "", `Re: ${t.subject}`, [`Hi ${t.profiles?.full_name?.split(" ")[0] || "there"},`, `${t.batch_id ? `${profile.full_name || "Your trainer"} replied to your question` : "Arka replied to your support request"}:`, body],
+  else {
+    await notify([{ user_id: t.student_id, title: `${t.batch_id ? `${profile.full_name || "Your trainer"} replied` : "Arka replied"}: ${t.subject}`, body: body.slice(0, 300), url: `/portal/support/${id}` }]);
+    await sendEmail(t.profiles?.email ?? "", `Re: ${t.subject}`, [`Hi ${t.profiles?.full_name?.split(" ")[0] || "there"},`, `${t.batch_id ? `${profile.full_name || "Your trainer"} replied to your question` : "Arka replied to your support request"}:`, body],
     { label: "Open the conversation", url: `${siteUrl()}/portal/support/${id}` });
+  }
   revalidatePath(back);
   go(back, "Reply sent.");
 }
@@ -85,7 +117,7 @@ export async function closeTicket(form: FormData) {
   const { db, back } = await ticketFor(id);
   await db.from("tickets").update({ status: "closed", updated_at: new Date().toISOString() }).eq("id", id);
   revalidatePath(back);
-  go(back, "Closed. Reply any time to reopen it.");
+  go(back, "Marked as resolved. Reply any time to reopen it.");
 }
 
 /* ---------------- announcements ---------------- */

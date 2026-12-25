@@ -7,6 +7,8 @@ import { eligibleInBatch, issueCertificates } from "@/lib/certificates";
 import { daysLeft, monthOf, monthStats, sweepStaleLeads } from "@/lib/sales-team";
 import { workAlerts } from "@/lib/alerts";
 import { automation } from "@/lib/rules";
+import { notify } from "@/lib/notify";
+import { niceDay } from "@/lib/hr";
 
 // Daily (vercel.json cron, 9:00 IST). Vercel sends "Authorization: Bearer $CRON_SECRET".
 // 1) Arka: leads due for follow-up today (or new and untouched 24h+). 2) Students: "your batch starts in 2 days".
@@ -46,6 +48,18 @@ export async function GET(req: NextRequest) {
       `Hi ${d.profiles?.full_name || "there"},`, `A friendly reminder that your ${d.courses?.title} instalment of ${money(d.amount)} is due on ${dueOn}.`,
       "Pay by UPI or bank transfer as before and reply with the reference, or message us on WhatsApp. Thank you!",
     ], { label: "My payments", url: `${siteUrl()}/portal/payments` });
+  }
+  // 3b) Course access: "ends in N days" and "ended yesterday" (bell + email; the key stops a second bell on a re-run)
+  if (rules.access_end.on) {
+    const endsOn = ahead(rules.access_end.n), ended = new Date(Date.parse(today) - 864e5).toISOString().slice(0, 10);
+    const { data: ending } = await db.from("enrolments").select("id, access_until, student_id, profiles(full_name, email), courses(title, slug, renewal_fee)").eq("status", "active").in("access_until", [endsOn, ended]);
+    for (const e of ending ?? []) {
+      const over = e.access_until === ended, url = `/portal/courses/${e.courses?.slug}`, renew = e.courses?.renewal_fee ? "Renew online from the course page to keep going." : "Reply or ask us through Help & support to extend it.";
+      const title = over ? `Your access to ${e.courses?.title} has ended` : `Your access to ${e.courses?.title} ends on ${niceDay(e.access_until!)}`;
+      const fresh = await notify([{ user_id: e.student_id, title, body: renew, url, key: `access:${e.id}:${e.access_until}:${over ? "ended" : "soon"}` }]);
+      if (fresh.length) await sendEmail(e.profiles?.email ?? "", title, [`Hi ${e.profiles?.full_name || "there"},`,
+        over ? `Your access to ${e.courses?.title} ended yesterday. Your progress, notes and certificate are kept.` : `Your access to ${e.courses?.title} ends on ${niceDay(e.access_until!)}.`, renew], { label: over ? "Renew access" : "Open my course", url: `${siteUrl()}${url}` });
+    }
   }
   // ...and nudge the student the day after and a week after a missed due date (twice at most, no state needed)
   const ago = (d: number) => new Date(Date.parse(today) - d * 864e5).toISOString().slice(0, 10);

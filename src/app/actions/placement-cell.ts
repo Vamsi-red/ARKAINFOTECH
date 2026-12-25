@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePlacement, requireStudent, safeNext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/enquiry-query";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { notify, tell } from "@/lib/notify";
@@ -230,4 +231,96 @@ export async function saveCareer(form: FormData) {
   const { error } = await db.from("placement_students").upsert({ student_id: user.id, skills: opt(form, "skills", 500), status, updated_by: user.id, updated_at: new Date().toISOString() });
   if (error) go("/portal/career#profile", error.message, "error");
   refresh(); go("/portal/career#profile", out ? "Saved. You won't get placement openings until you opt back in." : "Saved.");
+}
+
+/* ---------- career prep: resources, coding challenges, mock interviews ---------- */
+const PREP = "/placement-cell/prep";
+const KINDS = ["resume", "interview", "challenge"] as const;
+// Placements adds a resume or interview resource, or a coding challenge, for everyone or one course.
+export async function addPrep(form: FormData) {
+  const { profile } = await requirePlacement();
+  const kind = str(form, "kind") as (typeof KINDS)[number], title = str(form, "title").slice(0, 160), url = str(form, "url"), body = opt(form, "body", 4000), course = str(form, "course_id");
+  if (!KINDS.includes(kind)) go(PREP, "Pick what it is.", "error");
+  if (title.length < 3) go(PREP, "Give it a title.", "error");
+  if (url && !/^https:\/\/\S+$/.test(url)) go(PREP, "The link should start with https://", "error");
+  if (!url && !body) go(PREP, "Add a link or some text.", "error");
+  const { error } = await createAdminClient().from("career_resources").insert({ kind, title, url: url ? url.slice(0, 500) : null, body, course_id: isId(course) ? course : null, created_by: profile.id });
+  if (error) go(PREP, "Could not save. Please try again.", "error");
+  refresh(); go(`${PREP}#resources`, "Added. Students see it on their Career page.");
+}
+export async function removePrep(form: FormData) {
+  await requirePlacement();
+  const id = str(form, "id");
+  if (isId(id)) await createAdminClient().from("career_resources").delete().eq("id", id);
+  refresh(); go(`${PREP}#resources`, "Removed.");
+}
+
+// A student marks a coding challenge solved (with a link to their solution), or not solved after all. The database checks it's theirs.
+export async function solveChallenge(form: FormData) {
+  await requireStudent("/portal/career");
+  const id = str(form, "id"), url = str(form, "url"), undo = str(form, "undo") === "1";
+  if (!isId(id)) go("/portal/career#prep", "Challenge not found.", "error");
+  if (url && !/^https:\/\/\S+$/.test(url)) go("/portal/career#prep", "The solution link should start with https://", "error");
+  const sb = await createClient();
+  const { error } = undo ? await sb.from("challenge_solves").delete().eq("resource_id", id) : await sb.from("challenge_solves").insert({ resource_id: id, url: url ? url.slice(0, 500) : null });
+  if (error && !undo) go("/portal/career#prep", error.code === "23505" ? "Already marked solved." : "Could not save. Please try again.", "error");
+  revalidatePath("/portal/career");
+  go("/portal/career#prep", undo ? "Marked as not solved." : "Nice work! Marked as solved.");
+}
+
+// Mock interviews: the student asks (one open request at a time); Placements schedules, then records feedback.
+export async function requestMock(form: FormData) {
+  const { profile } = await requireStudent("/portal/career");
+  const topic = str(form, "topic").slice(0, 200), note = opt(form, "note", 1000), back = "/portal/career#mock";
+  if (topic.length < 3) go(back, "Say what you'd like to practise.", "error");
+  const db = createAdminClient();
+  const { data: open } = await db.from("mock_interviews").select("id").eq("student_id", profile.id).in("status", ["requested", "scheduled"]).limit(1);
+  if (open?.length) go(back, "You already have a mock interview requested or booked.", "error");
+  const { data: mine } = await db.from("enrolments").select("id").eq("student_id", profile.id).eq("status", "active").limit(1);
+  if (!mine?.length) go(back, "Mock interviews are for students with a course.", "error");
+  const { data: m, error } = await db.from("mock_interviews").insert({ student_id: profile.id, topic, note }).select("id").single();
+  if (error || !m) go(back, "Could not send. Please try again.", "error");
+  await notify((await team()).map((p) => ({ user_id: p.id, title: `Mock interview request: ${profile.full_name || profile.email}`, body: topic, url: `${PREP}#mock-${m!.id}` })));
+  refresh(); go(back, "Requested. The Placements team will pick a time and let you know.");
+}
+export async function cancelMock(form: FormData) {
+  const { profile } = await requireStudent("/portal/career");
+  const placement = profile.role === "admin" || has(profile, "placement"), id = str(form, "id");
+  const back = placement && str(form, "from") === "prep" ? `${PREP}#mock` : "/portal/career#mock";
+  if (!isId(id)) go(back, "Not found.", "error");
+  const db = createAdminClient();
+  let q = db.from("mock_interviews").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", id).in("status", ["requested", "scheduled"]);
+  if (!placement) q = q.eq("student_id", profile.id); // students cancel only their own
+  const { data: m } = await q.select("student_id, topic").maybeSingle();
+  if (m && m.student_id !== profile.id) await notify([{ user_id: m.student_id, title: "Your mock interview was cancelled", body: `${m.topic}. Ask for another one any time.`, url: "/portal/career#mock" }]);
+  refresh(); go(back, m ? "Cancelled." : "Already done or cancelled.");
+}
+export async function scheduleMock(form: FormData) {
+  await requirePlacement();
+  const id = str(form, "id"), when = str(form, "at"), place = opt(form, "place", 500), by = str(form, "interviewer_id"), back = `${PREP}#mock-${id}`;
+  if (!isId(id)) go(PREP, "Not found.", "error");
+  const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(when) ? new Date(`${when}:00+05:30`) : null; // the time is typed in India time
+  if (!at || isNaN(+at) || +at < Date.now() - 36e5) go(back, "Pick a date and time (not in the past).", "error");
+  const db = createAdminClient();
+  const { data: who } = isId(by) ? await db.from("profiles").select("id, email, full_name, role").eq("id", by).neq("role", "student").maybeSingle() : { data: null };
+  const { data: m } = await db.from("mock_interviews").update({ status: "scheduled", at: at!.toISOString(), place, interviewer_id: who?.id ?? null, updated_at: new Date().toISOString() })
+    .eq("id", id).in("status", ["requested", "scheduled"]).select("student_id, topic").maybeSingle();
+  if (!m) go(PREP, "Already done or cancelled.", "error");
+  const s = await studentOf(m!.student_id), line = `${meetingWhen(at!.toISOString())} (IST)${place ? ` · ${place}` : ""}`;
+  if (s) await tell(s, `Mock interview booked: ${meetingWhen(at!.toISOString())}`, [`Your mock interview (${m!.topic}) is on ${line}.`, ...(who ? [`Interviewer: ${who.full_name || "from the Arka team"}.`] : []), "Join on time with your resume ready."], { label: "See details", url: `${career}#mock` });
+  if (who && who.id !== s?.id) await tell(who, `You're taking a mock interview: ${s?.full_name || "a student"}`, [`${m!.topic}, on ${line}.`, "Share your feedback with the Placements team after, so they can record it for the student."]);
+  refresh(); go(back, "Scheduled. The student has been told.");
+}
+export async function finishMock(form: FormData) {
+  await requirePlacement();
+  const id = str(form, "id"), feedback = opt(form, "feedback", 4000), rating = Number(str(form, "rating")), back = `${PREP}#mock-${id}`;
+  if (!isId(id)) go(PREP, "Not found.", "error");
+  if (!feedback) go(back, "Write the feedback for the student.", "error");
+  if (!(rating >= 1 && rating <= 5)) go(back, "Pick a rating from 1 to 5.", "error");
+  const { data: m } = await createAdminClient().from("mock_interviews").update({ status: "done", feedback, rating, updated_at: new Date().toISOString() })
+    .eq("id", id).in("status", ["scheduled", "done"]).select("student_id, topic").maybeSingle();
+  if (!m) go(back, "Schedule it first.", "error");
+  const s = await studentOf(m!.student_id);
+  if (s) await tell(s, "Feedback on your mock interview", [`${m!.topic}: rated ${rating}/5.`, feedback!.slice(0, 600)], { label: "Read it", url: `${career}#mock` });
+  refresh(); go(back, "Feedback saved. The student has been told.");
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Flash, PageTitle } from "@/components/app/ui";
@@ -8,6 +8,7 @@ import Countdown from "@/components/app/Countdown";
 import { startTest, submitTest } from "@/app/actions/assessments";
 import { todayIST } from "@/lib/enquiry-query";
 import { niceDay } from "@/lib/hr";
+import { accessOpen } from "@/lib/lms-core";
 
 export const metadata: Metadata = { title: "Test" };
 
@@ -22,12 +23,13 @@ export default async function TakeTest({ params, searchParams }: { params: Promi
   const { data: t } = await db.from("assessments").select("*, batches(courses(title, slug))").eq("id", id).not("published_at", "is", null).eq("mode", "online").maybeSingle();
   if (!t) notFound();
   const [{ data: e }, { data: r }, { data: qs }, { data: tries }] = await Promise.all([
-    db.from("enrolments").select("id").eq("batch_id", t.batch_id).eq("student_id", profile.id).eq("status", "active").maybeSingle(),
+    db.from("enrolments").select("id, access_until").eq("batch_id", t.batch_id).eq("student_id", profile.id).eq("status", "active").maybeSingle(),
     db.from("assessment_results").select("*").eq("assessment_id", id).eq("student_id", profile.id).maybeSingle(),
     db.from("assessment_questions").select("id, prompt, options, answer, marks, explanation").eq("assessment_id", id).order("sort_order").order("id"),
     db.from("assessment_attempts").select("id, score, max_score, late, submitted_at").eq("assessment_id", id).eq("student_id", profile.id),
   ]);
   if (!e) notFound();
+  if (!accessOpen(e.access_until, todayIST())) redirect(`/portal/courses/${slug}`); // access ended: renew first
   const course = t.batches?.courses, back = `/portal/courses/${course?.slug ?? slug}`;
   const total = (qs ?? []).reduce((a, q) => a + q.marks, 0), closed = !!t.due_on && t.due_on < todayIST();
   const head = <>

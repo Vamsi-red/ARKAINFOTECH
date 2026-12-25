@@ -8,7 +8,7 @@ import { todayIST } from "@/lib/enquiry-query";
 import { niceDay } from "@/lib/hr";
 import { batchProgress, batchTests } from "@/lib/progress";
 import { learningTime, recentLessons } from "@/lib/learning";
-import { clock, hm } from "@/lib/lms-core";
+import { accessOpen, clock, hm } from "@/lib/lms-core";
 
 import { lockedCourses } from "@/lib/register";
 import LockedCourses from "./LockedCourses";
@@ -131,7 +131,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {e.courses.image_url ? <img src={e.courses.image_url.replace(/w=\d+/, "w=300")} alt="" className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : null}
               <div className="min-w-0 flex-1"><p className="font-semibold text-navy">{e.courses.title}</p>
                 <p className="muted mt-1">{e.batches ? e.batches.name : "We'll add you to a batch soon"}</p>
-                {p ? <div className="mt-2"><div className="flex justify-between text-xs text-slate-600"><span>Progress</span><span>{p.completion}%</span></div>
+                {e.access_until ? (accessOpen(e.access_until, today) ? <p className="muted text-xs">Access until {niceDay(e.access_until)}</p> : <p className="mt-1 text-sm font-semibold text-amber-700">⏳ Access ended · Renew →</p>) : null}
+                {!accessOpen(e.access_until, today) ? null : p ? <div className="mt-2"><div className="flex justify-between text-xs text-slate-600"><span>Progress</span><span>{p.completion}%</span></div>
                   <div className="mt-1 h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-brand" style={{ width: `${p.completion}%` }} /></div>
                   <p className="muted mt-1 text-xs">Attendance {p.attendance ?? "-"}{p.attendance == null ? "" : "%"} · {p.approved} of {p.total} assignments approved{(() => { const x = testAvg.get(e.batch_id!); return x?.taken ? ` · tests avg ${x.avg}%` : ""; })()}</p></div>
                   : <p className="mt-2 text-sm font-semibold text-brand-600">Open course →</p>}</div>

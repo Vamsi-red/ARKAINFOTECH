@@ -20,7 +20,7 @@ const go = (to: string, msg: string, kind: "ok" | "error" = "ok"): never => {
 };
 const rupees = (f: FormData, k: string) => { const n = Number(str(f, k).replace(/[₹,\s]/g, "")); return str(f, k) && Number.isFinite(n) ? Math.round(n * 100) : NaN; };
 const rs = (p: number) => "₹" + (p / 100).toLocaleString("en-IN");
-const refresh = () => { for (const p of ["/accounts", "/accounts/expenses", "/accounts/refunds", "/accounts/payments", "/admin/payments"]) revalidatePath(p); };
+const refresh = () => { for (const p of ["/accounts", "/accounts/expenses", "/accounts/refunds", "/accounts/payments", "/admin/payments", "/portal/payments"]) revalidatePath(p); };
 const EXP = "/accounts/expenses";
 
 // The fields an expense and a claim share. The id comes with the form, so a bill can be uploaded before saving.
@@ -192,6 +192,31 @@ export async function cancelRefund(form: FormData) {
     .eq("id", str(form, "id")).eq("status", "pending").select("id").maybeSingle();
   refresh();
   go("/accounts/refunds", data ? "Refund cancelled." : "Already handled.");
+}
+
+// A student's refund request: accept it (it becomes a refund to pay out, asked for by whoever accepted; the amount can be lowered) or decline it with a reason.
+export async function decideRefundRequest(form: FormData) {
+  const { user, profile } = await requireFinance();
+  const id = str(form, "id"), accept = str(form, "decision") === "accept", back = "/accounts/refunds#requests";
+  const db = createAdminClient();
+  const { data: r } = isId(id) ? await db.from("refunds").select("id, amount, payment_id, reason, status").eq("id", id).maybeSingle() : { data: null };
+  if (!r || r.status !== "requested") go(back, "Already handled.");
+  const { data: p } = await db.from("payments").select("id, amount, receipt_no, student_id, profiles!payments_student_id_fkey(id, full_name, email)").eq("id", r!.payment_id).single();
+  const student = p?.profiles ? { id: p.profiles.id, email: p.profiles.email } : null, hi = `Hi ${p?.profiles?.full_name?.split(" ")[0] || "there"},`;
+  if (accept) {
+    const done = await refundedOn(r!.payment_id), left = p!.amount - done.paid - done.pending;
+    const amount = str(form, "amount") ? rupees(form, "amount") : r!.amount;
+    if (!(amount > 0) || amount > left) go(back, `Enter an amount up to ${rs(left)}.`, "error");
+    const { data: ok } = await db.from("refunds").update({ status: "pending", amount, requested_by: user.id }).eq("id", id).eq("status", "requested").select("id").maybeSingle();
+    if (!ok) go(back, "Already handled.");
+    if (student) await tell(student, `Refund approved: ${rs(amount)}`, [hi, `Your refund request on receipt ARKA-${p!.receipt_no} was approved. We'll send ${rs(amount)} and email you once it's on its way.`], { label: "See your payments", url: `${siteUrl()}/portal/payments` });
+    refresh(); go("/accounts/refunds", `Accepted. ${rs(amount)} is now in "To pay out"; mark it paid once the money is sent.`);
+  }
+  const why = str(form, "reason").slice(0, 500);
+  if (!why) go(back, "Say why it's declined: the student sees it.", "error");
+  await db.from("refunds").update({ status: "declined", decline_reason: why, decided_by: user.id, decided_at: new Date().toISOString() }).eq("id", id).eq("status", "requested");
+  if (student) await tell(student, "Your refund request", [hi, `We couldn't approve your refund request on receipt ARKA-${p!.receipt_no}.`, `Reason: ${why}`, `Questions? Reply from Help & support. (${profile.full_name || "Accounts"})`], { label: "See your payments", url: `${siteUrl()}/portal/payments` });
+  refresh(); go(back, "Declined. The student has been told why.");
 }
 
 /* ---------- receipt details ---------- */

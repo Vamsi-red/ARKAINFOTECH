@@ -77,25 +77,27 @@ export async function refundedOn(paymentId: string) {
   return { paid: sum("paid"), pending: sum("pending") };
 }
 
-export type TaxRow = { month: string; feeGst: number; invoiceGst: number; inputGst: number; gstToPay: number; tds: number; pf: number; esi: number; pt: number };
+export type TaxRow = { month: string; feeGst: number; feeIgst: number; invoiceGst: number; inputGst: number; gstToPay: number; tds: number; pf: number; esi: number; pt: number };
 // Tax records by month: GST on student fees (by payment date) and on invoices (by invoice date, not cancelled), GST on expenses
 // (input), and what payroll deducted or owes for the month (finalised or paid runs): TDS, PF and ESI (employee + employer), professional tax.
 export async function taxYear(fy: number) {
   const db = createAdminClient(), from = `${fy}-04-01`, to = `${fy + 1}-04-01`;
-  const [pays, invs, exps, slips] = await Promise.all([
-    allRows((a, b) => db.from("payments").select("gst_amount, paid_at").in("status", ["paid", "refunded"]).gt("gst_amount", 0).gte("paid_at", `${from}T00:00:00+05:30`).lt("paid_at", `${to}T00:00:00+05:30`).order("id").range(a, b)),
+  const [pays, invs, exps, slips, acc] = await Promise.all([
+    allRows((a, b) => db.from("payments").select("gst_amount, paid_at, supply_state").in("status", ["paid", "refunded"]).gt("gst_amount", 0).gte("paid_at", `${from}T00:00:00+05:30`).lt("paid_at", `${to}T00:00:00+05:30`).order("id").range(a, b)),
     allRows((a, b) => db.from("invoices").select("cgst, sgst, igst, invoice_date").neq("status", "cancelled").gte("invoice_date", from).lt("invoice_date", to).order("id").range(a, b)),
     allRows((a, b) => db.from("expenses").select("gst_amount, paid_on").eq("status", "paid").gt("gst_amount", 0).gte("paid_on", from).lt("paid_on", to).order("id").range(a, b)),
     allRows((a, b) => db.from("payslips").select("month, tds, pf, employer_pf, esi, employer_esi, pt, payroll_runs!inner(status)").in("payroll_runs.status", ["final", "paid"]).gte("month", from).lt("month", to).order("id").range(a, b)),
+    accountsSettings(),
   ]);
-  const rows: TaxRow[] = fyMonths(fy).map((month) => ({ month, feeGst: 0, invoiceGst: 0, inputGst: 0, gstToPay: 0, tds: 0, pf: 0, esi: 0, pt: 0 }));
+  const ours = acc.gstin.slice(0, 2); // fees from students in another state (kept on the payment) are IGST
+  const rows: TaxRow[] = fyMonths(fy).map((month) => ({ month, feeGst: 0, feeIgst: 0, invoiceGst: 0, inputGst: 0, gstToPay: 0, tds: 0, pf: 0, esi: 0, pt: 0 }));
   const at = (ym: string) => rows.find((r) => r.month === ym);
-  for (const p of pays) { const r = p.paid_at ? at(istMonth(p.paid_at)) : undefined; if (r) r.feeGst += p.gst_amount; }
+  for (const p of pays) { const r = p.paid_at ? at(istMonth(p.paid_at)) : undefined; if (r) { r.feeGst += p.gst_amount; if (p.supply_state && ours && p.supply_state !== ours) r.feeIgst += p.gst_amount; } }
   for (const i of invs) { const r = at(i.invoice_date.slice(0, 7)); if (r) r.invoiceGst += i.cgst + i.sgst + i.igst; }
   for (const e of exps) { const r = e.paid_on ? at(e.paid_on.slice(0, 7)) : undefined; if (r) r.inputGst += e.gst_amount; }
   for (const s of slips) { const r = at(s.month.slice(0, 7)); if (r) { r.tds += s.tds; r.pf += s.pf + s.employer_pf; r.esi += s.esi + s.employer_esi; r.pt += s.pt; } }
   for (const r of rows) r.gstToPay = r.feeGst + r.invoiceGst - r.inputGst;
-  const total = rows.reduce<TaxRow>((t, r) => ({ month: "Total", feeGst: t.feeGst + r.feeGst, invoiceGst: t.invoiceGst + r.invoiceGst, inputGst: t.inputGst + r.inputGst, gstToPay: t.gstToPay + r.gstToPay,
-    tds: t.tds + r.tds, pf: t.pf + r.pf, esi: t.esi + r.esi, pt: t.pt + r.pt }), { month: "Total", feeGst: 0, invoiceGst: 0, inputGst: 0, gstToPay: 0, tds: 0, pf: 0, esi: 0, pt: 0 });
+  const total = rows.reduce<TaxRow>((t, r) => ({ month: "Total", feeGst: t.feeGst + r.feeGst, feeIgst: t.feeIgst + r.feeIgst, invoiceGst: t.invoiceGst + r.invoiceGst, inputGst: t.inputGst + r.inputGst, gstToPay: t.gstToPay + r.gstToPay,
+    tds: t.tds + r.tds, pf: t.pf + r.pf, esi: t.esi + r.esi, pt: t.pt + r.pt }), { month: "Total", feeGst: 0, feeIgst: 0, invoiceGst: 0, inputGst: 0, gstToPay: 0, tds: 0, pf: 0, esi: 0, pt: 0 });
   return { rows, total };
 }

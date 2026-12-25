@@ -20,14 +20,14 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const { data: docs } = await sb.from("student_documents").select("id, kind, file_path, verified_at, created_at").eq("student_id", profile.id).order("created_at", { ascending: false });
   // private files: short-lived links, storage RLS checks the folder is theirs
   const signed = docs?.length ? (await sb.storage.from("student-files").createSignedUrls(docs.map((d) => d.file_path), 3600)).data ?? [] : [];
-  const { date_of_birth, city, address, qualification, specialization, college, graduation_year, linkedin_url } = profile;
+  const { date_of_birth, city, state_code, address, qualification, specialization, college, graduation_year, linkedin_url } = profile;
   return (
     <>
       <PageTitle title="Profile" sub="Keep your details up to date so our team can reach you and help with placements." />
       <Flash ok={sp.ok} error={sp.error} />
       {next?.startsWith("/checkout/") ? <p className="mb-4 rounded-lg bg-sky-50 px-4 py-3 text-sm text-navy">Add your phone / WhatsApp number, then we&apos;ll take you straight to payment.</p> : null}
       <ProfileForm name={profile.full_name} phone={profile.phone ?? ""} email={profile.email ?? ""} next={next?.startsWith("/checkout/") ? next : ""}
-        more={{ date_of_birth, city, address, qualification, specialization, college, graduation_year, linkedin_url }} />
+        more={{ date_of_birth, city, state_code, address, qualification, specialization, college, graduation_year, linkedin_url }} />
 
       <div className="mt-6 max-w-4xl"><EmailSettings p={profile} back="/portal/profile" offers={!optOut} /></div>
 

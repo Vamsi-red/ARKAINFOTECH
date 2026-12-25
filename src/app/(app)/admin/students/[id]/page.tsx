@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { receiptWhatsApp } from "@/lib/templates";
 import { siteUrl } from "@/lib/email";
 import type { Metadata } from "next";
+import { STATES } from "@/lib/invoices";
 import Locked from "@/components/app/Locked";
 import { openUrl, signedInRecently } from "@/lib/sensitive";
 import { notFound } from "next/navigation";
@@ -46,7 +47,7 @@ export default async function Student({ params, searchParams }: { params: Promis
     studentPool(id),
   ]);
   const docsLocked = !!docs?.length && !(await signedInRecently()); // files open through /open (checked and recorded)
-  const about = ([["Date of birth", s.date_of_birth ? new Date(`${s.date_of_birth}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null], ["City", s.city], ["Address", s.address],
+  const about = ([["Date of birth", s.date_of_birth ? new Date(`${s.date_of_birth}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null], ["City", s.city], ["State", s.state_code ? STATES[s.state_code] ?? s.state_code : null], ["Address", s.address],
     ["Qualification", [s.qualification, s.specialization].filter(Boolean).join(", ") || null], ["College", s.college], ["Year of passing", s.graduation_year]] as const).filter(([, v]) => v);
   const today = todayIST();
   const progressFor = new Map(await Promise.all((enrolments ?? []).filter((e) => e.batch_id).map(async (e) => [e.id, (await batchProgress(sb, e.batch_id!, [id])).progress.get(id)] as const)));

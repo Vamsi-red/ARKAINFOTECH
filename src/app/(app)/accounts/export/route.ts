@@ -25,8 +25,8 @@ export async function GET(req: NextRequest) {
   const current = fyOf(todayIST()), pick = Number(sp.get("fy")), fy = Number.isInteger(pick) && pick <= current && pick >= current - 5 ? pick : current;
   if (sp.get("kind") === "tax") {
     const t = await taxYear(fy);
-    return file(([["Month", "GST on fees (INR)", "GST on invoices (INR)", "GST on purchases (INR)", "GST to pay (INR)", "TDS from salaries (INR)", "PF (INR)", "ESI (INR)", "Professional tax (INR)"],
-      ...[...t.rows, t.total].map((r) => [r.month, rs(r.feeGst), rs(r.invoiceGst), rs(r.inputGst), rs(r.gstToPay), rs(r.tds), rs(r.pf), rs(r.esi), rs(r.pt)])]), `tax-FY${fy}-${String(fy + 1).slice(2)}`);
+    return file(([["Month", "GST on fees (INR)", "of which IGST (INR)", "GST on invoices (INR)", "GST on purchases (INR)", "GST to pay (INR)", "TDS from salaries (INR)", "PF (INR)", "ESI (INR)", "Professional tax (INR)"],
+      ...[...t.rows, t.total].map((r) => [r.month, rs(r.feeGst), rs(r.feeIgst), rs(r.invoiceGst), rs(r.inputGst), rs(r.gstToPay), rs(r.tds), rs(r.pf), rs(r.esi), rs(r.pt)])]), `tax-FY${fy}-${String(fy + 1).slice(2)}`);
   }
   const { rows, total } = await financeYear(fy);
   return file(([["Month", "Collected (INR)", "GST collected (INR)", "Refunds (INR)", "Spent (INR)", "Salaries (INR)", "GST on expenses (INR)", "Net (INR)"],

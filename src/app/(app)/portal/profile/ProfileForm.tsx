@@ -1,11 +1,12 @@
 "use client";
 import { useActionState } from "react";
 import { updateProfile, changePassword } from "@/app/actions/student";
+import { STATES } from "@/lib/invoices";
 
 function Msg({ s }: { s: { ok?: string; error?: string } | null }) {
   return s?.ok ? <p role="status" className="text-sm text-emerald-700">{s.ok}</p> : s?.error ? <p role="alert" className="text-sm text-red-700">{s.error}</p> : null;
 }
-export type More = { date_of_birth: string | null; city: string | null; address: string | null; qualification: string | null; specialization: string | null; college: string | null; graduation_year: number | null; linkedin_url: string | null };
+export type More = { date_of_birth: string | null; city: string | null; state_code: string | null; address: string | null; qualification: string | null; specialization: string | null; college: string | null; graduation_year: number | null; linkedin_url: string | null };
 const QUALIFICATIONS = ["10th", "12th / Intermediate", "Diploma", "B.Tech / B.E.", "B.Sc", "B.Com", "BCA", "BBA", "B.A.", "M.Tech / M.E.", "MCA", "MBA", "M.Sc", "Other"];
 
 export default function ProfileForm({ name, phone, email, more, next = "" }: { name: string; phone: string; email: string; more?: More; next?: string }) {
@@ -25,6 +26,10 @@ export default function ProfileForm({ name, phone, email, more, next = "" }: { n
           {more ? <>
             {field("date_of_birth", "Date of birth", { type: "date", max: new Date().toISOString().slice(0, 10) })}
             {field("city", "City", { maxLength: 80 })}
+            <label className="block"><span className="label">State</span>
+              <select key={v("state_code", more.state_code)} className="input" name="state_code" defaultValue={v("state_code", more.state_code)}><option value="">Choose…</option>
+                {Object.entries(STATES).sort((a, b) => a[1].localeCompare(b[1])).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select>
+              <span className="muted mt-1 block text-xs">Shown on your GST invoice as the place of supply.</span></label>
             {field("address", "Address", { maxLength: 300 })}
           </> : null}
         </div>

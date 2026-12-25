@@ -28,9 +28,10 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
   // /enrol payments: several courses + 18% GST on top (amount includes it)
   const extra = p.course_ids && p.course_ids.length > 1 ? (await sb.from("courses").select("id, title").in("id", p.course_ids)).data ?? [] : [];
   const titles = extra.length ? p.course_ids!.map((cid) => extra.find((c) => c.id === cid)?.title ?? "Course") : [p.courses?.title];
-  // GST charged and we're registered: this is a tax invoice too. Split as CGST + SGST, place of supply = our state.
-  // ponytail: no student state on file, so no IGST; add a state field to profiles if students outside our state need IGST invoices.
-  const invoice = p.gst_amount > 0 && !!acc.gstin, state = STATES[acc.gstin.slice(0, 2)] ?? "";
+  // GST charged and we're registered: this is a tax invoice too. Place of supply = the student's state when the payment was
+  // made (payments.supply_state, from their profile), else ours. Same state: CGST + SGST; another state: IGST.
+  const ours = acc.gstin.slice(0, 2), supply = p.supply_state || ours;
+  const invoice = p.gst_amount > 0 && !!acc.gstin, state = STATES[ours] ?? "", igst = supply !== ours;
   const cgst = Math.floor(p.gst_amount / 2), sgst = p.gst_amount - cgst;
   const billTo = [p.profiles?.address, p.profiles?.city].filter(Boolean).join(", ");
   return (
@@ -45,7 +46,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
         </header>
         <section className="grid gap-6 py-6 sm:grid-cols-2 text-sm">
           <div><p className="label">{invoice ? "Billed to" : "Received from"}</p><p className="font-semibold">{p.profiles?.full_name}</p>{invoice && billTo ? <p>{billTo}</p> : null}<p>{p.profiles?.email}</p>{p.profiles?.phone ? <p>{p.profiles.phone}</p> : null}
-            {invoice ? <p className="mt-2 text-slate-500">Place of supply: {state || "-"}</p> : null}</div>
+            {invoice ? <p className="mt-2 text-slate-500">Place of supply: {STATES[supply] ? `${STATES[supply]} (${supply})` : "-"}</p> : null}</div>
           <div><p className="label">Payment</p><p>{p.provider === "manual" ? METHOD[p.method ?? "other"] ?? p.method : `Online (Razorpay${p.method ? ` · ${p.method}` : ""})`}</p>
             {p.reference || p.razorpay_payment_id ? <p className="break-all text-slate-500">Ref: {p.reference ?? p.razorpay_payment_id}</p> : null}</div>
         </section>
@@ -54,7 +55,8 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
           <tbody>
             {p.gst_amount ? <>
               <tr><td>{titles.map((t) => <p key={t} className="font-semibold">{t}</p>)}{invoice && acc.sac ? <p className="text-xs text-slate-500">SAC {acc.sac} · taxable value</p> : null}{discount ? <p className="text-xs text-emerald-700">Includes a discount of {rupees(discount)}</p> : null}</td><td className="text-right">{rupees(p.amount - p.gst_amount)}</td></tr>
-              {invoice ? <>
+              {invoice && igst ? <tr><td>IGST (18%)</td><td className="text-right">{rupees(p.gst_amount)}</td></tr>
+              : invoice ? <>
                 <tr><td>CGST (9%)</td><td className="text-right">{rupees(cgst)}</td></tr>
                 <tr><td>SGST (9%)</td><td className="text-right">{rupees(sgst)}</td></tr>
               </> : <tr><td>GST (18%){acc.sac ? <span className="text-xs text-slate-500"> · SAC {acc.sac}</span> : null}</td><td className="text-right">{rupees(p.gst_amount)}</td></tr>}

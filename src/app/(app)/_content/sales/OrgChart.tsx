@@ -4,7 +4,8 @@ import { awayToday, getAssignment } from "@/lib/assign";
 import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES } from "@/lib/org";
 import { Flash, PageTitle, when } from "@/components/app/ui";
 import { STAFF_ROLES } from "@/lib/hr";
-import { addVacancy, removeVacancy } from "@/app/actions/admin";
+import { addVacancy, postVacancy, removeVacancy } from "@/app/actions/admin";
+import { getContent } from "@/lib/content";
 import OrgTree, { type OrgDept, type OrgNode, type OrgVacancy } from "./OrgTree";
 
 const CHANGE_FIELDS = ["reports_to", "sales_level", "role", "department_id", "designation"];
@@ -78,6 +79,7 @@ export default async function OrgChart({ tree, viewer, sp }: { tree: string[] | 
     }));
     const depts: OrgDept[] = (deps ?? []).map((d) => ({ id: d.id, name: d.name, head: nameOf(d.head_id) }));
     const counts = depts.map((d) => [d.name, nodes.filter((n) => n.dept === d.id).length] as const).filter(([, n]) => n);
+    const { jobs } = await getContent(), onCareers = (t: string) => jobs.some((j) => j.title.trim().toLowerCase() === t.trim().toLowerCase());
     const out = onLeave(nodes.map((n) => n.id)), where = (v: OrgVacancy) => v.reportsTo ? `reports to ${nameOf(v.reportsTo) ?? "someone"}` : depts.find((d) => d.id === v.dept)?.name ?? "No department";
     return (
       <>
@@ -89,16 +91,20 @@ export default async function OrgChart({ tree, viewer, sp }: { tree: string[] | 
           {vacancies.length ? <ul className="divide-y divide-line text-sm">{vacancies.map((v) => (
             <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
               <span><b>{v.title}</b>{v.level && LEVELS[v.level] !== v.title ? ` · ${LEVELS[v.level]}` : ""} · {where(v)}{v.note ? <span className="text-slate-500"> · {v.note}</span> : null}</span>
-              <span className="flex gap-3">{([["filled", "Filled"], ["", "Remove"]] as const).map(([f, l]) => <form key={l} action={removeVacancy}><input type="hidden" name="id" value={v.id} />{f ? <input type="hidden" name="filled" value="1" /> : null}
+              <span className="flex flex-wrap items-center gap-3">{onCareers(v.title) ? <a className="pill bg-emerald-50 text-emerald-700" href="/careers" target="_blank" rel="noopener">On the Careers page</a>
+                : <form action={postVacancy}><input type="hidden" name="id" value={v.id} /><button className="text-brand-600 underline">Post on the Careers page</button></form>}
+                {([["filled", "Filled"], ["", "Remove"]] as const).map(([f, l]) => <form key={l} action={removeVacancy}><input type="hidden" name="id" value={v.id} />{f ? <input type="hidden" name="filled" value="1" /> : null}
                 <button className={f ? "font-semibold text-emerald-700 underline" : "text-red-600 underline"}>{l}</button></form>)}</span>
             </li>))}</ul> : <p className="muted text-sm">No vacant positions. Add one to show it on the chart under the person it will report to.</p>}
+          {vacancies.length ? <p className="muted text-xs">Filling or removing the last open position with a title also takes its job off the Careers page.</p> : null}
           <form action={addVacancy} className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-5">
             <label className="block"><span className="label">Position</span><input className="input" name="title" required maxLength={80} placeholder="e.g. BDA" /></label>
             <label className="block"><span className="label">Sales level</span><select className="input" name="sales_level" defaultValue=""><option value="">Not a sales role</option>{Object.entries(LEVELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <label className="block"><span className="label">Reports to</span><select className="input" name="reports_to" defaultValue=""><option value="">Admin / no one yet</option>{nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}</select></label>
             <label className="block"><span className="label">Department</span><select className="input" name="department_id" defaultValue=""><option value="">None</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
             <label className="block"><span className="label">Note (optional)</span><input className="input" name="note" maxLength={300} placeholder="e.g. Hyderabad, from January" /></label>
-            <div className="sm:col-span-2 lg:col-span-5"><button className="btn">Add vacant position</button></div>
+            <div className="flex flex-wrap items-center gap-4 sm:col-span-2 lg:col-span-5"><button className="btn">Add vacant position</button>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="post" /> Also post it on the Careers page</label></div>
           </form>
         </section>
         <Changes rows={changes} admin />

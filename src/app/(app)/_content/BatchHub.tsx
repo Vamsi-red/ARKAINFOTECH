@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { requireBatchArea, type BatchBase } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { batchProgress, batchTests } from "@/lib/progress";
+import { lessonsOf } from "@/lib/lessons";
+import { createAdminClient } from "@/lib/supabase/admin";
 import Tests from "./Tests";
 import { completeEnrolments, undoCompletion } from "@/app/actions/completion";
 import { addAssignment, addMaterial, addSessions, cancelClass, deleteAssignment, deleteBatchAnnouncement, deleteMaterial, deleteSession, postBatchAnnouncement, reviewSubmission, saveAttendance, saveGroupLink, startClass, updateSession } from "@/app/actions/teaching";
@@ -47,13 +49,17 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
     const eligible = active.filter((r) => !r.completed_at && progress.get(r.student_id)?.eligible).length;
     const phones = active.map((r) => r.profiles?.phone).filter(Boolean).join(", ");
     const { data: reviewed } = isAdmin && ids.length ? await sb.from("testimonials").select("student_id, rating").eq("course_id", b.course_id).in("student_id", ids) : { data: [] };
+    // lessons watched (lib/lessons.ts keys), for each student. The lesson list is read with the service key: trainers can't
+    // read course-wide videos, and this batch was already checked as theirs above.
+    const [{ keys: lessonKeys }, { data: seen }] = await Promise.all([lessonsOf(createAdminClient(), b.course_id, id), ids.length ? sb.from("lessons_watched").select("student_id, lesson").eq("course_id", b.course_id).in("student_id", ids) : Promise.resolve({ data: [] })]);
+    const watchedBy = (sid: string) => (seen ?? []).filter((w) => w.student_id === sid && lessonKeys.includes(w.lesson)).length;
     const reviewLink = (enrolmentId: string) => `${siteUrl()}/review/${signId("review", enrolmentId)}`;
     // Students of this course not in this batch yet (no batch, or another batch): admins can allocate them here.
     const { data: others } = isAdmin ? await sb.from("enrolments").select("id, batch_id, profiles(full_name, email, phone), batches(name)").eq("course_id", b.course_id).eq("status", "active").or(`batch_id.is.null,batch_id.neq.${id}`).order("created_at", { ascending: false }).limit(200) : { data: [] };
     body = (
       <>
         <section className="card mb-6 overflow-x-auto p-0">
-          <table className="table"><thead><tr><th>Student</th><th>Attendance</th><th>Assignments</th><th>Tests</th><th>Progress</th>{isAdmin ? <th>Fees</th> : null}<th>Status</th>{isAdmin ? <th></th> : null}</tr></thead>
+          <table className="table"><thead><tr><th>Student</th><th>Attendance</th><th>Assignments</th><th>Tests</th>{lessonKeys.length ? <th>Lessons</th> : null}<th>Progress</th>{isAdmin ? <th>Fees</th> : null}<th>Status</th>{isAdmin ? <th></th> : null}</tr></thead>
             <tbody>{(rows ?? []).map((r) => {
               const p = progress.get(r.student_id);
               return (
@@ -63,6 +69,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
                   <td className="whitespace-nowrap">{p?.taken ? <>{p.attendance}% <span className="muted text-xs">({p.attended}/{p.taken})</span></> : "-"}{p?.missedTwo ? <p className="pill mt-1 bg-red-50 text-xs text-red-700">Missed last 2</p> : null}</td>
                   <td>{p?.total ? `${p.approved}/${p.total} approved` : "-"}{p && p.submitted > p.approved ? <p className="muted text-xs">{p.submitted - p.approved} waiting</p> : null}</td>
                   <td className="whitespace-nowrap">{(() => { const x = tests.get(r.student_id); return x?.taken ? <>avg {x.avg}% <span className="muted text-xs">({x.passed}/{x.total} passed)</span></> : x?.total ? <span className="muted text-xs">0/{x.total} taken</span> : "-"; })()}</td>
+                  {lessonKeys.length ? <td className="whitespace-nowrap">{watchedBy(r.student_id)}/{lessonKeys.length} <span className="muted text-xs">watched</span></td> : null}
                   <td className="min-w-28"><div className="h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-navy" style={{ width: `${p?.completion ?? 0}%` }} /></div><span className="text-xs text-slate-500">{p?.completion ?? 0}%</span></td>
                   {isAdmin ? <td className="whitespace-nowrap">{due(r.student_id) > 0 ? <span className="text-xs font-semibold text-amber-700">{paise(due(r.student_id))} due</span> : <span className="text-xs text-emerald-700">Paid</span>}</td> : null}
                   <td>{r.status === "active" ? (() => {

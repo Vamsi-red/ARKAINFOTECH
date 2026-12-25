@@ -570,24 +570,61 @@ export async function saveAssignment(form: FormData) {
   back("/admin/team#assign", mode === "off" ? "Auto-assign is off." : "Auto-assign saved. New leads will be assigned automatically.");
 }
 
+// Vacant positions and the Careers page (site_content "jobs") are matched by title: posting adds a job with that title,
+// and filling or removing the last vacancy of a title takes its job down.
+const sameTitle = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+async function careerJobs(sb: Awaited<ReturnType<typeof createClient>>) {
+  const { data } = await sb.from("site_content").select("value").eq("key", "jobs").maybeSingle();
+  return (Array.isArray(data?.value) ? data.value : []) as Record<string, string>[];
+}
+async function postJob(sb: Awaited<ReturnType<typeof createClient>>, title: string, note: string | null) {
+  const jobs = await careerJobs(sb);
+  if (jobs.some((j) => sameTitle(j.title, title))) return false;
+  const { error } = await sb.from("site_content").upsert({ key: "jobs", value: [...jobs, { title, type: "Full-time", location: "", experience: "", summary: note ?? "", details: "" }] as never });
+  if (!error) revalidatePath("/", "layout");
+  return !error;
+}
+
 // Org chart: a vacant position, shown under the person it will report to (or in its department).
 export async function addVacancy(form: FormData) {
   await requireAdminWrite();
   const title = str(form, "title").slice(0, 80), dept = str(form, "department_id"), to = str(form, "reports_to"), level = str(form, "sales_level"), note = str(form, "note").slice(0, 300) || null;
   if (!title) back("/admin/org#vacancies", "Give the position a title, e.g. BDA.", "error");
   if ((dept && !isUuid(dept)) || (to && !isUuid(to)) || (level && !["bda", "tl", "stl", "sm"].includes(level))) back("/admin/org#vacancies", "Something went wrong. Reload and try again.", "error");
-  const { error } = await (await createClient()).from("vacancies").insert({ title, department_id: dept || null, reports_to: to || null, sales_level: level || null, note });
+  const sb = await createClient();
+  const { error } = await sb.from("vacancies").insert({ title, department_id: dept || null, reports_to: to || null, sales_level: level || null, note });
   if (error) back("/admin/org#vacancies", error.message, "error");
+  const posted = str(form, "post") ? await postJob(sb, title, note) : false;
   revalidatePath("/admin/org"); revalidatePath("/sales/org");
-  back("/admin/org#vacancies", `Vacant position added: ${title}.`);
+  back("/admin/org#vacancies", `Vacant position added: ${title}.${posted ? " It's on the Careers page; add details under Job postings." : ""}`);
+}
+
+export async function postVacancy(form: FormData) {
+  await requireAdminWrite();
+  const id = str(form, "id"), sb = await createClient();
+  const { data: v } = isUuid(id) ? await sb.from("vacancies").select("title, note").eq("id", id).maybeSingle() : { data: null };
+  if (!v) back("/admin/org#vacancies", "That position is gone. Reload the page.", "error");
+  if (!(await postJob(sb, v!.title, v!.note))) back("/admin/org#vacancies", "It's already on the Careers page.", "error");
+  revalidatePath("/admin/org");
+  back("/admin/org#vacancies", `${v!.title} is on the Careers page. Add the location, experience and details under Job postings.`);
 }
 
 export async function removeVacancy(form: FormData) {
   await requireAdminWrite();
-  const id = str(form, "id");
-  if (isUuid(id)) await (await createClient()).from("vacancies").delete().eq("id", id);
+  const id = str(form, "id"), sb = await createClient();
+  const { data: v } = isUuid(id) ? await sb.from("vacancies").delete().eq("id", id).select("title").maybeSingle() : { data: null };
+  // the last open position with this title: take its Careers posting down too
+  let down = false;
+  if (v) {
+    const { data: rest } = await sb.from("vacancies").select("title");
+    const jobs = await careerJobs(sb);
+    if (!(rest ?? []).some((r) => sameTitle(r.title, v.title)) && jobs.some((j) => sameTitle(j.title, v.title))) {
+      down = !(await sb.from("site_content").upsert({ key: "jobs", value: jobs.filter((j) => !sameTitle(j.title, v.title)) as never })).error;
+      if (down) revalidatePath("/", "layout");
+    }
+  }
   revalidatePath("/admin/org"); revalidatePath("/sales/org");
-  back("/admin/org#vacancies", str(form, "filled") ? "Marked as filled." : "Vacant position removed.");
+  back("/admin/org#vacancies", `${str(form, "filled") ? "Marked as filled." : "Vacant position removed."}${down ? " Its job was taken off the Careers page." : ""}`);
 }
 
 // Publishing approval for courses and blog posts: a content manager sends a draft for approval,

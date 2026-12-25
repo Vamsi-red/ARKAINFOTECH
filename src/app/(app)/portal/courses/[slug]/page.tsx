@@ -63,6 +63,10 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
     assignments: (tasks ?? []).map((t) => t.id), subs: new Map((subs ?? []).map((x) => [x.assignment_id, x.status as "submitted" | "approved" | "changes"])), minAttendance: rule.minAttendance });
   const upcoming = (sessions ?? []).filter((x) => x.starts_at > now).slice(0, 5), past = (sessions ?? []).filter((x) => x.starts_at <= now).reverse();
   const here = `/portal/courses/${course.slug}`;
+  // lessons as the player lists them (lib/lessons.ts): videos, then recordings of classes so far
+  const lessonKeys = [...(resources ?? []).filter((r) => r.kind === "video").map((r) => r.id), ...past.filter((c) => c.recording_url).map((c) => `s-${c.id}`)];
+  const { data: seen } = enrolment && lessonKeys.length ? await sb.from("lessons_watched").select("lesson").eq("student_id", profile.id).eq("course_id", course.id) : { data: [] };
+  const seenCount = lessonKeys.filter((k) => (seen ?? []).some((w) => w.lesson === k)).length;
   // private files: short-lived signed links (RLS on storage checks the enrolment again)
   const files = (resources ?? []).filter((r) => r.file_path).map((r) => r.file_path!);
   const signed = files.length ? (await sb.storage.from("course-files").createSignedUrls(files, 3600)).data ?? [] : [];
@@ -153,7 +157,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <section className="card">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold text-navy">Learning resources</h2>
-            {(resources ?? []).some((r) => r.kind === "video") || past.some((c) => c.recording_url) ? <a className="text-sm font-semibold text-brand-600 underline" href={`${here}/watch`}>▶ Watch lessons</a> : null}</div>
+            {(resources ?? []).some((r) => r.kind === "video") || past.some((c) => c.recording_url) ? <a className="text-sm font-semibold text-brand-600 underline" href={`${here}/watch`}>▶ Watch lessons{enrolment ? <span className="font-normal text-slate-500 no-underline"> · {seenCount} of {lessonKeys.length} watched</span> : null}</a> : null}</div>
           {resources?.length ? (
             <ul className="divide-y divide-line">{resources.map((r) => {
               const href = r.kind === "video" ? `${here}/watch?v=${r.id}` : r.file_path ? fileUrl(r.file_path) : r.url;

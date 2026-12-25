@@ -1057,6 +1057,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"lessons_watched": {
+                  Row: {
+                    "at": string,"course_id": string,"lesson": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"course_id": string,"lesson": string,"student_id": string
+                  }
+                  Update: {
+                    "at"?: string,"course_id"?: string,"lesson"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lessons_watched_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lessons_watched_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"meeting_people": {
                   Row: {
                     "meeting_id": string,"user_id": string
@@ -1203,14 +1229,14 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "amount": number,"batch_id": string | null,"coupon_id": string | null,"course_id": string,"course_ids": (string)[] | null,"created_at": string,"credited_to": string | null,"currency": string,"error_code": string | null,"error_description": string | null,"fee_review": string | null,"gst_amount": number,"id": string,"link_code": string | null,"list_amount": number | null,"method": string | null,"notes": string | null,"paid_at": string | null,"provider": string,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"receipt_no": number | null,"recorded_by": string | null,"reference": string | null,"status": Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at": string
+                    "amount": number,"batch_id": string | null,"coupon_id": string | null,"course_id": string,"course_ids": (string)[] | null,"created_at": string,"credited_to": string | null,"currency": string,"error_code": string | null,"error_description": string | null,"fee_review": string | null,"gst_amount": number,"id": string,"link_code": string | null,"list_amount": number | null,"method": string | null,"notes": string | null,"paid_at": string | null,"provider": string,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"receipt_no": number | null,"recorded_by": string | null,"reference": string | null,"status": Database["public"]['Enums']["payment_status"],"student_id": string,"supply_state": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id": string,"course_ids"?: (string)[] | null,"created_at"?: string,"credited_to"?: string | null,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"fee_review"?: string | null,"gst_amount"?: number,"id"?: string,"link_code"?: string | null,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id": string,"updated_at"?: string
+                    "amount": number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id": string,"course_ids"?: (string)[] | null,"created_at"?: string,"credited_to"?: string | null,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"fee_review"?: string | null,"gst_amount"?: number,"id"?: string,"link_code"?: string | null,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id": string,"supply_state"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "amount"?: number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id"?: string,"course_ids"?: (string)[] | null,"created_at"?: string,"credited_to"?: string | null,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"fee_review"?: string | null,"gst_amount"?: number,"id"?: string,"link_code"?: string | null,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id"?: string,"updated_at"?: string
+                    "amount"?: number,"batch_id"?: string | null,"coupon_id"?: string | null,"course_id"?: string,"course_ids"?: (string)[] | null,"created_at"?: string,"credited_to"?: string | null,"currency"?: string,"error_code"?: string | null,"error_description"?: string | null,"fee_review"?: string | null,"gst_amount"?: number,"id"?: string,"link_code"?: string | null,"list_amount"?: number | null,"method"?: string | null,"notes"?: string | null,"paid_at"?: string | null,"provider"?: string,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_no"?: number | null,"recorded_by"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"student_id"?: string,"supply_state"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1465,14 +1491,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "address": string | null,"city": string | null,"class_reminders": boolean,"college": string | null,"created_at": string,"daily_email": boolean,"date_of_birth": string | null,"department_id": string | null,"designation": string | null,"email": string | null,"email_alerts": boolean,"emergency_name": string | null,"emergency_phone": string | null,"emergency_relation": string | null,"employee_code": string | null,"employment_status": string,"employment_type": string,"extra_roles": (string)[],"full_name": string,"graduation_year": number | null,"id": string,"is_demo": boolean,"is_team_lead": boolean,"joined_on": string | null,"linkedin_url": string | null,"on_leave": boolean,"phone": string | null,"qualification": string | null,"reports_to": string | null,"role": Database["public"]['Enums']["app_role"],"sales_level": string,"signup_channel": string | null,"specialization": string | null,"updated_at": string,"work_location": string | null
+                    "address": string | null,"city": string | null,"class_reminders": boolean,"college": string | null,"created_at": string,"daily_email": boolean,"date_of_birth": string | null,"department_id": string | null,"designation": string | null,"email": string | null,"email_alerts": boolean,"emergency_name": string | null,"emergency_phone": string | null,"emergency_relation": string | null,"employee_code": string | null,"employment_status": string,"employment_type": string,"extra_roles": (string)[],"full_name": string,"graduation_year": number | null,"id": string,"is_demo": boolean,"is_team_lead": boolean,"joined_on": string | null,"linkedin_url": string | null,"on_leave": boolean,"phone": string | null,"qualification": string | null,"reports_to": string | null,"role": Database["public"]['Enums']["app_role"],"sales_level": string,"signup_channel": string | null,"specialization": string | null,"state_code": string | null,"updated_at": string,"work_location": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"id": string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"updated_at"?: string,"work_location"?: string | null
+                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"id": string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
                   }
                   Update: {
-                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"id"?: string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"updated_at"?: string,"work_location"?: string | null
+                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"id"?: string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
                   }
                   Relationships: [
                     {

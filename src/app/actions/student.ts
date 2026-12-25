@@ -7,6 +7,7 @@ import { requireStudent } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DOC_KINDS, type DocKind } from "@/lib/support";
 import type { FormState } from "./auth";
+import { STATES } from "@/lib/invoices";
 
 const schema = z.object({
   full_name: z.string().trim().min(2, "Please enter your full name").max(120),
@@ -17,7 +18,7 @@ const schema = z.object({
 const opt = (max: number) => z.string().trim().max(max).transform((v) => v || null);
 const more = z.object({
   date_of_birth: z.string().trim().transform((v) => v || null).refine((v) => !v || (/^\d{4}-\d{2}-\d{2}$/.test(v) && v > "1940-01-01" && v < new Date().toISOString().slice(0, 10)), "Please check your date of birth"),
-  city: opt(80), address: opt(300), qualification: opt(80), specialization: opt(80), college: opt(150),
+  city: opt(80), state_code: z.string().trim().transform((v) => v || null).refine((v) => !v || v in STATES, "Please pick your state from the list"), address: opt(300), qualification: opt(80), specialization: opt(80), college: opt(150),
   graduation_year: z.string().trim().transform((v) => (v ? Number(v) : null)).refine((v) => v === null || (Number.isInteger(v) && v >= 1970 && v <= 2040), "Please check your year of passing"),
   linkedin_url: opt(200).refine((v) => !v || /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//.test(v), "LinkedIn link should start with https://www.linkedin.com/"),
 });
@@ -88,4 +89,18 @@ export async function deleteDocument(form: FormData) {
   await db.storage.from("student-files").remove([d!.file_path]);
   revalidatePath("/portal/profile");
   redirect("/portal/profile?ok=Document+removed.#documents");
+}
+
+// Tick a lesson as watched (or take the tick back), then stay on it or go to the next one.
+export async function watchLesson(form: FormData) {
+  const { profile } = await requireStudent();
+  const get = (k: string) => String(form.get(k) ?? "");
+  const course = get("course_id"), lesson = get("lesson"), next = get("next"), slug = get("slug");
+  const key = /^(s-)?[0-9a-f-]{36}$/;
+  if (!/^[0-9a-f-]{36}$/.test(course) || !key.test(lesson) || !/^[a-z0-9-]+$/.test(slug)) redirect("/portal/courses");
+  const sb = await createClient(); // RLS: only their own ticks
+  if (get("done") === "1") await sb.from("lessons_watched").upsert({ student_id: profile.id, course_id: course, lesson }, { onConflict: "student_id,lesson", ignoreDuplicates: true });
+  else await sb.from("lessons_watched").delete().eq("student_id", profile.id).eq("lesson", lesson);
+  revalidatePath(`/portal/courses/${slug}`, "layout");
+  redirect(`/portal/courses/${slug}/watch?v=${key.test(next) ? next : lesson}`);
 }

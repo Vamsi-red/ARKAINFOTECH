@@ -13,7 +13,7 @@ export default async function Tax({ searchParams }: { searchParams: Promise<{ fy
   const current = fyOf(todayIST()), pick = Number((await searchParams).fy), fy = Number.isInteger(pick) && pick <= current && pick >= current - 5 ? pick : current;
   const [{ rows, total }, acc] = await Promise.all([taxYear(fy), accountsSettings()]);
   const row = (r: TaxRow, strong = false) => (
-    <tr key={r.month} className={strong ? "font-bold" : undefined}><td>{r.month === "Total" ? "Total" : monthLabel(r.month)}</td><td className="text-right">{cell(r.feeGst)}</td><td className="text-right">{cell(r.invoiceGst)}</td>
+    <tr key={r.month} className={strong ? "font-bold" : undefined}><td>{r.month === "Total" ? "Total" : monthLabel(r.month)}</td><td className="text-right">{cell(r.feeGst)}{r.feeIgst ? <span className="block text-xs font-normal text-slate-500">IGST {paise(r.feeIgst)}</span> : null}</td><td className="text-right">{cell(r.invoiceGst)}</td>
       <td className="text-right">{r.inputGst ? `−${paise(r.inputGst)}` : "-"}</td><td className={`text-right ${r.gstToPay < 0 ? "text-emerald-700" : ""}`}>{r.gstToPay ? paise(r.gstToPay) : "-"}</td>
       <td className="text-right">{cell(r.tds)}</td><td className="text-right">{cell(r.pf)}</td><td className="text-right">{cell(r.esi)}</td><td className="text-right">{cell(r.pt)}</td></tr>);
   return (
@@ -34,7 +34,7 @@ export default async function Tax({ searchParams }: { searchParams: Promise<{ fy
           <th className="text-right">TDS (salaries)</th><th className="text-right">PF</th><th className="text-right">ESI</th><th className="text-right">Prof. tax</th></tr></thead>
           <tbody>{rows.map((r) => row(r))}{row(total, true)}</tbody></table>
       </section>
-      <p className="muted mt-3 text-xs">GST on fees counts by payment date; on invoices by invoice date (cancelled ones left out); on purchases from the GST typed on paid expenses. Payroll figures come from months made final or paid in HR → Payroll. A negative GST to pay is credit carried forward.</p>
+      <p className="muted mt-3 text-xs">GST on fees counts by payment date, with the IGST part for students in another state (from their profile when they paid); on invoices by invoice date (cancelled ones left out); on purchases from the GST typed on paid expenses. Payroll figures come from months made final or paid in HR → Payroll. A negative GST to pay is credit carried forward.</p>
     </>
   );
 }

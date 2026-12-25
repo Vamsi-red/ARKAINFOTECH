@@ -5,7 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { batchProgress, batchTests } from "@/lib/progress";
 import Tests from "./Tests";
 import { completeEnrolments, undoCompletion } from "@/app/actions/completion";
-import { addAssignment, addMaterial, addSessions, deleteAssignment, deleteMaterial, deleteSession, reviewSubmission, saveAttendance, saveGroupLink, updateSession } from "@/app/actions/teaching";
+import { addAssignment, addMaterial, addSessions, cancelClass, deleteAssignment, deleteBatchAnnouncement, deleteMaterial, deleteSession, postBatchAnnouncement, reviewSubmission, saveAttendance, saveGroupLink, startClass, updateSession } from "@/app/actions/teaching";
+import { classMark, START_EARLY_MIN } from "@/lib/classes";
+import { TICKET_STATUS } from "@/lib/support";
 import { Flash, PageTitle, paise } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import { firstName, waLink, waNumber } from "@/lib/templates";
@@ -15,7 +17,7 @@ import { signId } from "@/lib/signed";
 import { siteUrl } from "@/lib/email";
 
 export const metadata: Metadata = { title: "Batch" };
-const TABS = [["students", "Students & progress"], ["classes", "Classes & attendance"], ["materials", "Materials"], ["assignments", "Assignments"], ["tests", "Tests"]] as const;
+const TABS = [["students", "Students & progress"], ["classes", "Classes & attendance"], ["materials", "Materials"], ["assignments", "Assignments"], ["tests", "Tests"], ["messages", "Questions & announcements"]] as const;
 const ist = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", ...o });
 const when = (d: string) => ist(d, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const nowIso = () => new Date().toISOString();
@@ -116,20 +118,27 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
     const pastIds = (sessions ?? []).filter((s) => s.starts_at <= now).map((s) => s.id);
     const { data: att } = pastIds.length ? await sb.from("attendance").select("session_id, student_id, present").in("session_id", pastIds) : { data: [] };
     const upcoming = (sessions ?? []).filter((s) => s.starts_at > now), past = (sessions ?? []).filter((s) => s.starts_at <= now).reverse();
+    const soon = new Date(Date.parse(now) + START_EARLY_MIN * 60000).toISOString();
     const Row = ({ s, isPast }: { s: NonNullable<typeof sessions>[number]; isPast: boolean }) => {
       const marks = (att ?? []).filter((a) => a.session_id === s.id);
       const taken = marks.length > 0, here = marks.filter((a) => a.present).length;
+      const { mark, late } = classMark(s, taken, now), off = !!s.cancelled_at;
+      const live = !off && !s.started_at && mark === "upcoming" && s.starts_at <= soon; // Start class shows from 30 minutes before until it ends
       return (
         <li className="py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><p className="font-semibold text-navy">{when(s.starts_at)} · {s.minutes} min</p><p className="text-sm text-slate-500">{s.title || "Class"}</p></div>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              {s.meet_url && !isPast ? <a className="btn !py-1.5" href={s.meet_url} target="_blank" rel="noopener">Join link</a> : null}
+              {off ? <span className="pill bg-slate-100 text-slate-600">Cancelled{s.cancel_reason ? `: ${s.cancel_reason}` : ""}</span> : null}
+              {live ? <form action={startClass}>{bid}<input type="hidden" name="id" value={s.id} /><button className="btn !py-1.5">Start class{s.meet_url ? " and open the link" : ""}</button></form>
+                : s.meet_url && !isPast && !off ? <a className="btn-ghost !py-1.5" href={s.meet_url} target="_blank" rel="noopener">Join link</a> : null}
+              {s.started_at ? <span className={`pill ${mark === "late" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"}`}>Started {ist(s.started_at, { hour: "numeric", minute: "2-digit" })}{mark === "late" ? ` · ${late} min late` : ""}</span>
+                : mark === "missed" ? <span className="pill bg-red-50 text-red-700">Not started</span> : null}
               {s.recording_url ? <a className="underline" href={s.recording_url} target="_blank" rel="noopener">Recording</a> : null}
-              {isPast ? <span className={`pill ${taken ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{taken ? `${here}/${marks.length} present` : "Attendance not taken"}</span> : null}
+              {isPast && !off ? <span className={`pill ${taken ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{taken ? `${here}/${marks.length} present` : "Attendance not taken"}</span> : null}
             </div>
           </div>
-          {isPast && active.length ? (
+          {isPast && !off && active.length ? (
             <details className="mt-2 rounded-lg bg-mist p-3" open={!taken && s.id === past[0]?.id}><summary className="cursor-pointer text-sm font-semibold text-navy">{taken ? "Edit attendance" : "Take attendance"}</summary>
               <form action={saveAttendance} className="mt-3">{bid}<input type="hidden" name="session_id" value={s.id} />
                 <div className="grid gap-1.5 sm:grid-cols-2">{active.map((r) => {
@@ -149,6 +158,9 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
               <input className="input" name="notes" defaultValue={s.notes ?? ""} placeholder="Notes for students (optional)" aria-label="Notes" />
               <div className="flex items-center gap-3"><button className="btn">Save</button></div>
             </form>
+            {!off && !s.started_at && mark === "upcoming" ? <form action={cancelClass} className="mt-3 flex flex-wrap items-center gap-2">{bid}<input type="hidden" name="id" value={s.id} />
+              <input className="input !w-64 !py-1.5" name="reason" required maxLength={300} placeholder="Why (students see this)" aria-label="Reason for cancelling" />
+              <Confirm message="Cancel this class? Every student in the batch gets a bell and an email." className="text-sm font-semibold text-red-600 underline">Cancel class</Confirm></form> : null}
             <form action={deleteSession} className="mt-1">{bid}<input type="hidden" name="id" value={s.id} /><Confirm message="Delete this class (and its attendance)?" className="text-xs text-red-600 underline">Delete class</Confirm></form>
           </details>
         </li>
@@ -245,6 +257,42 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
   }
 
   if (tab === "tests") body = <Tests sb={sb} batchId={id} students={active} open={sp.open} />;
+
+  if (tab === "messages") {
+    const [{ data: qs }, { data: notes }] = await Promise.all([
+      sb.from("tickets").select("id, subject, status, updated_at, profiles!tickets_student_id_fkey(full_name, email)").eq("batch_id", id).order("updated_at", { ascending: false }).limit(100),
+      sb.from("announcements").select("id, title, body, until, created_at").eq("batch_id", id).order("created_at", { ascending: false }),
+    ]);
+    const open = (qs ?? []).filter((q) => q.status === "open");
+    body = (
+      <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+        <div className="space-y-6">
+          <section className="card p-0"><h2 className="px-5 pt-5 font-bold text-navy">Questions from students ({open.length} waiting)</h2>
+            <p className="muted px-5 text-sm">Students ask from their course page or Help & support. You get a bell and an email; they get your reply by email.</p>
+            {qs?.length ? <ul className="mt-2 divide-y divide-line">{qs.map((q) => { const [label, tone] = TICKET_STATUS[q.status] ?? [q.status, ""]; return (
+              <li key={q.id}><a href={`${base === "/admin" ? "/admin/support" : "/trainer/questions"}/${q.id}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 hover:bg-mist">
+                <span><b className="text-navy">{q.subject}</b><span className="muted block text-xs">{q.profiles?.full_name || q.profiles?.email} · {when(q.updated_at)}</span></span>
+                <span className={`pill ${tone}`}>{label}</span></a></li>); })}</ul> : <p className="muted px-5 pb-5 pt-2 text-sm">No questions yet.</p>}
+          </section>
+          <section className="card"><h2 className="font-bold text-navy">Announcements to this batch</h2>
+            {notes?.length ? <ul className="mt-2 divide-y divide-line">{notes.map((n) => (
+              <li key={n.id} className="py-3 text-sm"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold text-navy">{n.title}</p>
+                <p className="muted text-xs">{when(n.created_at)}{n.until ? ` · shown until ${n.until}` : ""}{n.until && n.until < now.slice(0, 10) ? " (ended)" : ""}</p></div>
+                <form action={deleteBatchAnnouncement}>{bid}<input type="hidden" name="id" value={n.id} /><Confirm message="Remove this announcement?" className="text-xs text-red-600 underline">Remove</Confirm></form></div>
+                <p className="mt-1 whitespace-pre-line text-slate-700">{n.body}</p></li>))}</ul> : <p className="muted mt-2 text-sm">None yet.</p>}
+          </section>
+        </div>
+        <form action={postBatchAnnouncement} className="card h-fit space-y-3">{bid}
+          <h2 className="font-bold text-navy">Post an announcement</h2>
+          <label className="block"><span className="label">Title</span><input className="input" name="title" required minLength={3} maxLength={150} placeholder="e.g. Saturday class moved to 11 am" /></label>
+          <label className="block"><span className="label">Message</span><textarea className="input min-h-28" name="body" required maxLength={4000} /></label>
+          <label className="block"><span className="label">Show until (optional)</span><input className="input" type="date" name="until" min={now.slice(0, 10)} /></label>
+          <p className="muted text-xs">Shown on the dashboard of every student in {b.name}; each gets a bell and an email.</p>
+          <button className="btn">Post</button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <>

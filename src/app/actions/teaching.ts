@@ -5,6 +5,9 @@ import { requireBatchWrite, requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, siteUrl } from "@/lib/email";
+import { notify } from "@/lib/notify";
+import { todayIST } from "@/lib/enquiry-query";
+import { START_EARLY_MIN } from "@/lib/classes";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -48,13 +51,87 @@ export async function saveAttendance(form: FormData) {
   const batch = str(form, "batch_id"), session = str(form, "session_id");
   const { base, profile } = await requireBatchWrite(batch);
   const sb = await createClient();
-  const { data: s } = await sb.from("class_sessions").select("id").eq("id", session).eq("batch_id", batch).maybeSingle();
+  const { data: s } = await sb.from("class_sessions").select("id, cancelled_at").eq("id", session).eq("batch_id", batch).maybeSingle();
   if (!s) go(base, batch, "classes", "Unknown class", "error");
+  if (s!.cancelled_at) go(base, batch, "classes", "This class was cancelled.", "error");
   const roster = form.getAll("roster").map(String).filter(isId), present = new Set(form.getAll("present").map(String));
   const { error } = await sb.from("attendance").upsert(roster.map((sid) => ({ session_id: session, student_id: sid, present: present.has(sid), marked_by: profile.id, marked_at: new Date().toISOString() })));
   if (error) go(base, batch, "classes", error.message, "error");
   revalidatePath(`${base}/batches/${batch}`);
   go(base, batch, "classes", `Attendance saved: ${present.size} of ${roster.length} present.`);
+}
+
+// The trainer's check-in for a class: records when they started it (the first press only), then opens the class link.
+// Works from 30 minutes before the start until the class ends.
+export async function startClass(form: FormData) {
+  const batch = str(form, "batch_id"), id = str(form, "id");
+  const { base } = await requireBatchWrite(batch);
+  const sb = await createClient();
+  const { data: s } = isId(id) ? await sb.from("class_sessions").select("id, starts_at, minutes, meet_url, started_at, cancelled_at").eq("id", id).eq("batch_id", batch).maybeSingle() : { data: null };
+  if (!s) go(base, batch, "classes", "Unknown class", "error");
+  const now = Date.now(), start = Date.parse(s!.starts_at);
+  if (s!.cancelled_at) go(base, batch, "classes", "This class was cancelled.", "error");
+  if (now < start - START_EARLY_MIN * 60000) go(base, batch, "classes", `You can start it from ${START_EARLY_MIN} minutes before the class.`, "error");
+  if (now > start + s!.minutes * 60000 && !s!.started_at) go(base, batch, "classes", "This class is over. Take attendance instead.", "error");
+  if (!s!.started_at) await sb.from("class_sessions").update({ started_at: new Date(now).toISOString() }).eq("id", id).is("started_at", null);
+  revalidatePath(`${base}/batches/${batch}`);
+  if (s!.meet_url) redirect(s!.meet_url);
+  go(base, batch, "classes", "Class started. Take attendance at the end.");
+}
+
+// Cancel a class that hasn't started, with a reason; the batch's students get a bell and an email.
+export async function cancelClass(form: FormData) {
+  const batch = str(form, "batch_id"), id = str(form, "id"), reason = str(form, "reason").slice(0, 300);
+  const { base } = await requireBatchWrite(batch);
+  if (!reason) go(base, batch, "classes", "Say why it's cancelled: students see it.", "error");
+  const sb = await createClient();
+  const { data: s } = isId(id) ? await sb.from("class_sessions").select("id, starts_at, minutes, title, started_at, cancelled_at").eq("id", id).eq("batch_id", batch).maybeSingle() : { data: null };
+  if (!s) go(base, batch, "classes", "Unknown class", "error");
+  if (s!.cancelled_at || s!.started_at || Date.parse(s!.starts_at) + s!.minutes * 60000 < Date.now()) go(base, batch, "classes", "Only a class that hasn't started or ended can be cancelled.", "error");
+  const { error } = await sb.from("class_sessions").update({ cancelled_at: new Date().toISOString(), cancel_reason: reason }).eq("id", id);
+  if (error) go(base, batch, "classes", error.message, "error");
+  const db = createAdminClient();
+  const [{ data: b }, { data: kids }] = await Promise.all([
+    db.from("batches").select("name, courses(title, slug)").eq("id", batch).single(),
+    db.from("enrolments").select("student_id, profiles(full_name, email)").eq("batch_id", batch).eq("status", "active"),
+  ]);
+  const at = new Date(s!.starts_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const title = `Class cancelled: ${at}`, url = `/portal/courses/${b?.courses?.slug ?? ""}`;
+  await notify((kids ?? []).map((k) => ({ user_id: k.student_id, title, body: `${s!.title || "Class"} (${b?.name}): ${reason}`, url })));
+  for (const k of kids ?? []) await sendEmail(k.profiles?.email ?? "", `${title} (${b?.courses?.title ?? b?.name})`,
+    [`Hi ${k.profiles?.full_name?.split(" ")[0] || "there"},`, `Your class “${s!.title || "Class"}” on ${at} (IST) in ${b?.name} is cancelled.`, `Reason: ${reason}`], { label: "Open my course", url: `${siteUrl()}${url}` });
+  revalidatePath(`${base}/batches/${batch}`);
+  go(base, batch, "classes", `Class cancelled; ${kids?.length ?? 0} student${kids?.length === 1 ? "" : "s"} told.`);
+}
+
+/* ---------- batch announcements ---------- */
+// The trainer (or an admin) posts to this batch: on the students' dashboard until the end date, with a bell and an email.
+export async function postBatchAnnouncement(form: FormData) {
+  const batch = str(form, "batch_id");
+  const { base, profile } = await requireBatchWrite(batch);
+  const title = str(form, "title").slice(0, 150), body = str(form, "body").slice(0, 4000), until = str(form, "until") || null;
+  if (title.length < 3) go(base, batch, "messages", "Add a title.", "error");
+  if (!body) go(base, batch, "messages", "Write the announcement.", "error");
+  if (until && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < todayIST())) go(base, batch, "messages", "The end date can't be in the past.", "error");
+  const db = createAdminClient();
+  const { error } = await db.from("announcements").insert({ title, body, until, audience: "batch", batch_id: batch, created_by: profile.id });
+  if (error) go(base, batch, "messages", error.message, "error");
+  const [{ data: b }, { data: kids }] = await Promise.all([
+    db.from("batches").select("name, courses(title, slug)").eq("id", batch).single(),
+    db.from("enrolments").select("student_id, profiles(full_name, email)").eq("batch_id", batch).eq("status", "active"),
+  ]);
+  await notify((kids ?? []).map((k) => ({ user_id: k.student_id, title: `${b?.name}: ${title}`, body: body.slice(0, 300), url: "/portal" })));
+  for (const k of kids ?? []) await sendEmail(k.profiles?.email ?? "", `${title} (${b?.courses?.title ?? b?.name})`,
+    [`Hi ${k.profiles?.full_name?.split(" ")[0] || "there"},`, `${profile.full_name || "Your trainer"} posted to your batch ${b?.name}:`, body], { label: "Open the student portal", url: `${siteUrl()}/portal` });
+  revalidatePath(`${base}/batches/${batch}`); revalidatePath("/portal");
+  go(base, batch, "messages", `Posted; ${kids?.length ?? 0} student${kids?.length === 1 ? "" : "s"} told.`);
+}
+export async function deleteBatchAnnouncement(form: FormData) {
+  const batch = str(form, "batch_id"), id = str(form, "id");
+  const { base } = await requireBatchWrite(batch);
+  if (isId(id)) await createAdminClient().from("announcements").delete().eq("id", id).eq("batch_id", batch);
+  revalidatePath("/portal");
+  go(base, batch, "messages", "Announcement removed.");
 }
 
 /* ---------- materials (this batch only) ---------- */

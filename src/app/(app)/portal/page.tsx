@@ -32,7 +32,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const suggestions = (courses ?? []).filter((c) => !mine.has(c.id)).slice(0, 3);
   const batchIds = (enrolments ?? []).map((e) => e.batch_id).filter((b): b is string => !!b);
   const [{ data: next }, { data: tasks }, progress] = await Promise.all([
-    batchIds.length ? sb.from("class_sessions").select("starts_at, minutes, title, meet_url, batch_id").in("batch_id", batchIds).gte("starts_at", startOfToday()).order("starts_at").limit(1).maybeSingle() : Promise.resolve({ data: null }),
+    batchIds.length ? sb.from("class_sessions").select("starts_at, minutes, title, meet_url, batch_id").in("batch_id", batchIds).is("cancelled_at", null).gte("starts_at", startOfToday()).order("starts_at").limit(1).maybeSingle() : Promise.resolve({ data: null }),
     batchIds.length ? sb.from("assignments").select("id, title, due_on, batch_id").in("batch_id", batchIds).order("due_on", { ascending: true, nullsFirst: false }) : Promise.resolve({ data: [] }),
     Promise.all(batchIds.map(async (b) => [b, (await batchProgress(sb, b, [profile.id])).progress.get(profile.id)!] as const)).then((r) => new Map(r)),
   ]);

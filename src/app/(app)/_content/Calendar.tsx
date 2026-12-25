@@ -19,7 +19,7 @@ export async function Calendar({ searchParams, base }: { searchParams: Promise<{
   const sb = await createClient();
   const [{ data: batches }, { data: sessions }, { data: upcoming }] = await Promise.all([
     sb.from("batches").select("id, name, starts_on, ends_on, courses(title)").or(`and(starts_on.gte.${ymd(first)},starts_on.lte.${ymd(last)}),and(ends_on.gte.${ymd(first)},ends_on.lte.${ymd(last)})`),
-    sb.from("class_sessions").select("starts_at, title, batch_id, batches(name, courses(title))").gte("starts_at", `${ymd(first)}T00:00:00+05:30`).lte("starts_at", `${ymd(last)}T23:59:59+05:30`).order("starts_at"),
+    sb.from("class_sessions").select("starts_at, title, batch_id, batches(name, courses(title))").is("cancelled_at", null).gte("starts_at", `${ymd(first)}T00:00:00+05:30`).lte("starts_at", `${ymd(last)}T23:59:59+05:30`).order("starts_at"),
     sb.from("batches").select("id, name, starts_on, seats, published, courses(title)").gte("starts_on", today).order("starts_on").limit(20),
   ]);
   const fill = await Promise.all((upcoming ?? []).map(async (b) => ({ ...b, taken: (await sb.rpc("seats_taken", { b: b.id })).data ?? 0 })));

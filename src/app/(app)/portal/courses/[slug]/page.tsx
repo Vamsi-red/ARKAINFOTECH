@@ -42,11 +42,11 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
   const now = nowIso();
   const [{ data: batch }, { data: sessions }, { data: tasks }] = bid ? await Promise.all([
     // their own batch (enrolment checked above), even when it's hidden from the website, e.g. running or full
-    createAdminClient().from("batches").select("name, starts_on, ends_on, schedule, group_url").eq("id", bid).maybeSingle(),
-    sb.from("class_sessions").select("id, starts_at, minutes, title, meet_url, recording_url, notes").eq("batch_id", bid).order("starts_at"),
+    createAdminClient().from("batches").select("name, starts_on, ends_on, schedule, group_url, trainer_id").eq("id", bid).maybeSingle(),
+    sb.from("class_sessions").select("id, starts_at, minutes, title, meet_url, recording_url, notes, cancelled_at, cancel_reason").eq("batch_id", bid).order("starts_at"),
     sb.from("assignments").select("id, title, instructions, due_on").eq("batch_id", bid).order("created_at"),
   ]) : [{ data: null }, { data: [] }, { data: [] }];
-  const heldIds = (sessions ?? []).filter((x) => x.starts_at <= now).map((x) => x.id);
+  const heldIds = (sessions ?? []).filter((x) => x.starts_at <= now && !x.cancelled_at).map((x) => x.id);
   const [{ data: att }, { data: subs }, rule] = await Promise.all([
     heldIds.length ? sb.from("attendance").select("session_id, present").eq("student_id", profile.id).in("session_id", heldIds) : Promise.resolve({ data: [] }),
     tasks?.length ? sb.from("submissions").select("*").eq("student_id", profile.id).in("assignment_id", tasks.map((t) => t.id)) : Promise.resolve({ data: [] }),
@@ -80,16 +80,17 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
         <div className="mb-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
           <section className="card">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-navy">Your batch: {batch.name}</h2>
-              {batch.group_url ? <a className="btn !py-1.5" href={batch.group_url} target="_blank" rel="noopener">Join the batch group</a> : null}</div>
+              <span className="flex flex-wrap gap-2">{batch.trainer_id && !preview ? <a className="btn-ghost !py-1.5" href={`/portal/support?to=${bid}`}>Ask your trainer</a> : null}
+                {batch.group_url ? <a className="btn !py-1.5" href={batch.group_url} target="_blank" rel="noopener">Join the batch group</a> : null}</span></div>
             <p className="label">Next classes</p>
             {upcoming.length ? <ul className="mb-4 divide-y divide-line">{upcoming.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"><div><b className="text-navy">{when(c.starts_at)}</b> · {c.minutes} min<p className="text-slate-500">{c.title || "Class"}{c.notes ? ` · ${c.notes}` : ""}</p></div>
-                {c.meet_url ? <a className="btn !py-1.5" href={c.meet_url} target="_blank" rel="noopener">Join class</a> : <span className="muted text-xs">Link coming soon</span>}</li>))}</ul>
+                {c.cancelled_at ? <span className="pill bg-slate-100 text-slate-600">Cancelled{c.cancel_reason ? `: ${c.cancel_reason}` : ""}</span> : c.meet_url ? <a className="btn !py-1.5" href={c.meet_url} target="_blank" rel="noopener">Join class</a> : <span className="muted text-xs">Link coming soon</span>}</li>))}</ul>
               : <p className="muted mb-4 text-sm">No upcoming classes scheduled yet.</p>}
             {past.length ? <details><summary className="label cursor-pointer">Past classes and recordings ({past.length})</summary>
               <ul className="divide-y divide-line">{past.map((c) => {
                 const a = (att ?? []).find((x) => x.session_id === c.id);
-                return <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{when(c.starts_at)} · {c.title || "Class"}</span>
+                return <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{when(c.starts_at)} · {c.title || "Class"}{c.cancelled_at ? <span className="muted"> · cancelled</span> : null}</span>
                   <span className="flex items-center gap-3">{a ? <span className={a.present ? "text-emerald-700" : "text-red-600"}>{a.present ? "Present" : "Absent"}</span> : null}{c.recording_url ? <a className="underline" href={`${here}/watch?v=s-${c.id}`}>▶ Recording</a> : null}</span></li>;
               })}</ul></details> : null}
           </section>

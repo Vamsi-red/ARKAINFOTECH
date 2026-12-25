@@ -93,3 +93,32 @@ eq(canApply("offered") && !canApply("placed") && !canApply("not_yet"), true, "wh
 eq(forCourses([], ["a"]) && forCourses(["a", "b"], ["b"]) && !forCourses(["a"], ["c"]), true, "opening courses");
 eq(lpa(450000_00), "₹4.5 LPA", "package"); eq(lpa(1200000_00), "₹12 LPA", "whole LPA"); eq(median([3, 1, 2, 10]), 3, "median even"); eq(median([5, 1, 9]), 5, "median odd");
 console.log("placements check ok");
+
+import { classMark, classPay, matchStatement, parseStatement, statementDate } from "../src/lib/classes.ts";
+const cls = { starts_at: "2026-12-24T13:30:00.000Z", minutes: 90, started_at: null as string | null, cancelled_at: null as string | null };
+eq(classMark(cls, false, "2026-12-24T13:00:00.000Z").mark, "upcoming", "before the class");
+eq(classMark({ ...cls, started_at: "2026-12-24T13:38:00.000Z" }, false, "2026-12-25T00:00:00.000Z").mark, "on_time", "8 minutes is on time");
+eq(classMark({ ...cls, started_at: "2026-12-24T13:45:00.000Z" }, true, "2026-12-25T00:00:00.000Z").late, 15, "15 minutes late");
+eq(classMark(cls, true, "2026-12-25T00:00:00.000Z").mark, "held", "attendance without Start");
+eq(classMark(cls, false, "2026-12-24T14:30:00.000Z").mark, "upcoming", "still running, not marked yet");
+eq(classMark(cls, false, "2026-12-24T15:01:00.000Z").mark, "missed", "over, nothing recorded");
+eq(classMark({ ...cls, cancelled_at: "2026-12-23T10:00:00.000Z" }, false, "2026-12-25T00:00:00.000Z").mark, "cancelled", "cancelled");
+eq(classPay(90, 800_00), 1200_00, "90 min at ₹800/h"); eq(classPay(50, 999_00), 833_00, "pay rounds to the rupee");
+eq(statementDate("24/12/2026,UPI"), "2026-12-24", "dd/mm/yyyy"); eq(statementDate("2026-12-03 10:00"), "2026-12-03", "iso"); eq(statementDate("5 Dec 2026"), "2026-12-05", "d Mon yyyy");
+eq(statementDate("24-12-26"), "2026-12-24", "dd-mm-yy"); eq(statementDate("no date 123"), null, "no date");
+const lines = parseStatement(`Date,Narration,Ref,Withdrawal,Deposit
+24/12/2026,UPI/CR/435678901234/PRIYA,435678901234,,"2,500.00"
+23/12/2026,NEFT CR ACME,N123,,4050.00
+22/12/2026,settlement pay_Abc123XYZ,,,1800.00
+21/12/2026,ATM WDL,,500.00,`);
+eq(lines.length, 4, "header line skipped"); eq(lines[0].amounts.join(), "250000", "quoted Indian amount, long refs ignored"); eq(lines[1].date, "2026-12-23", "line date");
+const pays = [
+  { id: "a", amount: 2500_00, day: "2026-12-24", refs: ["UPI 435678901234"] },
+  { id: "b", amount: 4050_00, day: "2026-12-21", refs: [] },
+  { id: "c", amount: 1800_00, day: "2026-12-10", refs: ["pay_Abc123XYZ"] },
+  { id: "d", amount: 500_00, day: "2026-12-21", refs: [] }, { id: "e", amount: 500_00, day: "2026-12-20", refs: [] },
+];
+const r = matchStatement(lines, pays);
+eq(r.matched.map((x) => x.paymentId).sort().join(), "a,b,c", "by UTR, by amount and date, by Razorpay id (any date)");
+eq(r.unmatched.length, 1, "two ₹500 payments fit the ATM line: not guessed");
+console.log("classes and reconcile check ok");

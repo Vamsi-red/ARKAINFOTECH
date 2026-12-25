@@ -75,7 +75,7 @@ export async function workAlerts(today: string) {
   }
 
   // 5) Students absent from their last 3 marked classes in a batch → the batch's trainer. Fires again only if they miss another.
-  const { data: sess } = await db.from("class_sessions").select("id, batch_id, starts_at").gte("starts_at", new Date(Date.now() - 45 * 864e5).toISOString()).lt("starts_at", new Date().toISOString());
+  const { data: sess } = await db.from("class_sessions").select("id, batch_id, starts_at").is("cancelled_at", null).gte("starts_at", new Date(Date.now() - 45 * 864e5).toISOString()).lt("starts_at", new Date().toISOString());
   if (sess?.length) {
     const at = new Map(sess.map((x) => [x.id, x]));
     const { data: marks } = await db.from("attendance").select("session_id, student_id, present").in("session_id", sess.map((x) => x.id));

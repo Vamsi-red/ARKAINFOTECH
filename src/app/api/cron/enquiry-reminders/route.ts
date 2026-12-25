@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
   }
   // 4) Today's classes: remind the batch and its trainer (with the join link).
   const dayStart = `${today}T00:00:00+05:30`, dayEnd = `${today}T23:59:59+05:30`;
-  const { data: classes } = await db.from("class_sessions").select("starts_at, title, meet_url, batch_id, batches(name, trainer_id, courses(title, slug))").gte("starts_at", dayStart).lte("starts_at", dayEnd);
+  const { data: classes } = await db.from("class_sessions").select("starts_at, title, meet_url, batch_id, batches(name, trainer_id, courses(title, slug))").is("cancelled_at", null).gte("starts_at", dayStart).lte("starts_at", dayEnd);
   let classMails = 0;
   for (const c of classes ?? []) {
     const time = new Date(c.starts_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });

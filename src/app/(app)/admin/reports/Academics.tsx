@@ -4,6 +4,7 @@ import { allRows } from "@/lib/accounts";
 import { todayIST } from "@/lib/enquiry-query";
 import { batchProgress, batchTests, completionRule } from "@/lib/progress";
 import { Stat } from "@/components/app/ui";
+import { hours, trainerReport } from "@/lib/trainer-report";
 
 const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, x) => a + x, 0) / xs.length) : null);
 const pc = (n: number | null) => (n === null ? "-" : `${n}%`);
@@ -19,6 +20,7 @@ export default async function Academics({ sb, from }: { sb: SupabaseClient<Datab
     sb.from("courses").select("id, title, published").order("sort_order"),
     completionRule(),
   ]);
+  const trainers = await trainerReport(from, new Date(Date.parse(`${today}T00:00:00+05:30`) + 864e5).toISOString());
   const active = enrols.filter((e) => e.status === "active");
   const rows = await Promise.all((batches ?? []).map(async (b) => {
     const ids = active.filter((e) => e.batch_id === b.id).map((e) => e.student_id);
@@ -63,6 +65,14 @@ export default async function Academics({ sb, from }: { sb: SupabaseClient<Datab
         <table className="table mt-2"><thead><tr><th>Course</th><th>Active students</th><th>New in period</th><th>Waiting for a batch</th><th>Completed</th><th>Completion rate</th><th>Rating</th></tr></thead>
           <tbody>{byCourse.map((x) => <tr key={x.c.id}><td>{x.c.title}</td><td>{x.active}</td><td>{x.fresh}</td><td>{x.waiting ? <a className="text-amber-700 underline" href="/admin/students">{x.waiting}</a> : 0}</td>
             <td>{x.done}</td><td>{x.all ? `${Math.round((x.done / x.all) * 100)}%` : "-"}</td><td>{x.rating ? `${x.rating} ★ (${x.reviews})` : "-"}</td></tr>)}</tbody></table>
+      </section>
+      <section className="card mt-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Trainer attendance</h2>
+        <p className="muted px-5 text-sm">Classes up to today: started on time, started late (more than 10 minutes), held (attendance taken without pressing Start), not started and cancelled.</p>
+        {trainers.length ? <table className="table mt-2"><thead><tr><th>Trainer</th><th>Classes</th><th>On time</th><th>Late</th><th>Held</th><th>Not started</th><th>Cancelled</th><th>Hours taught</th></tr></thead>
+          <tbody>{trainers.map((t) => <tr key={t.id}><td className="font-semibold">{t.name}</td><td>{t.classes}</td><td>{t.onTime}</td>
+            <td>{t.late ? <span className="text-amber-700">{t.late}</span> : 0}</td><td>{t.held - t.onTime - t.late}</td>
+            <td>{t.missed ? <span className="font-semibold text-red-600">{t.missed}</span> : 0}</td><td>{t.cancelled}</td><td>{hours(t.minutes)}</td></tr>)}</tbody></table>
+          : <p className="muted p-5">No classes with a trainer in this period.</p>}
       </section>
     </>
   );

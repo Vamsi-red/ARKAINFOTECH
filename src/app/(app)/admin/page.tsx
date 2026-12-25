@@ -40,7 +40,7 @@ export default async function AdminHome() {
     allRows((a, b) => db.from("instalments").select("amount, due_on").is("payment_id", null).order("id").range(a, b)),
     db.from("batches").select("id, name, starts_on, courses(title)").gte("starts_on", today).lte("starts_on", week).order("starts_on").then((r) => r.data ?? []),
     count(db.from("batches").select("id", head).lte("starts_on", today).or(`ends_on.is.null,ends_on.gte.${today}`)),
-    count(db.from("class_sessions").select("id", head).gte("starts_at", new Date().toISOString()).lt("starts_at", `${week}T00:00:00+05:30`)),
+    count(db.from("class_sessions").select("id", head).is("cancelled_at", null).gte("starts_at", new Date().toISOString()).lt("starts_at", `${week}T00:00:00+05:30`)),
     db.from("courses").select("id, title, published, review_at").order("sort_order").then((r) => r.data ?? []),
     db.from("profiles").select("id, full_name, email, role, department_id, employment_status, joined_on").in("role", [...STAFF_ROLES]).eq("is_demo", false).then((r) => r.data ?? []),
     db.from("staff_attendance").select("user_id, check_in").eq("day", today).not("check_in", "is", null).then((r) => r.data ?? []),

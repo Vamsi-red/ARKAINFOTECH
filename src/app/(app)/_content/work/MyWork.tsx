@@ -12,10 +12,11 @@ import Confirm from "@/components/app/Confirm";
 import Uploader from "@/components/app/Uploader";
 import LeaveRequest from "../hr/LeaveRequest";
 import { Alerts, Meetings, Projects, Reports, Team, type Ctx } from "./Ops";
+import { MyActivity, Performance } from "./Mine";
 import type { Tables } from "@/lib/database.types";
 
 type Task = Tables<"tasks">;
-type Sp = { ok?: string; error?: string; tab?: string; project?: string; day?: string };
+type Sp = { ok?: string; error?: string; tab?: string; project?: string; day?: string; m?: string; who?: string; before?: string };
 
 // Everyone's daily page, in tabs: tasks (with what's waiting for their approval), daily report, their team (managers and admins),
 // meetings, projects and notifications.
@@ -31,7 +32,8 @@ export default async function MyWork({ sp }: { sp: Sp }) {
   const team = people ?? [], reports = reportsData ?? [];
   const name = (id: string | null) => { const p = team.find((x) => x.id === id); return p ? p.full_name || p.email || "-" : "someone"; };
   const ctx: Ctx = { me: user.id, profile, role: profile.role, isAdmin, reports, team, name, here, today, sb, db };
-  const tabs: [string, string][] = [["tasks", "Tasks"], ["reports", "Daily report"], ...(isAdmin || reports.length ? [["team", "Team"] as [string, string]] : []), ["meetings", "Meetings"], ["projects", "Projects"], ["alerts", unread ? `Notifications (${unread})` : "Notifications"]];
+  const tabs: [string, string][] = [["tasks", "Tasks"], ["reports", "Daily report"], ...(isAdmin || reports.length ? [["team", "Team"] as [string, string]] : []), ["meetings", "Meetings"], ["projects", "Projects"],
+    ...(isAdmin ? [] : [["performance", "My performance"] as [string, string]]), ["activity", "Activity"], ["alerts", unread ? `Notifications (${unread})` : "Notifications"]];
   const tab = tabs.some(([k]) => k === sp.tab) ? sp.tab! : "tasks";
   return (
     <>
@@ -42,7 +44,7 @@ export default async function MyWork({ sp }: { sp: Sp }) {
       </nav>
       <Flash ok={sp.ok} error={sp.error} />
       {tab === "reports" ? <Reports c={ctx} day={sp.day} /> : tab === "team" ? <Team c={ctx} day={sp.day} /> : tab === "meetings" ? <Meetings c={ctx} />
-        : tab === "projects" ? <Projects c={ctx} /> : tab === "alerts" ? <Alerts c={ctx} unread={unread ?? 0} /> : <Tasks c={ctx} project={sp.project} />}
+        : tab === "projects" ? <Projects c={ctx} /> : tab === "performance" ? <Performance c={ctx} month={sp.m} /> : tab === "activity" ? <MyActivity c={ctx} who={sp.who} before={sp.before} /> : tab === "alerts" ? <Alerts c={ctx} unread={unread ?? 0} /> : <Tasks c={ctx} project={sp.project} />}
     </>
   );
 }

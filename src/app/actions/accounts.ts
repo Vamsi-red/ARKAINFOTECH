@@ -38,18 +38,23 @@ const saved = (error: { code?: string; message: string } | null, back: string) =
 };
 
 /* ---------- Accounts: record an expense (paid, or a bill still to pay) ---------- */
+// From the Expenses page, or a vendor's page (vendor_id set: the vendor is the payee, and it goes back there).
 export async function saveExpense(form: FormData) {
   const { user } = await requireFinance();
-  const v = expenseInput(form, EXP);
+  const vendorId = str(form, "vendor_id"), back = isId(vendorId) && str(form, "back") === `/accounts/vendors/${vendorId}` ? `/accounts/vendors/${vendorId}` : EXP;
+  const v = expenseInput(form, back);
   const paid = str(form, "status") !== "approved", via = str(form, "paid_via");
-  if (paid && !(via in PAY_METHODS)) go(EXP, "Pick how it was paid.", "error");
-  const { error } = await createAdminClient().from("expenses").insert({
-    ...v, status: paid ? "paid" : "approved", paid_via: paid ? via : null, paid_on: paid ? v.spent_on : null,
+  if (paid && !(via in PAY_METHODS)) go(back, "Pick how it was paid.", "error");
+  const db = createAdminClient();
+  const { data: vendor } = isId(vendorId) ? await db.from("vendors").select("id, name").eq("id", vendorId).maybeSingle() : { data: null };
+  if (isId(vendorId) && !vendor) go(back, "That vendor isn't there any more.", "error");
+  const { error } = await db.from("expenses").insert({
+    ...v, payee: vendor?.name ?? v.payee, vendor_id: vendor?.id ?? null, status: paid ? "paid" : "approved", paid_via: paid ? via : null, paid_on: paid ? v.spent_on : null,
     reference: paid ? str(form, "reference").slice(0, 120) || null : null, created_by: user.id, decided_by: user.id, decided_at: new Date().toISOString(),
   });
-  saved(error, EXP);
-  refresh();
-  go(EXP, paid ? `Expense of ${rs(v.amount)} recorded.` : `Bill of ${rs(v.amount)} added to “To pay”.`);
+  saved(error, back);
+  refresh(); if (vendor) revalidatePath(back);
+  go(back, paid ? `Expense of ${rs(v.amount)} recorded.` : `Bill of ${rs(v.amount)} added to “To pay”.`);
 }
 
 export async function deleteExpense(form: FormData) {

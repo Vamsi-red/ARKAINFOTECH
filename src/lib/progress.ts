@@ -17,7 +17,7 @@ export async function completionRule() {
 export async function batchProgress(db: DB, batchId: string, studentIds: string[], minAttendance?: number) {
   const now = new Date().toISOString();
   const [{ data: sessions }, { data: tasks }, rule] = await Promise.all([
-    db.from("class_sessions").select("id, starts_at").eq("batch_id", batchId).order("starts_at"),
+    db.from("class_sessions").select("id, starts_at").eq("batch_id", batchId).is("cancelled_at", null).order("starts_at"),
     db.from("assignments").select("id").eq("batch_id", batchId),
     minAttendance === undefined ? completionRule() : Promise.resolve({ minAttendance }),
   ]);

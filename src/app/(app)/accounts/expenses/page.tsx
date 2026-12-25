@@ -21,7 +21,8 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
   const cat = (EXPENSE_CATEGORIES as readonly string[]).includes(sp.category ?? "") ? sp.category! : "";
   let q = db.from("expenses").select("*").gte("spent_on", `${month}-01`).lt("spent_on", nextMonthStart(month)).order("spent_on", { ascending: false }).order("created_at", { ascending: false });
   if (cat) q = q.eq("category", cat);
-  const [{ data: open }, { data: list }] = await Promise.all([db.from("expenses").select("*").in("status", ["submitted", "approved"]).order("spent_on"), q]);
+  const [{ data: open }, { data: list }, { data: vendors }] = await Promise.all([db.from("expenses").select("*").in("status", ["submitted", "approved"]).order("spent_on"), q,
+    db.from("vendors").select("id, name").eq("active", true).order("name")]);
   const all = [...(open ?? []), ...(list ?? [])];
   const ids = [...new Set(all.flatMap((e) => [e.claimed_by, e.created_by]).filter((x): x is string => !!x))];
   const bills = [...new Set(all.map((e) => e.bill_path).filter((x): x is string => !!x))];
@@ -34,7 +35,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
   const claims = (open ?? []).filter((e) => e.status === "submitted"), topay = (open ?? []).filter((e) => e.status === "approved");
   const rows = list ?? [], paid = rows.filter((e) => e.status === "paid");
   const sum = (r: Expense[]) => r.reduce((a, e) => a + e.amount, 0);
-  const what = (e: Expense) => <><p className="font-semibold">{e.description}</p><p className="muted text-xs">{e.category}{e.payee ? ` · ${e.payee}` : ""}{e.claimed_by ? ` · claim by ${nm(e.claimed_by)}` : ""}</p></>;
+  const what = (e: Expense) => <><p className="font-semibold">{e.description}</p><p className="muted text-xs">{e.category}{e.vendor_id ? <> · <a className="underline" href={`/accounts/vendors/${e.vendor_id}`}>{e.payee}</a></> : e.payee ? ` · ${e.payee}` : ""}{e.claimed_by ? ` · claim by ${nm(e.claimed_by)}` : ""}</p></>;
   const amt = (e: Expense) => <><p className="font-semibold">{paise(e.amount)}</p>{e.gst_amount ? <p className="muted text-xs">incl. GST {paise(e.gst_amount)}</p> : null}</>;
   const newId = crypto.randomUUID();
 
@@ -76,7 +77,8 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
           <label className="block"><span className="label">Date</span><input className="input" type="date" name="spent_on" defaultValue={today} max={today} required /></label>
           <label className="block"><span className="label">Category</span><select className="input" name="category" required defaultValue="">
             <option value="" disabled>Pick one</option>{EXPENSE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
-          <label className="block"><span className="label">Paid to (optional)</span><input className="input" name="payee" maxLength={120} placeholder="Vendor, trainer, landlord…" /></label>
+          {vendors?.length ? <label className="block"><span className="label">Vendor (optional)</span><select className="input" name="vendor_id" defaultValue=""><option value="">Not a saved vendor</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label> : null}
+          <label className="block"><span className="label">Paid to (optional)</span><input className="input" name="payee" maxLength={120} placeholder={vendors?.length ? "If not a saved vendor" : "Vendor, trainer, landlord…"} /></label>
           <label className="block sm:col-span-2"><span className="label">What for</span><input className="input" name="description" required maxLength={300} placeholder="e.g. December rent, Meta ads, Ravi's batch fee" /></label>
           <label className="block"><span className="label">Amount (₹, incl. GST)</span><input className="input" name="amount" inputMode="decimal" required placeholder="0" /></label>
           <label className="block"><span className="label">GST in it (₹, optional)</span><input className="input" name="gst" inputMode="decimal" placeholder="0" /></label>

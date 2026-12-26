@@ -144,7 +144,7 @@ export async function addMaterial(form: FormData) {
   if (!title || (!url && !body)) go(base, batch, "materials", "Give it a title and a link (https://…) or a note.", "error");
   const sid = str(form, "session_id");
   const { data: cls } = isId(sid) ? await sb.from("class_sessions").select("id").eq("id", sid).eq("batch_id", batch).maybeSingle() : { data: null }; // only a class of this batch
-  const { error } = await sb.from("course_resources").insert({ course_id: b!.course_id, batch_id: batch, title, kind: url ? (/youtu|vimeo|drive\.google.*video|\.mp4/i.test(url) ? "video" : "link") : "note", url, body: body || null, module: str(form, "module").slice(0, 120) || null, session_id: cls?.id ?? null, sort_order: 0 });
+  const { error } = await sb.from("course_resources").insert({ course_id: b!.course_id, batch_id: batch, title, kind: url ? (/youtu|vimeo|drive\.google.*video|\.mp4/i.test(url) ? "video" : "link") : "note", url, body: body || null, summary: str(form, "summary").slice(0, 3000) || null, module: str(form, "module").slice(0, 120) || null, session_id: cls?.id ?? null, sort_order: 0 });
   if (error) go(base, batch, "materials", error.message, "error");
   go(base, batch, "materials", "Material added. Students in this batch can see it now.");
 }

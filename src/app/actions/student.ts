@@ -212,3 +212,14 @@ export async function removePush(endpoint: string) {
   await createAdminClient().from("push_subscriptions").delete().eq("endpoint", String(endpoint).slice(0, 1000)).eq("user_id", profile.id);
   return true;
 }
+
+// My plan: the date a student wants to finish a course by (blank or Clear removes it).
+export async function setTarget(form: FormData) {
+  const { profile } = await requireStudent("/portal/plan");
+  const id = String(form.get("id") ?? ""), day = String(form.get("target_on") ?? ""), clear = form.get("clear") === "1", today = todayIST();
+  const back = (msg: string, kind = "ok") => redirect(`/portal/plan?${kind}=${encodeURIComponent(msg)}`);
+  if (!isUuid(id)) back("Course not found.", "error");
+  if (!clear && day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day <= today || day > new Date(Date.parse(today) + 730 * 864e5).toISOString().slice(0, 10))) back("Pick a date after today, within 2 years.", "error");
+  await createAdminClient().from("enrolments").update({ target_on: clear || !day ? null : day }).eq("id", id).eq("student_id", profile.id);
+  back(clear || !day ? "Goal cleared." : "Goal saved. Here's your weekly plan.");
+}

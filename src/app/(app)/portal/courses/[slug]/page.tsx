@@ -48,6 +48,11 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
     );
   }
   const bid = enrolment?.batch_id ?? null;
+  const [{ count: skillQs }, { data: myChecks }, { count: cardCount }] = await Promise.all([
+    createAdminClient().from("skill_questions").select("id", { count: "exact", head: true }).eq("course_id", course.id),
+    sb.from("skill_checks").select("kind").eq("course_id", course.id).eq("student_id", profile.id),
+    sb.from("flashcards").select("id", { count: "exact", head: true }).eq("course_id", course.id),
+  ]);
   const { data: resources } = await sb.from("course_resources").select("*").eq("course_id", course.id).or(bid ? `batch_id.is.null,batch_id.eq.${bid}` : "batch_id.is.null").order("sort_order");
   // their batch: classes, attendance, assignments, progress
   const now = nowIso();
@@ -102,6 +107,8 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
         <div className={`mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm ring-1 ${left <= 30 ? "bg-amber-50 text-amber-900 ring-amber-200" : "bg-mist text-slate-600 ring-line"}`}>
           <span>Your access runs until <b>{niceDay(enrolment.access_until)}</b>{left <= 30 ? ` (${left === 0 ? "ends today" : `${left} day${left === 1 ? "" : "s"} left`})` : ""}.</span>
           {left <= 30 && renewFor ? <RenewButton slug={course.slug} label={`${renewFor} (adds ${course.validity_months} months)`} /> : null}</div>); })() : null}
+      {skillQs && !preview && !myChecks?.some((c) => c.kind === "before") ? <a href={`${here}/skills`} className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sky-50 px-4 py-3 text-sm text-navy ring-1 ring-sky-100 hover:ring-brand">
+        <span>🎯 <b>Take the {Math.max(2, Math.round((skillQs ?? 0) / 2))}-minute skill check</b> before you start, so you can see how much you learn by the end.</span><span className="font-semibold underline">Start</span></a> : null}
       {batch ? (
         <div className="mb-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
           <section className="card">
@@ -131,7 +138,8 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
               {tests?.length ? <div className={`${lessonKeys.length ? "" : "col-span-2 "}rounded-lg bg-mist p-3`}><dt className="text-slate-500">Tests</dt><dd className="text-xl font-bold text-navy">{testAvg === null ? "-" : `${testAvg}% average`}</dd><dd className="text-xs text-slate-500">{scored.length} of {tests.length} done</dd></div> : null}
             </dl>
             {!preview ? <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm"><a className="font-semibold text-brand-600 underline" href="/portal/progress">My progress</a><a className="font-semibold text-brand-600 underline" href={`${here}/notes`}>My notes &amp; bookmarks</a>
-              <a className="font-semibold text-brand-600 underline" href={`${here}/community`}>Community</a><a className="font-semibold text-brand-600 underline" href="/portal/classes">Live classes</a></p> : null}
+              <a className="font-semibold text-brand-600 underline" href={`${here}/community`}>Community</a><a className="font-semibold text-brand-600 underline" href="/portal/classes">Live classes</a>
+              <a className="font-semibold text-brand-600 underline" href={`${here}/revise`}>Revise{cardCount ? ` (${cardCount} cards)` : ""}</a>{skillQs ? <a className="font-semibold text-brand-600 underline" href={`${here}/skills`}>Skill check</a> : null}<a className="font-semibold text-brand-600 underline" href="/portal/plan">My plan</a></p> : null}
             <p className="muted mt-3 text-xs">Certificate: at least {rule.minAttendance}% attendance and every assignment approved{batch.ends_on ? `, issued after the batch ends (${batch.ends_on})` : ""}.</p>
           </section>
         </div>

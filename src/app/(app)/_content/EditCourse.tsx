@@ -9,6 +9,7 @@ import Review, { ReviewPill } from "./Review";
 import Confirm from "@/components/app/Confirm";
 import CourseForm from "./CourseForm";
 import Uploader from "@/components/app/Uploader";
+import Flashcards, { SkillQuestions } from "./Flashcards";
 
 export const metadata: Metadata = { title: "Edit course" };
 
@@ -73,7 +74,9 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
                 <form action={updateResource} className="mt-2 flex flex-wrap items-center gap-2"><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="course_id" value={course.id} />
                   <input className="input !h-8 w-56 text-sm" name="module" list="modules" defaultValue={r.module ?? ""} placeholder="Module" aria-label={`Module of ${r.title}`} maxLength={120} />
                   <input className="input !h-8 w-20 text-sm" name="sort_order" type="number" defaultValue={r.sort_order} aria-label={`Order of ${r.title}`} />
-                  <button className="text-xs underline">Save</button></form></div>
+                  <button className="text-xs underline">Save</button>
+                  {r.kind === "video" ? <details className="basis-full"><summary className="cursor-pointer text-xs text-slate-600">{r.summary ? "🔑 Key points (edit)" : "🔑 Add key points"}</summary>
+                    <textarea className="input mt-1 min-h-20 text-sm" name="summary" maxLength={3000} defaultValue={r.summary ?? ""} placeholder="The main points of this lesson, one per line. Shown under the video and in revision mode." aria-label={`Key points of ${r.title}`} /></details> : null}</form></div>
               <form action={deleteResource}><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="course_id" value={course.id} />
                 <Confirm message="Remove this resource?" className="text-sm text-red-600 underline">Remove</Confirm></form>
             </li>))}</ul> : <p className="muted p-5">No resources yet.</p>}</div>
@@ -92,6 +95,9 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
           </form>
         </div>
       </section>
+
+      <Flashcards courseId={course.id} back={`${base}/courses/${course.id}#flashcards`} modules={[...new Set([...(Array.isArray(course.syllabus) ? (course.syllabus as { title?: string }[]).map((m) => m.title ?? "") : []), ...(resources ?? []).map((r) => r.module ?? "")])].filter(Boolean)} />
+      <SkillQuestions courseId={course.id} skills={course.skills ?? []} back={`${base}/courses/${course.id}#skill-check`} />
 
       <section className="mt-10 rounded-2xl border border-red-200 bg-red-50/50 p-5">
         <h2 className="font-bold text-red-800">Delete course</h2>

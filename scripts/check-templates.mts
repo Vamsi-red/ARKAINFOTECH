@@ -193,7 +193,7 @@ eq(openUrl("staff-files", "staff/a b/1-x.pdf", "/hr/employees/1#documents"), "/o
 eq(againUrl("/payslip/1"), "/login?again=1&next=%2Fpayslip%2F1", "sign in again link");
 console.log("sensitive check ok");
 
-import { clock, hm, streaks, lastDays, byModule, accessOpen, ownPath, badges, points } from "../src/lib/lms-core.ts";
+import { clock, hm, streaks, lastDays, byModule, accessOpen, ownPath, badges, points, addDays, leitner, planPace, monthGrid, shiftMonth, skillScores, pctOf, lessonsWatchedAll } from "../src/lib/lms-core.ts";
 eq(clock(222), "3:42", "clock minutes");
 eq(clock(3723), "1:02:03", "clock hours");
 eq(hm(7800), "2h 10m", "hours and minutes");
@@ -215,4 +215,20 @@ eq(points(3, 1, [80, 50.4]), 30 + 50 + 130, "points: 10 a lesson, 50 approved wo
   const some = badges({ lessons: 12, bestStreak: 8, notes: 0, approved: 1, testsPassed: 0, perfect: 0, completed: 0, hours: 0.5 });
   eq(zero.earned === 0 && zero.next?.name === "First lesson", true, "badges: none yet, next is the first lesson");
   eq(!!some.all.find((b) => b.name === "10 lessons")?.got && !!some.all.find((b) => b.name === "7-day streak")?.got && !some.all.find((b) => b.name === "50 lessons")?.got, true, "badges: earned by count and best streak"); }
+eq(addDays("2026-12-30", 3), "2027-01-02", "addDays across a year");
+eq(JSON.stringify(leitner(null, true, "2027-01-01")), '{"box":1,"due_on":"2027-01-02"}', "new card known: box 1, tomorrow");
+eq(JSON.stringify(leitner(4, true, "2027-01-01")), '{"box":5,"due_on":"2027-01-17"}', "box 4 known: box 5, 16 days");
+eq(JSON.stringify(leitner(5, true, "2027-01-01")), '{"box":5,"due_on":"2027-01-17"}', "box 5 stays 5");
+eq(JSON.stringify(leitner(3, false, "2027-01-01")), '{"box":1,"due_on":"2027-01-01"}', "again: box 1, today");
+eq(JSON.stringify(planPace(10, "2027-01-01", "2027-01-29")), '{"perWeek":3,"weeks":4,"finish":"2027-01-29"}', "10 lessons in 4 weeks: 3 a week");
+eq(JSON.stringify(planPace(7, "2027-01-01", null)), '{"perWeek":3,"weeks":3,"finish":"2027-01-22"}', "no target: 3 a week");
+eq(planPace(5, "2027-01-01", "2026-12-01").perWeek, 3, "past target falls back to the pace");
+eq(planPace(0, "2027-01-01", null).perWeek, 0, "nothing left");
+eq(planPace(1, "2027-01-01", null).perWeek, 1, "never more a week than are left");
+{ const g = monthGrid("2027-02"); eq(g[0][0], "2027-02-01", "Feb 2027 starts on a Monday"); eq(g.length, 4, "Feb 2027 is 4 weeks"); eq(g.flat().filter(Boolean).length, 28, "28 days"); }
+{ const g = monthGrid("2027-01"); eq(g[0][4], "2027-01-01", "1 Jan 2027 is a Friday"); eq(g.flat().length % 7, 0, "whole weeks"); }
+eq(shiftMonth("2027-01", -1), "2026-12", "previous month across a year"); eq(shiftMonth("2026-12", 1), "2027-01", "next month");
+{ const r = skillScores([{ id: "a", skill: "Linux", answer: 1 }, { id: "b", skill: "Linux", answer: 0 }, { id: "c", skill: "Docker", answer: 2 }], { a: 1, b: 2, c: 2 });
+  eq(JSON.stringify(r), '{"scores":{"Linux":[1,2],"Docker":[1,1]},"right":2,"total":3}', "skill scores per skill"); eq(pctOf(r.scores.Linux), 50, "skill percent"); eq(pctOf(undefined), null, "no score"); }
+eq(lessonsWatchedAll(["a", "b"], ["b", "a", "c"]) && !lessonsWatchedAll(["a", "b"], ["a"]) && !lessonsWatchedAll([], []), true, "all lessons watched");
 console.log("lms check ok");

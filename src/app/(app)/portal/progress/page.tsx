@@ -19,13 +19,15 @@ const Bar = ({ value, cls = "bg-brand" }: { value: number; cls?: string }) => <d
 export default async function MyProgress({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const [{ profile }, sp] = await Promise.all([requireStudent("/portal/progress"), searchParams]);
   const sb = await createClient();
-  const [{ data: enrolments }, time, rule, { count: noteCount }] = await Promise.all([
+  const [{ data: enrolments }, time, rule, { count: noteCount }, { data: checks }] = await Promise.all([
     sb.from("enrolments").select("id, course_id, batch_id, certificate_code, access_until, courses(title, slug)").eq("student_id", profile.id).eq("status", "active").order("created_at", { ascending: false }),
     learningTime(sb, profile.id),
     completionRule(),
     sb.from("lesson_notes").select("id", { count: "exact", head: true }).eq("student_id", profile.id),
+    sb.from("skill_checks").select("course_id, kind, right_count, total").eq("student_id", profile.id),
   ]);
   const today = todayIST();
+  const skillPct = (course: string, kind: string) => { const c = checks?.find((x) => x.course_id === course && x.kind === kind); return c ? Math.round((c.right_count / c.total) * 100) : null; };
   const courses = await Promise.all((enrolments ?? []).map(async (e) => {
     const [{ lessons, groups }, { data: seen }, prog, { data: tests }, { data: tasks }] = await Promise.all([
       lessonsOf(sb, e.course_id, e.batch_id),
@@ -112,6 +114,8 @@ export default async function MyProgress({ searchParams }: { searchParams: Promi
                   : <p className="muted text-sm">No assignments yet.</p>}
                 {p.taken ? <p className="mt-3 text-sm">Attendance <b className="text-navy">{p.attendance}%</b> <span className="muted">({p.attended}/{p.taken} classes)</span></p> : null}</div>
             </div>
+            <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm"><a className="font-semibold text-brand-600 underline" href={`${here}/revise`}>Revise (flashcards, key points)</a>
+              {skillPct(e.course_id, "before") !== null ? <a className="text-brand-600 underline" href={`${here}/skills`}>Skill check: {skillPct(e.course_id, "before")}% at the start{skillPct(e.course_id, "after") !== null ? ` → ${skillPct(e.course_id, "after")}% at the end` : ""}</a> : null}</p>
             {board && board.of > 1 ? <details className="mt-5 rounded-xl bg-mist/60 p-4">
               <summary className="cursor-pointer text-sm"><b className="text-navy">Batch leaderboard:</b> you&apos;re #{board.rank} of {board.of} with {board.points} points</summary>
               <ol className="mt-3 divide-y divide-line text-sm">{board.top.map((r) => (

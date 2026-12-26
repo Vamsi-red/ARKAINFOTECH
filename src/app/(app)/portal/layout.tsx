@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const [{ profile }, jar] = await Promise.all([requireStudent(), cookies()]);
   const t = jar.get("theme")?.value, theme = t === "dark" || t === "auto" ? t : undefined; // set on Profile → Appearance
-  const nav: [string, string][] = [["/portal", "Dashboard"], ["/portal/courses", "My courses"], ["/portal/progress", "My progress"], ["/portal/classes", "Live classes"], ["/portal/browse", "Browse courses"], ["/portal/career", "Career"], ["/portal/payments", "Payments"], ["/portal/support", "Help & support"], ["/portal/profile", "Profile"]];
+  const nav: [string, string][] = [["/portal", "Dashboard"], ["/portal/courses", "My courses"], ["/portal/progress", "My progress"], ["/portal/plan", "My plan"], ["/portal/classes", "Live classes"], ["/portal/browse", "Browse courses"], ["/portal/career", "Career"], ["/portal/payments", "Payments"], ["/portal/support", "Help & support"], ["/portal/profile", "Profile"]];
   if (profile.role === "admin") nav.push(["/admin", "Admin dashboard"]);
   if (has(profile, "manager")) nav.push(["/manager", "Manager portal"]);
   return (

@@ -80,3 +80,50 @@ export function badges(s: BadgeStats) {
 
 // Leaderboard points in a batch: 10 per lesson watched, 50 per approved assignment, and the score % of each test (best attempt).
 export const points = (lessons: number, approved: number, testPercents: number[]) => lessons * 10 + approved * 50 + Math.round(testPercents.reduce((a, p) => a + p, 0));
+
+// Dates as YYYY-MM-DD (India days). addDays("2026-12-30", 3) = "2027-01-02".
+export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+// Flashcards (Leitner): "Got it" moves a card up a box and it comes back after 1, 2, 4, 8 or 16 days; "Again" sends it
+// back to box 1, due today (it comes round again after the other due cards).
+const GAPS = [1, 2, 4, 8, 16];
+export function leitner(box: number | null, gotIt: boolean, today: string) {
+  const next = gotIt ? Math.min(5, (box ?? 0) + 1) : 1;
+  return { box: next, due_on: gotIt ? addDays(today, GAPS[next - 1]) : today };
+}
+
+// Learning plan: lessons a week to finish the rest by the target date (at least 1 a week while any are left),
+// or, with no target, when they'd finish at `pace` lessons a week.
+export function planPace(left: number, today: string, target: string | null, pace = 3) {
+  if (left <= 0) return { perWeek: 0, weeks: 0, finish: today };
+  if (target && target > today) {
+    const weeks = Math.max(1, Math.ceil((Date.parse(target) - Date.parse(today)) / (7 * 864e5)));
+    return { perWeek: Math.ceil(left / weeks), weeks, finish: target };
+  }
+  const weeks = Math.ceil(left / pace);
+  return { perWeek: Math.min(pace, left), weeks, finish: addDays(today, weeks * 7) };
+}
+
+// A month as weeks of days (Monday first), with days of the next/previous month as null. month = "2027-01".
+export function monthGrid(month: string) {
+  const first = `${month}-01`, start = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7; // Mon = 0
+  const days = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).getUTCDate();
+  const cells: (string | null)[] = [...Array(start).fill(null), ...Array.from({ length: days }, (_, i) => addDays(first, i))];
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+}
+export const shiftMonth = (month: string, n: number) => { const d = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+
+// Skill check: right and total per skill, from the questions (with their answers) and the student's picks.
+export function skillScores(questions: { id: string; skill: string; answer: number }[], picks: Record<string, number>) {
+  const scores: Record<string, [number, number]> = {};
+  let right = 0;
+  for (const q of questions) {
+    const s = (scores[q.skill] ??= [0, 0]), ok = picks[q.id] === q.answer;
+    s[1]++; if (ok) { s[0]++; right++; }
+  }
+  return { scores, right, total: questions.length };
+}
+export const pctOf = (s: [number, number] | undefined) => (s && s[1] ? Math.round((s[0] / s[1]) * 100) : null);
+// Every lesson of the course watched (and there is at least one): opens the final skill check.
+export const lessonsWatchedAll = (keys: string[], seen: string[]) => keys.length > 0 && keys.every((k) => seen.includes(k));

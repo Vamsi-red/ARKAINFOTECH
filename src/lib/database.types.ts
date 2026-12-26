@@ -589,14 +589,14 @@ isOneToOne: true
                   ]
                 },"course_resources": {
                   Row: {
-                    "batch_id": string | null,"body": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"module": string | null,"session_id": string | null,"sort_order": number,"title": string,"url": string | null
+                    "batch_id": string | null,"body": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"module": string | null,"session_id": string | null,"sort_order": number,"summary": string | null,"title": string,"url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id"?: string | null,"body"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"session_id"?: string | null,"sort_order"?: number,"title": string,"url"?: string | null
+                    "batch_id"?: string | null,"body"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"session_id"?: string | null,"sort_order"?: number,"summary"?: string | null,"title": string,"url"?: string | null
                   }
                   Update: {
-                    "batch_id"?: string | null,"body"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"session_id"?: string | null,"sort_order"?: number,"title"?: string,"url"?: string | null
+                    "batch_id"?: string | null,"body"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"session_id"?: string | null,"sort_order"?: number,"summary"?: string | null,"title"?: string,"url"?: string | null
                   }
                   Relationships: [
                     {
@@ -855,14 +855,14 @@ isOneToOne: false
                   ]
                 },"enrolments": {
                   Row: {
-                    "access_until": string | null,"batch_id": string | null,"certificate_code": string | null,"completed_at": string | null,"course_id": string,"created_at": string,"id": string,"payment_id": string | null,"source": string,"status": string,"student_id": string
+                    "access_until": string | null,"batch_id": string | null,"certificate_code": string | null,"completed_at": string | null,"course_id": string,"created_at": string,"id": string,"payment_id": string | null,"source": string,"status": string,"student_id": string,"target_on": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_until"?: string | null,"batch_id"?: string | null,"certificate_code"?: string | null,"completed_at"?: string | null,"course_id": string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id": string
+                    "access_until"?: string | null,"batch_id"?: string | null,"certificate_code"?: string | null,"completed_at"?: string | null,"course_id": string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id": string,"target_on"?: string | null
                   }
                   Update: {
-                    "access_until"?: string | null,"batch_id"?: string | null,"certificate_code"?: string | null,"completed_at"?: string | null,"course_id"?: string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id"?: string
+                    "access_until"?: string | null,"batch_id"?: string | null,"certificate_code"?: string | null,"completed_at"?: string | null,"course_id"?: string,"created_at"?: string,"id"?: string,"payment_id"?: string | null,"source"?: string,"status"?: string,"student_id"?: string,"target_on"?: string | null
                   }
                   Relationships: [
                     {
@@ -926,6 +926,58 @@ isOneToOne: false
       columns: ["vendor_id"]
 isOneToOne: false
       referencedRelation: "vendors"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"flashcard_reviews": {
+                  Row: {
+                    "box": number,"card_id": string,"due_on": string,"reviewed_at": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "box": number,"card_id": string,"due_on": string,"reviewed_at"?: string,"student_id": string
+                  }
+                  Update: {
+                    "box"?: number,"card_id"?: string,"due_on"?: string,"reviewed_at"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "flashcard_reviews_card_id_fkey"
+      columns: ["card_id"]
+isOneToOne: false
+      referencedRelation: "flashcards"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "flashcard_reviews_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"flashcards": {
+                  Row: {
+                    "back": string,"course_id": string,"created_at": string,"created_by": string | null,"front": string,"id": string,"module": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "back": string,"course_id": string,"created_at"?: string,"created_by"?: string | null,"front": string,"id"?: string,"module"?: string | null
+                  }
+                  Update: {
+                    "back"?: string,"course_id"?: string,"created_at"?: string,"created_by"?: string | null,"front"?: string,"id"?: string,"module"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "flashcards_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "flashcards_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -2140,6 +2192,52 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"skill_checks": {
+                  Row: {
+                    "course_id": string,"id": string,"kind": string,"right_count": number,"scores": NonNullable<Json>,"student_id": string,"taken_at": string,"total": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id": string,"id"?: string,"kind": string,"right_count": number,"scores": NonNullable<Json>,"student_id": string,"taken_at"?: string,"total": number
+                  }
+                  Update: {
+                    "course_id"?: string,"id"?: string,"kind"?: string,"right_count"?: number,"scores"?: NonNullable<Json>,"student_id"?: string,"taken_at"?: string,"total"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "skill_checks_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "skill_checks_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"skill_questions": {
+                  Row: {
+                    "answer": number,"course_id": string,"created_at": string,"id": string,"options": (string)[],"prompt": string,"skill": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer": number,"course_id": string,"created_at"?: string,"id"?: string,"options": (string)[],"prompt": string,"skill": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "answer"?: number,"course_id"?: string,"created_at"?: string,"id"?: string,"options"?: (string)[],"prompt"?: string,"skill"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "skill_questions_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"staff_attendance": {
                   Row: {

@@ -61,6 +61,8 @@ export default async function Watch({ params, searchParams }: { params: Promise<
               <button className={`btn-ghost !py-1.5 text-sm ${starred.has(now.key) ? "text-amber-600" : ""}`} aria-pressed={starred.has(now.key)}>{starred.has(now.key) ? "★ Bookmarked" : "☆ Bookmark"}</button></form> : null}
           </div>
           {now.body ? <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{now.body}</p> : null}
+          {now.summary ? <div className="mt-3 rounded-xl bg-sky-50 p-4 text-sm ring-1 ring-sky-100"><p className="font-semibold text-navy">🔑 Key points</p><p className="mt-1 whitespace-pre-line text-slate-700">{now.summary}</p>
+            <a className="mt-2 inline-block text-xs font-semibold text-brand-600 underline" href={`/portal/courses/${slug}/revise`}>Revise this course</a></div> : null}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             {i > 0 ? <a className="btn-ghost" href={go(lessons[i - 1])}>← Previous</a> : <span />}
             <div className="flex flex-wrap items-center gap-3">

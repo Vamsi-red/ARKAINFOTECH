@@ -18,6 +18,7 @@ import { requestReviews } from "@/app/actions/reviews";
 import { allocateBatch } from "@/app/actions/admin";
 import { signId } from "@/lib/signed";
 import { siteUrl } from "@/lib/email";
+import Flashcards from "./Flashcards";
 
 export const metadata: Metadata = { title: "Batch" };
 const TABS = [["students", "Students & progress"], ["classes", "Classes & attendance"], ["materials", "Materials"], ["assignments", "Assignments"], ["tests", "Tests"], ["messages", "Questions & announcements"]] as const;
@@ -220,12 +221,14 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
           <label className="block"><span className="label">Title</span><input className="input" name="title" required placeholder="e.g. Week 2 recording, Sales dataset" /></label>
           <label className="block"><span className="label">Link</span><input className="input" type="url" name="url" placeholder="https://drive.google.com/… or YouTube (unlisted)" /></label>
           <label className="block"><span className="label">Or a note</span><textarea className="input min-h-20" name="body" placeholder="Text students should read" /></label>
+          <label className="block"><span className="label">Key points (optional, for videos)</span><textarea className="input min-h-16" name="summary" maxLength={3000} placeholder="The main points, one per line. Shown under the video and in revision mode." /></label>
           <label className="block"><span className="label">Module (optional)</span><input className="input" name="module" list="modules" maxLength={120} placeholder="Groups videos in the lesson list" />
             <datalist id="modules">{[...new Set((mods ?? []).map((m) => m.module))].map((m) => <option key={m} value={m!} />)}</datalist></label>
           {classes?.length ? <label className="block"><span className="label">For a class (optional)</span><select className="input" name="session_id" defaultValue=""><option value="">Not for one class</option>
             {classes.map((c) => <option key={c.id} value={c.id}>{classLabel(c)}</option>)}</select><span className="muted mt-1 block text-xs">Shown with that class on the student&apos;s Live classes page.</span></label> : null}
           <button className="btn">Add</button>
         </form>
+        <div className="xl:col-span-2"><Flashcards courseId={b.course_id} back={`${base}/batches/${id}?tab=materials#flashcards`} modules={[...new Set((mods ?? []).map((m) => m.module!))]} /></div>
       </div>
     );
   }

@@ -187,7 +187,7 @@ export async function updateResource(form: FormData) {
   await requireEditorWrite();
   const courseId = str(form, "course_id"), here = `${area(form)}/courses/${courseId}#resources`;
   const order = Number(str(form, "sort_order"));
-  const { error } = await (await createClient()).from("course_resources").update({ module: str(form, "module").slice(0, 120) || null, sort_order: Number.isInteger(order) ? order : 0 })
+  const { error } = await (await createClient()).from("course_resources").update({ module: str(form, "module").slice(0, 120) || null, sort_order: Number.isInteger(order) ? order : 0, ...(form.has("summary") ? { summary: str(form, "summary").slice(0, 3000) || null } : {}) })
     .eq("id", str(form, "id")).eq("course_id", courseId);
   back(here, error ? error.message : "Saved.", error ? "error" : "ok");
 }

@@ -19,3 +19,6 @@ export function playerFor(url: string): Player {
   } catch { /* not a URL: fall through */ }
   return { kind: "link", src: url };
 }
+
+// Plays in our own <video> (an uploaded file or a link to a video file): the only lessons that can carry our subtitles.
+export const ownPlayer = (r: { url: string | null; file_path: string | null }) => !!r.file_path || (!!r.url && playerFor(r.url).kind === "video");

@@ -9,7 +9,10 @@ import { Flash, PageTitle } from "@/components/app/ui";
 import { setTarget } from "@/app/actions/student";
 
 export const metadata: Metadata = { title: "My plan" };
-type Ev = { day: string; icon: string; text: string; href?: string };
+type Kind = "class" | "test" | "task" | "mock" | "fee" | "access" | "goal";
+type Ev = { day: string; kind: Kind; text: string; href?: string };
+const KIND: Record<Kind, [string, string]> = { class: ["Class", "bg-sky-500"], test: ["Test due", "bg-violet-500"], task: ["Assignment due", "bg-amber-500"], mock: ["Mock interview", "bg-indigo-500"], fee: ["Fee due", "bg-rose-500"], access: ["Access ends", "bg-slate-400"], goal: ["Your goal", "bg-navy"] };
+const Dot = ({ k }: { k: Kind }) => <span aria-hidden="true" className={`inline-block size-2 shrink-0 rounded-full ${KIND[k][1]}`} />;
 
 // The student's plan: for each course, a target finish date and the lessons to watch this week to get there,
 // what's due in the next two weeks, and a month calendar of classes, deadlines and the days they studied.
@@ -38,16 +41,16 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ m
     return { e, total: lessons.length, left, pace, thisWeek: mine.filter((s) => s.at.slice(0, 10) >= weekAgo).length };
   }));
   const ev: Ev[] = [
-    ...(classes ?? []).map((c) => ({ day: new Date(c.starts_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), icon: "🎥", text: `${istTime(c.starts_at)} ${c.title || "Class"}`, href: "/portal/classes" })),
-    ...(tests ?? []).map((t) => ({ day: t.due_on!, icon: "📝", text: `Test due: ${t.title}`, href: `/portal/courses/${slugOf(t.batch_id)}/tests/${t.id}` })),
-    ...(tasks ?? []).filter((a) => !done(a.id)).map((a) => ({ day: a.due_on!, icon: "📌", text: `Assignment due: ${a.title}`, href: `/portal/courses/${slugOf(a.batch_id)}#assignments` })),
-    ...(mocks ?? []).filter((m) => m.at).map((m) => ({ day: new Date(m.at!).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), icon: "🎤", text: `Mock interview ${istTime(m.at!)}: ${m.topic}`, href: "/portal/career#mock" })),
-    ...(dues ?? []).map((d) => ({ day: d.due_on, icon: "💳", text: `Fee due: ₹${(d.amount / 100).toLocaleString("en-IN")} (${d.courses?.title})`, href: "/portal/payments" })),
-    ...open.filter((e) => e.access_until).map((e) => ({ day: e.access_until!, icon: "⏳", text: `Access ends: ${e.courses?.title}`, href: `/portal/courses/${e.courses?.slug}` })),
-    ...open.filter((e) => e.target_on && !e.completed_at).map((e) => ({ day: e.target_on!, icon: "🏁", text: `Your goal: finish ${e.courses?.title}`, href: "/portal/plan" })),
+    ...(classes ?? []).map((c) => ({ day: new Date(c.starts_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind: "class" as const, text: `${istTime(c.starts_at)} ${c.title || "Class"}`, href: "/portal/classes" })),
+    ...(tests ?? []).map((t) => ({ day: t.due_on!, kind: "test" as const, text: `Test due: ${t.title}`, href: `/portal/courses/${slugOf(t.batch_id)}/tests/${t.id}` })),
+    ...(tasks ?? []).filter((a) => !done(a.id)).map((a) => ({ day: a.due_on!, kind: "task" as const, text: `Assignment due: ${a.title}`, href: `/portal/courses/${slugOf(a.batch_id)}#assignments` })),
+    ...(mocks ?? []).filter((m) => m.at).map((m) => ({ day: new Date(m.at!).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind: "mock" as const, text: `Mock interview ${istTime(m.at!)}: ${m.topic}`, href: "/portal/career#mock" })),
+    ...(dues ?? []).map((d) => ({ day: d.due_on, kind: "fee" as const, text: `Fee due: ₹${(d.amount / 100).toLocaleString("en-IN")} (${d.courses?.title})`, href: "/portal/payments" })),
+    ...open.filter((e) => e.access_until).map((e) => ({ day: e.access_until!, kind: "access" as const, text: `Access ends: ${e.courses?.title}`, href: `/portal/courses/${e.courses?.slug}` })),
+    ...open.filter((e) => e.target_on && !e.completed_at).map((e) => ({ day: e.target_on!, kind: "goal" as const, text: `Your goal: finish ${e.courses?.title}`, href: "/portal/plan" })),
   ];
   const inMonth = ev.filter((x) => x.day >= from && x.day < to).sort((a, b) => a.day.localeCompare(b.day));
-  const upcoming = ev.filter((x) => x.day >= today && x.day <= soon && x.icon !== "🎥" && x.icon !== "🏁").sort((a, b) => a.day.localeCompare(b.day));
+  const upcoming = ev.filter((x) => x.day >= today && x.day <= soon && x.kind !== "class" && x.kind !== "goal").sort((a, b) => a.day.localeCompare(b.day));
   const studied = new Set((days ?? []).map((d) => d.day)), label = new Date(`${from}T12:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
   return (
     <>
@@ -70,8 +73,8 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ m
               <button className="btn-ghost !py-2">Save</button>{e.target_on ? <button className="text-xs text-slate-500 underline" name="clear" value="1">Clear</button> : null}</form>
           </section>)) : <p className="card muted text-sm">No courses in progress. <a className="text-brand-600 underline" href="/portal/browse">Browse courses</a></p>}</div>
         <section className="card h-fit"><h2 className="font-bold text-navy">Due in the next 2 weeks</h2>
-          {upcoming.length ? <ul className="mt-2 divide-y divide-line text-sm">{upcoming.map((x, i) => <li key={i} className="flex gap-3 py-2"><span aria-hidden="true">{x.icon}</span><span className="min-w-0 flex-1">{x.href ? <a className="underline" href={x.href}>{x.text}</a> : x.text}</span><span className="shrink-0 text-slate-500">{x.day === today ? "Today" : niceDay(x.day)}</span></li>)}</ul>
-            : <p className="muted mt-2 text-sm">Nothing due. 🎉</p>}</section>
+          {upcoming.length ? <ul className="mt-2 divide-y divide-line text-sm">{upcoming.map((x, i) => <li key={i} className="flex items-center gap-3 py-2"><Dot k={x.kind} /><span className="min-w-0 flex-1">{x.href ? <a className="underline" href={x.href}>{x.text}</a> : x.text}</span><span className="shrink-0 text-slate-500">{x.day === today ? "Today" : niceDay(x.day)}</span></li>)}</ul>
+            : <p className="muted mt-2 text-sm">Nothing due.</p>}</section>
       </div>
 
       <section id="calendar" className="card mt-6 scroll-mt-6">
@@ -84,10 +87,10 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ m
           <tbody>{monthGrid(month).map((w, i) => <tr key={i}>{w.map((d, j) => { const list = d ? inMonth.filter((x) => x.day === d) : []; return (
             <td key={j} className={`h-16 border border-line p-1 align-top sm:h-24 ${d === today ? "bg-sky-50" : ""}`}>{d ? <>
               <div className="flex items-center justify-between"><span className={d === today ? "font-bold text-navy" : "text-slate-500"}>{+d.slice(8)}</span>{studied.has(d) ? <span title="You studied" aria-label="You studied" className="size-1.5 rounded-full bg-emerald-500" /> : null}</div>
-              <div className="mt-0.5 space-y-0.5">{list.slice(0, 3).map((x, k) => <p key={k} className="truncate" title={x.text}><span aria-hidden="true">{x.icon}</span><span className="hidden sm:inline"> {x.text}</span></p>)}{list.length > 3 ? <p className="text-slate-500">+{list.length - 3}</p> : null}</div></> : null}</td>); })}</tr>)}</tbody>
+              <div className="mt-0.5 space-y-0.5">{list.slice(0, 3).map((x, k) => <p key={k} className="flex items-center gap-1 truncate" title={x.text}><Dot k={x.kind} /><span className="hidden truncate sm:inline">{x.text}</span><span className="sr-only sm:hidden">{x.text}</span></p>)}{list.length > 3 ? <p className="text-slate-500">+{list.length - 3}</p> : null}</div></> : null}</td>); })}</tr>)}</tbody>
         </table>
-        <p className="muted mt-2 text-xs">🎥 class · 📝 test due · 📌 assignment due · 🎤 mock interview · 💳 fee due · ⏳ access ends · 🏁 your goal · <span className="inline-block size-1.5 rounded-full bg-emerald-500 align-middle" /> a day you studied</p>
-        {inMonth.length ? <ul className="mt-4 divide-y divide-line border-t border-line text-sm">{inMonth.map((x, i) => <li key={i} className="flex gap-3 py-2"><span className="w-20 shrink-0 text-slate-500">{niceDay(x.day)}</span><span aria-hidden="true">{x.icon}</span>{x.href ? <a className="min-w-0 underline" href={x.href}>{x.text}</a> : <span>{x.text}</span>}</li>)}</ul>
+        <p className="muted mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">{(Object.keys(KIND) as Kind[]).map((k) => <span key={k} className="flex items-center gap-1.5"><Dot k={k} />{KIND[k][0]}</span>)}<span className="flex items-center gap-1.5"><span aria-hidden="true" className="inline-block size-1.5 rounded-full bg-emerald-500" />A day you studied</span></p>
+        {inMonth.length ? <ul className="mt-4 divide-y divide-line border-t border-line text-sm">{inMonth.map((x, i) => <li key={i} className="flex gap-3 py-2"><span className="w-20 shrink-0 text-slate-500">{niceDay(x.day)}</span><span className="mt-1.5"><Dot k={x.kind} /></span>{x.href ? <a className="min-w-0 underline" href={x.href}>{x.text}</a> : <span>{x.text}</span>}</li>)}</ul>
           : <p className="muted mt-3 text-sm">Nothing this month.</p>}
       </section>
     </>

@@ -9,7 +9,8 @@ import Review, { ReviewPill } from "./Review";
 import Confirm from "@/components/app/Confirm";
 import CourseForm from "./CourseForm";
 import Uploader from "@/components/app/Uploader";
-import Flashcards, { SkillQuestions } from "./Flashcards";
+import Flashcards, { Captions, SkillQuestions } from "./Flashcards";
+import { ownPlayer } from "@/lib/video";
 
 export const metadata: Metadata = { title: "Edit course" };
 
@@ -28,6 +29,8 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
   ]);
   const taken = (b: string) => (batchEnrol ?? []).filter((e) => e.batch_id === b).length;
   if (!course) notFound();
+  const own = (resources ?? []).filter((r) => r.kind === "video" && ownPlayer(r)).map((r) => r.id);
+  const subs = new Set(own.length ? ((await sb.from("lesson_captions").select("resource_id").in("resource_id", own)).data ?? []).map((c) => c.resource_id) : []);
   const by = isAdmin && course.review_by ? (await sb.from("profiles").select("full_name").eq("id", course.review_by).maybeSingle()).data?.full_name : null;
   return (
     <>
@@ -75,8 +78,9 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
                   <input className="input !h-8 w-56 text-sm" name="module" list="modules" defaultValue={r.module ?? ""} placeholder="Module" aria-label={`Module of ${r.title}`} maxLength={120} />
                   <input className="input !h-8 w-20 text-sm" name="sort_order" type="number" defaultValue={r.sort_order} aria-label={`Order of ${r.title}`} />
                   <button className="text-xs underline">Save</button>
-                  {r.kind === "video" ? <details className="basis-full"><summary className="cursor-pointer text-xs text-slate-600">{r.summary ? "🔑 Key points (edit)" : "🔑 Add key points"}</summary>
-                    <textarea className="input mt-1 min-h-20 text-sm" name="summary" maxLength={3000} defaultValue={r.summary ?? ""} placeholder="The main points of this lesson, one per line. Shown under the video and in revision mode." aria-label={`Key points of ${r.title}`} /></details> : null}</form></div>
+                  {r.kind === "video" ? <details className="basis-full"><summary className="cursor-pointer text-xs text-slate-600">{r.summary ? "Key points (edit)" : "Add key points"}</summary>
+                    <textarea className="input mt-1 min-h-20 text-sm" name="summary" maxLength={3000} defaultValue={r.summary ?? ""} placeholder="The main points of this lesson, one per line. Shown under the video and in revision mode." aria-label={`Key points of ${r.title}`} /></details> : null}</form>
+                {own.includes(r.id) ? <Captions id={r.id} on={subs.has(r.id)} back={`${base}/courses/${course.id}#resources`} /> : null}</div>
               <form action={deleteResource}><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="course_id" value={course.id} />
                 <Confirm message="Remove this resource?" className="text-sm text-red-600 underline">Remove</Confirm></form>
             </li>))}</ul> : <p className="muted p-5">No resources yet.</p>}</div>

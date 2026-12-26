@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import Confirm from "@/components/app/Confirm";
-import { addCard, addSkillQuestion, removeCard, removeSkillQuestion } from "@/app/actions/revision";
+import { addCard, addSkillQuestion, removeCaptions, removeCard, removeSkillQuestion, setCaptions } from "@/app/actions/revision";
 
 // Flashcards for a course: on the course editor (editors, admins) and a batch's Materials tab (its trainer).
 // The page around it has already checked the person may edit the course; the actions check again.
@@ -56,5 +56,18 @@ export async function SkillQuestions({ courseId, skills, back }: { courseId: str
         </form>
       </div>
     </section>
+  );
+}
+
+// Subtitles for one video (course editor rows and a batch's materials): upload a .vtt or .srt file, replace or remove it.
+export function Captions({ id, on, back }: { id: string; on: boolean; back: string }) {
+  const hidden = <><input type="hidden" name="id" value={id} /><input type="hidden" name="back" value={back} /></>;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <span className="text-slate-600">Subtitles: {on ? <b className="text-emerald-700">on</b> : "none"}</span>
+      <form action={setCaptions} className="flex flex-wrap items-center gap-2">{hidden}
+        <input type="file" name="file" accept=".vtt,.srt" required className="max-w-56 text-xs" aria-label="Subtitle file (.vtt or .srt)" /><button className="underline">{on ? "Replace" : "Upload"}</button></form>
+      {on ? <form action={removeCaptions}>{hidden}<Confirm message="Remove the subtitles from this video?" className="text-red-600 underline">Remove subtitles</Confirm></form> : null}
+    </div>
   );
 }

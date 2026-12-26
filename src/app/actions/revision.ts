@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { has } from "@/lib/roles";
 import { todayIST } from "@/lib/enquiry-query";
-import { accessOpen, leitner, lessonsWatchedAll, skillScores } from "@/lib/lms-core";
+import { accessOpen, leitner, lessonsWatchedAll, skillScores, toVtt } from "@/lib/lms-core";
+import { ownPlayer } from "@/lib/video";
 import { lessonsOf } from "@/lib/lessons";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -98,4 +99,35 @@ export async function takeSkillCheck(form: FormData) {
   const { error } = await db.from("skill_checks").insert({ student_id: profile.id, course_id: course.id, kind, scores: r.scores, right_count: r.right, total: r.total });
   revalidatePath("/portal/progress");
   go(page, error ? (error.code === "23505" ? "You've already taken this check." : "Could not save. Please try again.") : kind === "before" ? "Saved. Come back at the end of the course to see how far you've come." : "Saved. Here's how far you've come.", error ? "error" : "ok");
+}
+
+/* ---------- subtitles ---------- */
+// Editors and admins for any video; a batch's trainer for their batch's videos. Only videos that play in our own player.
+async function captionEditor(id: string) {
+  const { user, profile } = await getSession();
+  if (!user || !profile) redirect("/login");
+  if (!isId(id)) return null;
+  const { data: r } = await createAdminClient().from("course_resources").select("kind, url, file_path, batch_id").eq("id", id).maybeSingle();
+  if (!r || r.kind !== "video" || !ownPlayer(r)) return null;
+  if (profile.role === "admin" || has(profile, "manager")) return profile;
+  const { data: ok } = r.batch_id ? await (await createClient()).rpc("trains_batch", { b: r.batch_id }) : { data: false };
+  return ok ? profile : null;
+}
+export async function setCaptions(form: FormData) {
+  const id = str(form, "id"), back = safeNext(str(form, "back"), "/"), file = form.get("file");
+  const who = await captionEditor(id);
+  if (!who) go(back, "Subtitles can't be added to this video.", "error");
+  if (!(file instanceof File) || !file.size) go(back, "Pick a .vtt or .srt file.", "error");
+  const f = file as File;
+  if (f.size > 500_000 || !/\.(vtt|srt)$/i.test(f.name)) go(back, "Subtitles must be a .vtt or .srt file under 500 KB.", "error");
+  const vtt = toVtt(await f.text());
+  if (!vtt) go(back, "That file has no subtitle timings (lines like 00:00:01,000 --> 00:00:04,000).", "error");
+  const { error } = await createAdminClient().from("lesson_captions").upsert({ resource_id: id, vtt: vtt!, updated_by: who!.id, updated_at: new Date().toISOString() });
+  go(back, error ? "Could not save. Please try again." : "Subtitles saved. They show in the player (CC button to turn them off).", error ? "error" : "ok");
+}
+export async function removeCaptions(form: FormData) {
+  const id = str(form, "id"), back = safeNext(str(form, "back"), "/");
+  if (!(await captionEditor(id))) go(back, "Subtitles can't be changed on this video.", "error");
+  await createAdminClient().from("lesson_captions").delete().eq("resource_id", id);
+  go(back, "Subtitles removed.");
 }

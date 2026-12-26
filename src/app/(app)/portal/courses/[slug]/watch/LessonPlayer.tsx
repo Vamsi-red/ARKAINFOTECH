@@ -14,8 +14,8 @@ const YT = ["https://www.youtube-nocookie.com", "https://www.youtube.com"], VIME
 // The video, plus what the page can't do on the server: start where they left off, report where they are every minute
 // (for resuming and learning time), mark the lesson watched when the video ends and count down to the next one,
 // and notes at the current second. Uploaded videos, YouTube and Vimeo report their position; other embeds just play.
-export default function LessonPlayer({ kind, src, title, start, next, track, notes, doubts, children }: {
-  kind: "iframe" | "video"; src: string; title: string; start: number; next: string | null; track: Track | null; notes: Note[]; doubts: Doubts | null;
+export default function LessonPlayer({ kind, src, captions, title, start, next, track, notes, doubts, children }: {
+  kind: "iframe" | "video"; src: string; captions?: string | null; title: string; start: number; next: string | null; track: Track | null; notes: Note[]; doubts: Doubts | null;
   children: React.ReactNode; // the lesson's title and buttons, between the video and the notes
 }) {
   const frame = useRef<HTMLIFrameElement>(null), video = useRef<HTMLVideoElement>(null);
@@ -89,7 +89,8 @@ export default function LessonPlayer({ kind, src, title, start, next, track, not
       <div className="relative overflow-hidden rounded-xl bg-navy">
         {kind === "video" ? <video ref={video} className="aspect-video w-full" src={url} controls preload="metadata" controlsList="nodownload"
             onLoadedMetadata={(e) => { const v = e.currentTarget; if (start > 3 && start < v.duration - 5) v.currentTime = start; }}
-            onTimeUpdate={(e) => at(e.currentTarget.currentTime)} onEnded={ended} />
+            onTimeUpdate={(e) => at(e.currentTarget.currentTime)} onEnded={ended}>
+            {captions ? <track kind="subtitles" src={captions} srcLang="en" label="Subtitles" default /> : null}</video>
           : <iframe ref={frame} className="aspect-video w-full" src={url} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
         {count !== null ? <div className="absolute inset-0 grid place-items-center bg-navy/90 text-center text-white" role="status">
           <div><p className="text-sm text-white/70">{track ? "✓ Marked as watched" : "Lesson finished"}</p><p className="mt-1 text-lg font-bold">Next lesson in {count}…</p>

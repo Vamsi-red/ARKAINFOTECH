@@ -108,7 +108,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
           <span>Your access runs until <b>{niceDay(enrolment.access_until)}</b>{left <= 30 ? ` (${left === 0 ? "ends today" : `${left} day${left === 1 ? "" : "s"} left`})` : ""}.</span>
           {left <= 30 && renewFor ? <RenewButton slug={course.slug} label={`${renewFor} (adds ${course.validity_months} months)`} /> : null}</div>); })() : null}
       {skillQs && !preview && !myChecks?.some((c) => c.kind === "before") ? <a href={`${here}/skills`} className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sky-50 px-4 py-3 text-sm text-navy ring-1 ring-sky-100 hover:ring-brand">
-        <span>🎯 <b>Take the {Math.max(2, Math.round((skillQs ?? 0) / 2))}-minute skill check</b> before you start, so you can see how much you learn by the end.</span><span className="font-semibold underline">Start</span></a> : null}
+        <span><b>Take the {Math.max(2, Math.round((skillQs ?? 0) / 2))}-minute skill check</b> before you start, so you can see how much you learn by the end.</span><span className="font-semibold underline">Start</span></a> : null}
       {batch ? (
         <div className="mb-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
           <section className="card">

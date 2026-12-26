@@ -489,6 +489,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"class_messages": {
+                  Row: {
+                    "author_id": string,"body": string,"created_at": string,"id": string,"session_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"body": string,"created_at"?: string,"id"?: string,"session_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"created_at"?: string,"id"?: string,"session_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "class_messages_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "class_messages_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "class_sessions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"class_sessions": {
                   Row: {
                     "batch_id": string,"cancel_reason": string | null,"cancelled_at": string | null,"created_at": string,"id": string,"meet_url": string | null,"minutes": number,"notes": string | null,"recording_url": string | null,"started_at": string | null,"starts_at": string,"title": string
@@ -1260,6 +1286,32 @@ isOneToOne: false
     },{
       foreignKeyName: "leave_requests_user_id_fkey"
       columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lesson_captions": {
+                  Row: {
+                    "resource_id": string,"updated_at": string,"updated_by": string | null,"vtt": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "resource_id": string,"updated_at"?: string,"updated_by"?: string | null,"vtt": string
+                  }
+                  Update: {
+                    "resource_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"vtt"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_captions_resource_id_fkey"
+      columns: ["resource_id"]
+isOneToOne: true
+      referencedRelation: "course_resources"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "lesson_captions_updated_by_fkey"
+      columns: ["updated_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]

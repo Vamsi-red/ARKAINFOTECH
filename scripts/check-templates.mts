@@ -193,7 +193,7 @@ eq(openUrl("staff-files", "staff/a b/1-x.pdf", "/hr/employees/1#documents"), "/o
 eq(againUrl("/payslip/1"), "/login?again=1&next=%2Fpayslip%2F1", "sign in again link");
 console.log("sensitive check ok");
 
-import { clock, hm, streaks, lastDays, byModule, accessOpen, ownPath, badges, points, addDays, leitner, planPace, monthGrid, shiftMonth, skillScores, pctOf, lessonsWatchedAll } from "../src/lib/lms-core.ts";
+import { clock, hm, streaks, lastDays, byModule, accessOpen, ownPath, badges, points, addDays, leitner, planPace, monthGrid, shiftMonth, skillScores, pctOf, lessonsWatchedAll, toVtt, classOn } from "../src/lib/lms-core.ts";
 eq(clock(222), "3:42", "clock minutes");
 eq(clock(3723), "1:02:03", "clock hours");
 eq(hm(7800), "2h 10m", "hours and minutes");
@@ -231,4 +231,9 @@ eq(shiftMonth("2027-01", -1), "2026-12", "previous month across a year"); eq(shi
 { const r = skillScores([{ id: "a", skill: "Linux", answer: 1 }, { id: "b", skill: "Linux", answer: 0 }, { id: "c", skill: "Docker", answer: 2 }], { a: 1, b: 2, c: 2 });
   eq(JSON.stringify(r), '{"scores":{"Linux":[1,2],"Docker":[1,1]},"right":2,"total":3}', "skill scores per skill"); eq(pctOf(r.scores.Linux), 50, "skill percent"); eq(pctOf(undefined), null, "no score"); }
 eq(lessonsWatchedAll(["a", "b"], ["b", "a", "c"]) && !lessonsWatchedAll(["a", "b"], ["a"]) && !lessonsWatchedAll([], []), true, "all lessons watched");
+eq(toVtt("\uFEFF1\r\n00:00:01,000 --> 00:00:04,500\r\nHello\r\n"), "WEBVTT\n\n1\n00:00:01.000 --> 00:00:04.500\nHello\n", "srt to vtt");
+eq(toVtt("WEBVTT\n\n00:01.000 --> 00:02.000\nHi"), "WEBVTT\n\n00:01.000 --> 00:02.000\nHi\n", "vtt kept");
+eq(toVtt("just some text"), null, "no timings");
+{ const s = { starts_at: "2027-01-01T10:00:00Z", minutes: 60, cancelled_at: null }, at = (iso: string) => classOn(s, Date.parse(iso));
+  eq([at("2027-01-01T09:44:00Z"), at("2027-01-01T09:46:00Z"), at("2027-01-01T11:14:00Z"), at("2027-01-01T11:16:00Z"), classOn({ ...s, cancelled_at: "x" }, Date.parse("2027-01-01T10:10:00Z"))].join(), "false,true,true,false,false", "class on window"); }
 console.log("lms check ok");

@@ -38,6 +38,7 @@ export default async function Watch({ params, searchParams }: { params: Promise<
   const url = now.file_path ? (await sb.storage.from("course-files").createSignedUrl(now.file_path, 3600)).data?.signedUrl ?? null : now.url;
   const play = url ? (now.file_path ? { kind: "video" as const, src: url } : playerFor(url)) : null;
   const safe = play && /^https:\/\//.test(play.src);
+  const subs = play?.kind === "video" && !now.key.startsWith("s-") ? (await sb.from("lesson_captions").select("resource_id").eq("resource_id", now.key).maybeSingle()).data : null;
   const go = (l: Lesson) => `/portal/courses/${slug}/watch?v=${l.key}`;
   const done = watched.has(now.key), next = lessons[i + 1], count = lessons.filter((l) => watched.has(l.key)).length;
   const t = Number(sp.t), saved = (marks ?? []).find((m) => m.lesson === now.key)?.position ?? 0;
@@ -61,7 +62,7 @@ export default async function Watch({ params, searchParams }: { params: Promise<
               <button className={`btn-ghost !py-1.5 text-sm ${starred.has(now.key) ? "text-amber-600" : ""}`} aria-pressed={starred.has(now.key)}>{starred.has(now.key) ? "★ Bookmarked" : "☆ Bookmark"}</button></form> : null}
           </div>
           {now.body ? <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{now.body}</p> : null}
-          {now.summary ? <div className="mt-3 rounded-xl bg-sky-50 p-4 text-sm ring-1 ring-sky-100"><p className="font-semibold text-navy">🔑 Key points</p><p className="mt-1 whitespace-pre-line text-slate-700">{now.summary}</p>
+          {now.summary ? <div className="mt-3 rounded-xl bg-sky-50 p-4 text-sm ring-1 ring-sky-100"><p className="font-semibold text-navy">Key points</p><p className="mt-1 whitespace-pre-line text-slate-700">{now.summary}</p>
             <a className="mt-2 inline-block text-xs font-semibold text-brand-600 underline" href={`/portal/courses/${slug}/revise`}>Revise this course</a></div> : null}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
             {i > 0 ? <a className="btn-ghost" href={go(lessons[i - 1])}>← Previous</a> : <span />}
@@ -77,7 +78,7 @@ export default async function Watch({ params, searchParams }: { params: Promise<
       <p className="mb-2">{back}</p>
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
         <section className="min-w-0">
-          {safe && play.kind !== "link" ? <LessonPlayer key={now.key} kind={play.kind} src={play.src} title={now.title} start={start} next={next ? go(next) : null}
+          {safe && play.kind !== "link" ? <LessonPlayer key={now.key} kind={play.kind} src={play.src} captions={subs ? `/api/captions/${now.key}` : null} title={now.title} start={start} next={next ? go(next) : null}
               track={enrolment ? { courseId: course.id, slug, lesson: now.key } : null} notes={notes ?? []} doubts={doubts}>{info}</LessonPlayer>
             : <><div className="grid aspect-video place-items-center rounded-xl bg-navy p-6 text-center text-white"><div><p className="font-semibold">This video plays on its own site.</p>
                 {safe ? <a className="btn mt-4 bg-white text-navy" href={play.src} target="_blank" rel="noopener">Open the video ↗</a> : <p className="mt-2 text-sm text-white/70">The link is missing. Ask your trainer to add it again.</p>}</div></div>{info}</>}

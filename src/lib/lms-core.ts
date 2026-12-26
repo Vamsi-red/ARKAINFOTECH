@@ -127,3 +127,15 @@ export function skillScores(questions: { id: string; skill: string; answer: numb
 export const pctOf = (s: [number, number] | undefined) => (s && s[1] ? Math.round((s[0] / s[1]) * 100) : null);
 // Every lesson of the course watched (and there is at least one): opens the final skill check.
 export const lessonsWatchedAll = (keys: string[], seen: string[]) => keys.length > 0 && keys.every((k) => seen.includes(k));
+
+// Subtitles: a .vtt file as it is, or an .srt file turned into one (WebVTT has a header and a dot before the
+// milliseconds). null when there are no cue timings at all.
+export function toVtt(text: string) {
+  const t = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
+  if (!t.includes("-->")) return null;
+  return `${/^WEBVTT/.test(t) ? t : `WEBVTT\n\n${t.replace(/(\d+:\d{2}:\d{2}),(\d{3})/g, "$1.$2")}`}\n`;
+}
+
+// A class is "on" from 15 minutes before it starts until 15 minutes after it ends (Join is highlighted, the chat is open).
+export const classOn = (s: { starts_at: string; minutes: number; cancelled_at: string | null }, t: number) =>
+  !s.cancelled_at && Date.parse(s.starts_at) - 15 * 6e4 <= t && t <= Date.parse(s.starts_at) + (s.minutes + 15) * 6e4;

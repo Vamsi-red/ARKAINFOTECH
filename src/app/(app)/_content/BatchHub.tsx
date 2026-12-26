@@ -10,7 +10,7 @@ import { completeEnrolments, undoCompletion } from "@/app/actions/completion";
 import { addAssignment, addMaterial, addSessions, cancelClass, deleteAssignment, deleteBatchAnnouncement, deleteMaterial, deleteSession, postBatchAnnouncement, reviewSubmission, saveAttendance, saveGroupLink, startClass, updateSession } from "@/app/actions/teaching";
 import { classMark, START_EARLY_MIN } from "@/lib/classes";
 import { TICKET_STATUS } from "@/lib/support";
-import { WORK_STATUS } from "@/lib/lms-core";
+import { WORK_STATUS, classOn } from "@/lib/lms-core";
 import { Flash, PageTitle, paise } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import { firstName, waLink, waNumber } from "@/lib/templates";
@@ -18,7 +18,9 @@ import { requestReviews } from "@/app/actions/reviews";
 import { allocateBatch } from "@/app/actions/admin";
 import { signId } from "@/lib/signed";
 import { siteUrl } from "@/lib/email";
-import Flashcards from "./Flashcards";
+import Flashcards, { Captions } from "./Flashcards";
+import ClassChat from "@/components/app/ClassChat";
+import { ownPlayer } from "@/lib/video";
 
 export const metadata: Metadata = { title: "Batch" };
 const TABS = [["students", "Students & progress"], ["classes", "Classes & attendance"], ["materials", "Materials"], ["assignments", "Assignments"], ["tests", "Tests"], ["messages", "Questions & announcements"]] as const;
@@ -127,6 +129,8 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
     const pastIds = (sessions ?? []).filter((s) => s.starts_at <= now).map((s) => s.id);
     const { data: att } = pastIds.length ? await sb.from("attendance").select("session_id, student_id, present").in("session_id", pastIds) : { data: [] };
     const upcoming = (sessions ?? []).filter((s) => s.starts_at > now), past = (sessions ?? []).filter((s) => s.starts_at <= now).reverse();
+    const { data: said } = pastIds.length ? await sb.from("class_messages").select("session_id").in("session_id", pastIds) : { data: [] };
+    const chatted = new Set((said ?? []).map((m) => m.session_id));
     const soon = new Date(Date.parse(now) + START_EARLY_MIN * 60000).toISOString();
     const Row = ({ s, isPast }: { s: NonNullable<typeof sessions>[number]; isPast: boolean }) => {
       const marks = (att ?? []).filter((a) => a.session_id === s.id);
@@ -147,6 +151,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
               {isPast && !off ? <span className={`pill ${taken ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{taken ? `${here}/${marks.length} present` : "Attendance not taken"}</span> : null}
             </div>
           </div>
+          {classOn(s, Date.parse(now)) ? <ClassChat id={s.id} live /> : isPast && chatted.has(s.id) ? <ClassChat id={s.id} live={false} /> : null}
           {isPast && !off && active.length ? (
             <details className="mt-2 rounded-lg bg-mist p-3" open={!taken && s.id === past[0]?.id}><summary className="cursor-pointer text-sm font-semibold text-navy">{taken ? "Edit attendance" : "Take attendance"}</summary>
               <form action={saveAttendance} className="mt-3">{bid}<input type="hidden" name="session_id" value={s.id} />
@@ -206,13 +211,16 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
       createAdminClient().from("course_resources").select("module").eq("course_id", b.course_id).not("module", "is", null),
       sb.from("class_sessions").select("id, starts_at, title").eq("batch_id", id).is("cancelled_at", null).order("starts_at", { ascending: false }).limit(100),
     ]);
+    const own = (mats ?? []).filter((m) => m.kind === "video" && ownPlayer(m)).map((m) => m.id);
+    const subs = new Set(own.length ? ((await sb.from("lesson_captions").select("resource_id").in("resource_id", own)).data ?? []).map((c) => c.resource_id) : []);
     const classLabel = (c: { starts_at: string; title: string | null }) => `${new Date(c.starts_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })} · ${c.title || "Class"}`;
     body = (
       <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <section className="card"><h2 className="mb-2 font-bold text-navy">This batch&apos;s materials</h2>
           <p className="muted mb-3 text-sm">Only students in this batch see these (recordings, datasets, slides). Course-wide materials are on the course page{isAdmin ? <> (<a className="underline" href={`/admin/courses/${b.course_id}#resources`}>edit</a>)</> : null}.</p>
           {mats?.length ? <ul className="divide-y divide-line">{mats.map((m) => (
-            <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><div><p className="font-semibold">{m.kind === "video" ? "▶ " : m.kind === "note" ? "📝 " : "🔗 "}{m.title}{m.session_id ? <span className="font-normal text-slate-500"> · for {(() => { const c = classes?.find((x) => x.id === m.session_id); return c ? classLabel(c) : "a class"; })()}</span> : null}</p>{m.url ? <a className="break-all text-xs text-brand-600 underline" href={m.url} target="_blank" rel="noopener">{m.url}</a> : <p className="muted text-xs">{m.body?.slice(0, 120)}</p>}</div>
+            <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><div><p className="font-semibold">{m.kind === "video" ? "▶ " : m.kind === "note" ? "📝 " : "🔗 "}{m.title}{m.session_id ? <span className="font-normal text-slate-500"> · for {(() => { const c = classes?.find((x) => x.id === m.session_id); return c ? classLabel(c) : "a class"; })()}</span> : null}</p>{m.url ? <a className="break-all text-xs text-brand-600 underline" href={m.url} target="_blank" rel="noopener">{m.url}</a> : <p className="muted text-xs">{m.body?.slice(0, 120)}</p>}
+              {own.includes(m.id) ? <Captions id={m.id} on={subs.has(m.id)} back={`${base}/batches/${id}?tab=materials`} /> : null}</div>
               <form action={deleteMaterial}>{bid}<input type="hidden" name="id" value={m.id} /><Confirm message="Remove this material?" className="text-xs text-red-600 underline">Remove</Confirm></form></li>
           ))}</ul> : <p className="muted">Nothing yet.</p>}
         </section>

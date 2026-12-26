@@ -66,7 +66,7 @@ export default async function Revise({ params, searchParams }: { params: Promise
                 {sp.m ? <input type="hidden" name="m" value={sp.m} /> : null}{all ? <input type="hidden" name="all" value="1" /> : null}<button className={`${cls} w-full`}>{l}</button></form>))}</div>
             <p className="muted mt-3 text-xs">Got it: it comes back in a few days, then less often. Again: you&apos;ll see it again in this session.</p></details>
         </div>)
-      : <div className="card mx-auto max-w-xl text-center"><p className="text-3xl">🎉</p><p className="mt-2 font-bold text-navy">All caught up</p>
+      : <div className="card mx-auto max-w-xl text-center"><p className="font-bold text-navy">All caught up</p>
           <p className="muted mt-1 text-sm">{nextDue ? `The next cards are due on ${niceDay(nextDue)}.` : "Nothing due."}</p>
           <p className="mt-4 flex flex-wrap justify-center gap-3"><a className="btn-ghost" href={link({ ...(sp.m ? { m: sp.m } : {}), all: "1" })}>Practise all cards anyway</a><a className="btn-ghost" href={`${here}?tab=points`}>Read the key points</a></p></div>}
   </>);

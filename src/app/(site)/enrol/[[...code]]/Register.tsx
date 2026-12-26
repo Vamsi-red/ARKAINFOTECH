@@ -109,7 +109,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
           <label>Mobile number *<span className="reg-phone"><b>+91</b><input data-clarity-mask="true" name="phone" type="tel" inputMode="numeric" required maxLength={14} autoComplete="tel-national" placeholder="10-digit mobile" defaultValue={v.phone.replace(/^\+?91\s*/, "")} /></span></label>
           {state && !state.ok ? <p className="form-msg err-msg reg-full" role="alert">{state.error}</p> : null}
           <div className="reg-full"><Turnstile reset={state} /></div>
-          <div className="reg-nav reg-full"><span className="muted">🔒 Secure, encrypted checkout by Razorpay</span>
+          <div className="reg-nav reg-full"><span className="muted">Secure, encrypted checkout by Razorpay</span>
             <button className="btn" disabled={pending}>{pending ? "Checking…" : "Continue →"}</button></div>
         </form>
       ) : null}
@@ -177,7 +177,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
 
       {step === 3 && receipt ? (
         <div className="reg-card reg-receipt">
-          <div className="reg-head reg-full"><div><h2>Payment successful 🎉</h2><p className="muted">Receipt ARKA-{receipt.receiptNo} · {new Date(receipt.paidAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}</p></div><em className="paid">{receipt.part ? "Part paid" : "Paid"}</em></div>
+          <div className="reg-head reg-full"><div><h2>Payment successful</h2><p className="muted">Receipt ARKA-{receipt.receiptNo} · {new Date(receipt.paidAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })}</p></div><em className="paid">{receipt.part ? "Part paid" : "Paid"}</em></div>
           <div className="reg-full reg-sum">
             <p><span>Student</span><span>{receipt.name}</span></p>
             <p><span>Email / mobile</span><span>{receipt.email} · {receipt.phone}</span></p>

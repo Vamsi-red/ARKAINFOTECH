@@ -84,9 +84,9 @@ export default async function HrReport({ month, base, csv }: { month?: string; b
               <td>{p.lastReview ? <>{p.lastReview.rating}/5 <span className="muted text-xs">{p.lastReview.period}</span></> : "-"}</td>
               <td>{p.avgRating != null ? <span title={RATINGS[Math.round(p.avgRating)]}>{p.avgRating.toFixed(1)} <span className="muted text-xs">({p.reviews})</span></span> : "-"}</td>
               <td>{p.sales ? <>{paise(p.sales.collected)}{p.sales.target ? <span className="muted text-xs"> · {pct(p.sales.collected, p.sales.target)} of target</span> : null}</> : ""}</td>
-              <td className="text-xs">{p.plan ? <Status s="follow_up" label="On a plan" /> : null}{p.kudos ? <span title="Recognition in the last 12 months"> 🎉 {p.kudos}</span> : null}</td></tr>))}</tbody></table>
+              <td className="text-xs">{p.plan ? <Status s="follow_up" label="On a plan" /> : null}{p.kudos ? <span title="Recognition in the last 12 months"> Recognised ×{p.kudos}</span> : null}</td></tr>))}</tbody></table>
         {!people.length ? <p className="muted p-5">No team members yet.</p> : null}
-        <p className="muted px-5 pb-4 pt-2 text-xs">Attendance for {monthLabel(m)} as in HR; reviews are the manager&apos;s ratings (1 to 5); sales is collected against the month&apos;s target. 🎉 = recognition in the last 12 months.</p>
+        <p className="muted px-5 pb-4 pt-2 text-xs">Attendance for {monthLabel(m)} as in HR; reviews are the manager&apos;s ratings (1 to 5); sales is collected against the month&apos;s target. Recognised = times recognised in the last 12 months.</p>
       </section>
     </>
   );

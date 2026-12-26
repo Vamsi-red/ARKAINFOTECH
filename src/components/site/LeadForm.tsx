@@ -16,7 +16,7 @@ export default function LeadForm({ courseId, hasSample }: { courseId: string; ha
       <div className="form-msg ok-msg" role="status">
         <b>Thank you! Your brochure is ready.</b>
         <p style={{ margin: "12px 0" }}>{state.syllabus.startsWith("/brochure/")
-          ? <a className="btn" href={state.syllabus} download data-track="file_download" data-track-file_name="brochure.pdf" data-track-course_interest={courseId}>⬇ Download the brochure</a>
+          ? <a className="btn" href={state.syllabus} download data-track="file_download" data-track-file_name="brochure.pdf" data-track-course_interest={courseId}>Download the brochure</a>
           : <a className="btn" href={state.syllabus} target="_blank" rel="noopener" data-track="file_download" data-track-file_name="syllabus" data-track-course_interest={courseId}>Open the syllabus</a>}</p>
         {state.sample ? <p><a href={state.sample} target="_blank" rel="noopener" data-track="sample_lesson_click" data-track-course_interest={courseId}>Watch the free sample lesson</a></p> : null}
         We&apos;ve also emailed you a copy. Our team will call you to answer any questions.

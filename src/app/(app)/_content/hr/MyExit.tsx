@@ -32,9 +32,9 @@ export default async function MyExit({ me, notice, flash }: { me: string; notice
         <div><h2 className="font-bold text-navy">Serving notice</h2>
           <p className="mt-1 text-sm">Your last working day is <b>{niceDay(r.last_day!)}</b>{left! > 0 ? ` (${left} day${left === 1 ? "" : "s"} to go)` : left === 0 ? " (today)" : ""}.{r.note ? ` HR: “${r.note}”` : ""}</p></div>
         <ul className="space-y-1 text-sm">
-          <li>{r.handover_done ? "✅" : "⬜"} Handover{to ? ` to ${to.full_name || to.email}` : ""}</li>
-          <li>{r.assets_returned ? "✅" : "⬜"} Return company things{r.assets ? `: ${r.assets}` : ""}</li>
-          <li>{r.settled_on ? "✅" : "⬜"} Final settlement{r.settled_on ? ` on ${niceDay(r.settled_on)}` : ", worked out by HR"}</li>
+          <li>{r.handover_done ? "✓" : "○"} Handover{to ? ` to ${to.full_name || to.email}` : ""}</li>
+          <li>{r.assets_returned ? "✓" : "○"} Return company things{r.assets ? `: ${r.assets}` : ""}</li>
+          <li>{r.settled_on ? "✓" : "○"} Final settlement{r.settled_on ? ` on ${niceDay(r.settled_on)}` : ", worked out by HR"}</li>
         </ul>
         <form action={myExit} className="space-y-2 border-t border-line pt-3"><input type="hidden" name="part" value="handover" />
           <label className="block"><span className="label">Handover notes</span><textarea className="input min-h-24" name="handover_notes" maxLength={3000} defaultValue={r.handover_notes ?? ""} placeholder="Work in progress, where files are, who to contact for what. No passwords. HR passes these on to whoever takes over." /></label>

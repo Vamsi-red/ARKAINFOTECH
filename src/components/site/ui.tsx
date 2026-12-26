@@ -1,5 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
 
+// A star for ratings (drawn, so it looks the same everywhere). Sized by font-size unless a class sets it.
+export const Star = ({ className = "" }: { className?: string }) => (
+  <svg viewBox="0 0 20 20" width="1em" height="1em" fill="currentColor" aria-hidden="true" className={`inline-block ${className}`}><path d="M10 1.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L10 14.9l-5.2 2.7 1-5.8L1.5 7.7l5.9-.9z" /></svg>
+);
+
 // Small shared bits for the public site (same markup as the original static templates).
 export const acc = (v: string) => ({ "--acc": v }) as CSSProperties;
 export const U = (src: string | null | undefined, w: number) =>

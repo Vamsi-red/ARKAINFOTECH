@@ -27,7 +27,7 @@ export default function PushToggle({ vapid }: { vapid: string }) {
   if (state === "blocked") return <p className="muted text-xs">Notifications are blocked for this site. Allow them in your browser&apos;s site settings to turn them on.</p>;
   return (
     <button type="button" onClick={toggle} disabled={busy} className={state === "on" ? "btn-ghost !py-2 text-sm" : "btn !py-2 text-sm"}>
-      {busy ? "One moment…" : state === "on" ? "🔔 Notifications on this device: turn off" : "🔔 Get notifications on this device"}
+      {busy ? "One moment…" : state === "on" ? "Notifications on this device: turn off" : "Get notifications on this device"}
     </button>
   );
 }

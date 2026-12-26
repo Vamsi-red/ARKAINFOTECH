@@ -160,7 +160,7 @@ export default async function AdminHome() {
             <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
               <div><a className="font-semibold text-navy hover:underline" href={`/admin/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {e.phone}</p></div>
               <span className="pill shrink-0 bg-red-50 text-red-700">{e.next_follow_up ?? "waiting 24h+"}</span></li>))}</ul>
-            : <p className="muted px-5 pb-5 pt-2">Nothing due. Every lead has been followed up 🎉</p>}
+            : <p className="muted px-5 pb-5 pt-2">Nothing due. Every lead has been followed up.</p>}
         </section>
         <section className="card overflow-x-auto"><h2 className="mb-3 font-bold text-navy">Leads by source <span className="font-normal text-slate-500">(last 90 days)</span></h2>
           {sources.length ? <table className="table"><thead><tr><th>Source</th><th>Leads</th><th>Became students</th><th>Conversion</th></tr></thead>

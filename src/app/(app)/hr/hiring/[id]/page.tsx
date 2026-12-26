@@ -76,7 +76,7 @@ export default async function Candidate({ params, searchParams }: { params: Prom
           <li key={i.id} className="py-3 text-sm">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div><p className="font-semibold">{i.round} · {when(i.at)} · {MODES[i.mode as keyof typeof MODES]}</p><p className="text-slate-500">with {name(i.interviewer_id)}</p>
-                {i.feedback ? <p className="mt-1 text-slate-700">“{i.feedback}”{i.rating ? <span className="text-amber-600"> · {"★".repeat(i.rating)}</span> : null}</p> : null}</div>
+                {i.feedback ? <p className="mt-1 text-slate-700">“{i.feedback}”{i.rating ? <span className="text-amber-600"> · {i.rating}/5</span> : null}</p> : null}</div>
               <div className="flex items-center gap-3"><Status s={RESULTS[i.result][1]} label={RESULTS[i.result][0]} />
                 <form action={removeInterview}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="candidate_id" value={c.id} /><Confirm message="Remove this interview?" className="text-xs text-red-600 underline">Remove</Confirm></form></div>
             </div>

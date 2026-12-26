@@ -11,7 +11,7 @@ import { addAssignment, addMaterial, addSessions, cancelClass, deleteAssignment,
 import { classMark, START_EARLY_MIN } from "@/lib/classes";
 import { TICKET_STATUS } from "@/lib/support";
 import { WORK_STATUS, classOn } from "@/lib/lms-core";
-import { Flash, PageTitle, paise } from "@/components/app/ui";
+import { Flash, KindTag, PageTitle, paise } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import { firstName, waLink, waNumber } from "@/lib/templates";
 import { requestReviews } from "@/app/actions/reviews";
@@ -78,7 +78,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
                   {isAdmin ? <td className="whitespace-nowrap">{due(r.student_id) > 0 ? <span className="text-xs font-semibold text-amber-700">{paise(due(r.student_id))} due</span> : <span className="text-xs text-emerald-700">Paid</span>}</td> : null}
                   <td>{r.status === "active" ? (() => {
                     const rv = (reviewed ?? []).find((x) => x.student_id === r.student_id);
-                    return rv ? <p className="mb-1 text-xs text-amber-600">Reviewed {"★".repeat(rv.rating ?? 0)}</p>
+                    return rv ? <p className="mb-1 text-xs text-amber-600">Reviewed {rv.rating ? `${rv.rating}/5` : ""}</p>
                       : r.profiles?.phone ? <a className="mb-1 block text-xs text-brand-600 underline" target="_blank" rel="noopener" href={waLink(r.profiles.phone, `Hi ${firstName(r.profiles.full_name)}, could you take 2 minutes to review your ${b.courses?.title} course? It really helps the next student: ${reviewLink(r.id)}`)}>Ask for a review</a> : null;
                   })() : null}{r.status !== "active" ? "Access removed" : r.completed_at ? <a className="pill bg-emerald-50 text-emerald-700" href={`/certificate/${r.certificate_code}`} target="_blank" rel="noopener">Certificate ✓</a>
                     : p?.eligible ? <span className="pill bg-amber-50 text-amber-800">Eligible</span> : <span className="pill bg-mist text-navy">Learning</span>}</td>
@@ -219,7 +219,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
         <section className="card"><h2 className="mb-2 font-bold text-navy">This batch&apos;s materials</h2>
           <p className="muted mb-3 text-sm">Only students in this batch see these (recordings, datasets, slides). Course-wide materials are on the course page{isAdmin ? <> (<a className="underline" href={`/admin/courses/${b.course_id}#resources`}>edit</a>)</> : null}.</p>
           {mats?.length ? <ul className="divide-y divide-line">{mats.map((m) => (
-            <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><div><p className="font-semibold">{m.kind === "video" ? "▶ " : m.kind === "note" ? "📝 " : "🔗 "}{m.title}{m.session_id ? <span className="font-normal text-slate-500"> · for {(() => { const c = classes?.find((x) => x.id === m.session_id); return c ? classLabel(c) : "a class"; })()}</span> : null}</p>{m.url ? <a className="break-all text-xs text-brand-600 underline" href={m.url} target="_blank" rel="noopener">{m.url}</a> : <p className="muted text-xs">{m.body?.slice(0, 120)}</p>}
+            <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><div><p className="font-semibold"><KindTag kind={m.kind} />{m.title}{m.session_id ? <span className="font-normal text-slate-500"> · for {(() => { const c = classes?.find((x) => x.id === m.session_id); return c ? classLabel(c) : "a class"; })()}</span> : null}</p>{m.url ? <a className="break-all text-xs text-brand-600 underline" href={m.url} target="_blank" rel="noopener">{m.url}</a> : <p className="muted text-xs">{m.body?.slice(0, 120)}</p>}
               {own.includes(m.id) ? <Captions id={m.id} on={subs.has(m.id)} back={`${base}/batches/${id}?tab=materials`} /> : null}</div>
               <form action={deleteMaterial}>{bid}<input type="hidden" name="id" value={m.id} /><Confirm message="Remove this material?" className="text-xs text-red-600 underline">Remove</Confirm></form></li>
           ))}</ul> : <p className="muted">Nothing yet.</p>}
@@ -263,7 +263,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
                       {s ? <span className={`pill ${WORK_STATUS[s.status]?.cls}`}>{WORK_STATUS[s.status]?.label}</span> : <span className="pill bg-mist text-slate-500">Not started</span>}</div>
                     {s ? <>
                       {s.url ? <a className="mt-1 block break-all text-brand-600 underline" href={s.url} target="_blank" rel="noopener">{s.url}</a> : null}
-                      {s.file_path ? <a className="mt-1 block text-brand-600 underline" href={fileLinks.find((f) => f.path === s.file_path)?.signedUrl ?? undefined} target="_blank" rel="noopener">📎 {s.file_path.split("/").at(-1)!.replace(/^\d+-/, "")}</a> : null}
+                      {s.file_path ? <a className="mt-1 block text-brand-600 underline" href={fileLinks.find((f) => f.path === s.file_path)?.signedUrl ?? undefined} target="_blank" rel="noopener">{s.file_path.split("/").at(-1)!.replace(/^\d+-/, "")}</a> : null}
                       {s.note ? <p className="muted">“{s.note}”</p> : null}
                       <form action={reviewSubmission} className="mt-2 grid gap-2 sm:grid-cols-[1fr_6rem_auto_auto_auto]">{bid}<input type="hidden" name="id" value={s.id} />
                         <input className="input !h-9" name="feedback" defaultValue={s.feedback ?? ""} placeholder="Feedback for the student" aria-label="Feedback" />

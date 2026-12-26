@@ -62,7 +62,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const certs = (enrolments ?? []).filter((e) => e.certificate_code && e.courses);
   return (
     <>
-      <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"} 👋`} sub="Your learning at a glance." />
+      <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"}`} sub="Your learning at a glance." />
       <Flash ok={sp.welcome ? "Your account is ready. Pick a course to get started." : sp.ok} />
       {next ? (
         <a href={nextCourse ? `/portal/courses/${nextCourse.slug}` : "/portal/courses"} className="card mb-6 flex flex-wrap items-center justify-between gap-3 bg-navy text-white">
@@ -80,14 +80,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0"><p className="text-lg font-bold text-navy">{recent[0].title}</p>
                 <p className="muted text-sm">{(enrolments ?? []).find((e) => e.course_id === recent[0].course_id)?.courses?.title}{recent[0].position > 3 ? ` · stopped at ${clock(recent[0].position)}` : ""}</p></div>
-              <a className="btn" href={watchHref(recent[0])}>Continue ▶</a></div>
+              <a className="btn" href={watchHref(recent[0])}>Continue →</a></div>
             {recent.length > 1 ? <><p className="label mt-4">Recently watched</p>
               <ul className="divide-y divide-line text-sm">{recent.slice(1).map((r) => <li key={r.lesson} className="flex justify-between gap-3 py-2"><a className="min-w-0 truncate text-navy hover:underline" href={watchHref(r)}>{r.title}</a><span className="shrink-0 text-xs text-slate-500">{when(r.at)}</span></li>)}</ul></> : null}
           </section> : <section className="card"><p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Start learning</p>
             <p className="mt-1 text-sm text-slate-600">Open a course and press <b>Watch lessons</b>. We&apos;ll remember where you stop, so you can carry on from here.</p></section>}
           <a href="/portal/progress" className="card block transition hover:ring-brand">
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Your week</p>
-            <p className="mt-1 text-lg font-bold text-navy">{hm(time.weekTotal)} learning{time.current ? <span className="ml-2 text-base">🔥 {time.current}-day streak</span> : null}</p>
+            <p className="mt-1 text-lg font-bold text-navy">{hm(time.weekTotal)} learning{time.current ? <span className="ml-2 text-base">{time.current}-day streak</span> : null}</p>
             <div className="mt-3 flex h-16 items-end gap-1.5" aria-hidden="true">{time.week.map((d) => <span key={d.day} className="flex-1 rounded-t bg-brand/80" style={{ height: `${Math.max(4, Math.round((d.seconds / Math.max(...time.week.map((w) => w.seconds), 1)) * 100))}%`, opacity: d.seconds ? 1 : 0.25 }} />)}</div>
             <p className="muted mt-2 text-xs">{time.current ? "Watch a lesson each day to keep it going." : "Watch a lesson today to start a streak."} See your progress →</p>
           </a>
@@ -131,7 +131,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               {e.courses.image_url ? <img src={e.courses.image_url.replace(/w=\d+/, "w=300")} alt="" className="h-20 w-24 shrink-0 rounded-lg object-cover" /> : null}
               <div className="min-w-0 flex-1"><p className="font-semibold text-navy">{e.courses.title}</p>
                 <p className="muted mt-1">{e.batches ? e.batches.name : "We'll add you to a batch soon"}</p>
-                {e.access_until ? (accessOpen(e.access_until, today) ? <p className="muted text-xs">Access until {niceDay(e.access_until)}</p> : <p className="mt-1 text-sm font-semibold text-amber-700">⏳ Access ended · Renew →</p>) : null}
+                {e.access_until ? (accessOpen(e.access_until, today) ? <p className="muted text-xs">Access until {niceDay(e.access_until)}</p> : <p className="mt-1 text-sm font-semibold text-amber-700">Access ended · Renew →</p>) : null}
                 {!accessOpen(e.access_until, today) ? null : p ? <div className="mt-2"><div className="flex justify-between text-xs text-slate-600"><span>Progress</span><span>{p.completion}%</span></div>
                   <div className="mt-1 h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-brand" style={{ width: `${p.completion}%` }} /></div>
                   <p className="muted mt-1 text-xs">Attendance {p.attendance ?? "-"}{p.attendance == null ? "" : "%"} · {p.approved} of {p.total} assignments approved{(() => { const x = testAvg.get(e.batch_id!); return x?.taken ? ` · tests avg ${x.avg}%` : ""; })()}</p></div>
@@ -140,7 +140,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       ) : locked.length ? null : <div className="mb-10"><Empty>You are not enrolled in any course yet. <a className="font-semibold text-brand-600 underline" href="/portal/browse">Browse courses</a></Empty></div>}
 
-      {certs.length ? <section className="card mb-10"><h2 className="mb-3 font-bold text-navy">🎓 Certificates</h2>
+      {certs.length ? <section className="card mb-10"><h2 className="mb-3 font-bold text-navy">Certificates</h2>
         <ul className="divide-y divide-line">{certs.map((e) => <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"><span className="font-semibold text-navy">{e.courses!.title}</span>
           <a className="text-brand-600 underline" href={`/certificate/${e.certificate_code}`} target="_blank" rel="noopener">View &amp; share</a></li>)}</ul></section> : null}
 

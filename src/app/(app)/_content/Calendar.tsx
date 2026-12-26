@@ -42,8 +42,8 @@ export async function Calendar({ searchParams, base }: { searchParams: Promise<{
             {cells.map((d, i) => d ? (
               <div key={d} className={`min-h-24 rounded-lg p-1.5 ring-1 ring-line ${d === today ? "bg-brand/5 ring-brand" : "bg-white"}`}>
                 <p className={`mb-1 font-semibold ${d === today ? "text-brand-600" : "text-slate-500"}`}>{Number(d.slice(8))}</p>
-                {(batches ?? []).filter((b) => b.starts_on === d).map((b) => <a key={`s${b.id}`} href={batchLink(b.id)} className="mb-1 block truncate rounded bg-emerald-50 px-1 py-0.5 font-semibold text-emerald-800" title={`${b.courses?.title} · ${b.name} starts`}>▶ {b.courses?.title} · {b.name}</a>)}
-                {(batches ?? []).filter((b) => b.ends_on === d).map((b) => <a key={`e${b.id}`} href={batchLink(b.id)} className="mb-1 block truncate rounded bg-slate-100 px-1 py-0.5 text-slate-600" title={`${b.name} ends`}>■ ends: {b.name}</a>)}
+                {(batches ?? []).filter((b) => b.starts_on === d).map((b) => <a key={`s${b.id}`} href={batchLink(b.id)} className="mb-1 block truncate rounded bg-emerald-50 px-1 py-0.5 font-semibold text-emerald-800" title={`${b.courses?.title} · ${b.name} starts`}>Starts: {b.courses?.title} · {b.name}</a>)}
+                {(batches ?? []).filter((b) => b.ends_on === d).map((b) => <a key={`e${b.id}`} href={batchLink(b.id)} className="mb-1 block truncate rounded bg-slate-100 px-1 py-0.5 text-slate-600" title={`${b.name} ends`}>Ends: {b.name}</a>)}
                 {(sessions ?? []).filter((s) => istDay(s.starts_at) === d).map((s, j) => <a key={j} href={batchLink(s.batch_id)} className="mb-0.5 block truncate rounded bg-mist px-1 py-0.5 text-navy" title={`${s.batches?.courses?.title} · ${s.batches?.name}${s.title ? ` · ${s.title}` : ""}`}>{time(s.starts_at)} {s.batches?.courses?.title}</a>)}
               </div>
             ) : <div key={`x${i}`} />)}

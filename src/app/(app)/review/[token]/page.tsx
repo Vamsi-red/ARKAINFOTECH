@@ -24,7 +24,7 @@ export default async function Review({ params, searchParams }: { params: Promise
       <img src="/assets/arka-logo.png" alt="ARKA" className="mb-6 h-8 w-auto" />
       {done ? (
         <div className="card text-center">
-          <p className="text-4xl">🙏</p><h1 className="h1 mt-2">Thank you!</h1>
+          <h1 className="h1">Thank you!</h1>
           <p className="muted mt-2">Your review helps the next student decide. The Arka team will look at it shortly.</p>
           {done >= 4 && contact.google_review_url ? (
             <div className="mt-6 rounded-xl bg-mist p-5"><p className="font-semibold text-navy">Would you post it on Google too?</p>

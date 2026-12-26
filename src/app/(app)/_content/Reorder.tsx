@@ -11,7 +11,7 @@ export default function Reorder({ table, base, items, title = "Order on the webs
     <form action={reorderRows} className="card mb-6">
       <input type="hidden" name="base" value={base} /><input type="hidden" name="table" value={table} />
       <div className="mb-2 flex items-center justify-between gap-3"><h2 className="font-bold text-navy">{title}</h2><button className="btn">Save order</button></div>
-      <p className="muted mb-2 text-xs">Drag ⠿ or use ▲▼, then save.</p>
+      <p className="muted mb-2 text-xs">Drag ⠿ or use ↑ ↓, then save.</p>
       <Sortable name="ids" compact items={items.map((i) => ({ key: i.id, node: <p className="text-sm"><b className="text-navy">{i.label}</b>{i.sub ? <span className="text-slate-500"> · {i.sub}</span> : null}</p> }))} />
     </form>
   );

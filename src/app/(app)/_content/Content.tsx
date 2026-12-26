@@ -54,7 +54,7 @@ export async function Content({ searchParams, base, only, page }: { searchParams
                       {d.fields.map((f) => <label key={f.name} className="block"><span className="label">{f.label}</span><Input f={f} name={`${i}.${f.name}`} value={row[f.name] ?? ""} /></label>)}
                       {i < rows.length - 2 ? <label className="flex items-center gap-1 self-end text-xs text-red-600"><input type="checkbox" name={`${i}.__delete`} /> remove</label> : <span className="self-end text-xs text-slate-400">new</span>}
                     </div>) }))} />
-                  <p className="muted mt-2">Fill an empty row to add an item. Drag ⠿ or use ▲▼ to change the order. Save, and two fresh empty rows appear.</p>
+                  <p className="muted mt-2">Fill an empty row to add an item. Drag ⠿ or use ↑ ↓ to change the order. Save, and two fresh empty rows appear.</p>
                 </>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">{d.fields.map((f) => (

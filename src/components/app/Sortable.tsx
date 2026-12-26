@@ -21,8 +21,8 @@ export default function Sortable({ name, items, compact }: { name: string; items
             <span className="flex shrink-0 flex-col items-center pt-1 text-slate-400">
               <span draggable onDragStart={(e) => { setDrag(k); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => setDrag(null)}
                 className="cursor-grab select-none px-1 text-lg leading-none active:cursor-grabbing" title="Drag to reorder" aria-hidden>⠿</span>
-              <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} className="p-1.5 text-sm disabled:opacity-30" aria-label="Move up">▲</button>
-              <button type="button" onClick={() => move(i, i + 1)} disabled={i === order.length - 1} className="p-1.5 text-sm disabled:opacity-30" aria-label="Move down">▼</button>
+              <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} className="p-1.5 text-sm disabled:opacity-30" aria-label="Move up">↑</button>
+              <button type="button" onClick={() => move(i, i + 1)} disabled={i === order.length - 1} className="p-1.5 text-sm disabled:opacity-30" aria-label="Move down">↓</button>
             </span>
             <div className="min-w-0 flex-1">{byKey.get(k)}</div>
           </li>

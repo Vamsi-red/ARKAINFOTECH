@@ -30,7 +30,7 @@ export default async function NextLead({ searchParams }: { searchParams: Promise
   if (next) redirect(`/sales/enquiries/${next.id}`);
   return (
     <>
-      <PageTitle title="All caught up 🎉" sub="No leads need a call right now. Leads you called in the last 2 hours come back later." />
+      <PageTitle title="All caught up" sub="No leads need a call right now. Leads you called in the last 2 hours come back later." />
       <div className="card flex flex-wrap gap-3"><a className="btn" href="/sales/enquiries?owner=none&view=list">Pick up unassigned leads</a><a className="btn-ghost" href="/sales/add">Add a lead</a><a className="btn-ghost" href="/sales/collections">Chase collections</a></div>
     </>
   );

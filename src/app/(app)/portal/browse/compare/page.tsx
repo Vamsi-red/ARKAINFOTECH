@@ -22,7 +22,7 @@ export default async function Compare({ searchParams }: { searchParams: Promise<
     sb.from("testimonials").select("course_id, rating").in("course_id", ids).eq("published", true).not("rating", "is", null),
     sb.from("enrolments").select("course_id").eq("student_id", profile.id).eq("status", "active"),
   ]);
-  const rating = (id: string) => { const r = (reviews ?? []).filter((x) => x.course_id === id); return r.length ? `${(r.reduce((a, x) => a + (x.rating ?? 0), 0) / r.length).toFixed(1)} ★ (${r.length} review${r.length === 1 ? "" : "s"})` : "No reviews yet"; };
+  const rating = (id: string) => { const r = (reviews ?? []).filter((x) => x.course_id === id); return r.length ? `${(r.reduce((a, x) => a + (x.rating ?? 0), 0) / r.length).toFixed(1)}/5 (${r.length} review${r.length === 1 ? "" : "s"})` : "No reviews yet"; };
   const rows: [string, (c: Course) => ReactNode][] = [
     ["Track", (c) => tracks.find((t) => t.slug === c.track)?.name ?? "-"],
     ["Mode", (c) => c.mode],

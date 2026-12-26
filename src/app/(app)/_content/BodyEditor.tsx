@@ -12,10 +12,10 @@ const TOOLS: Fmt[] = [
   { label: "H3", title: "Small heading", line: "### " },
   { label: "B", title: "Bold (Ctrl+B)", wrap: ["**", "**"], key: "b" },
   { label: "I", title: "Italic (Ctrl+I)", wrap: ["*", "*"], key: "i" },
-  { label: "🔗", title: "Link (Ctrl+K)", wrap: ["[", "](https://)"], key: "k" },
+  { label: "Link", title: "Link (Ctrl+K)", wrap: ["[", "](https://)"], key: "k" },
   { label: "•", title: "Bullet list", line: "- " },
   { label: "1.", title: "Numbered list", line: "1. " },
-  { label: "❝", title: "Quote", line: "> " },
+  { label: "Quote", title: "Quote", line: "> " },
   { label: "</>", title: "Code", wrap: ["`", "`"] },
 ];
 
@@ -72,7 +72,7 @@ export default function BodyEditor({ defaultValue }: { defaultValue: string }) {
         <div className={tab === "preview" ? "hidden xl:block" : ""}>
           <div className="flex flex-wrap items-center gap-0.5 rounded-t-lg border border-b-0 border-line bg-mist p-1" role="toolbar" aria-label="Formatting">
             {TOOLS.map((t) => <button key={t.label} type="button" title={t.title} aria-label={t.title} onClick={() => apply(t)} className={btn}>{t.label}</button>)}
-            <label className={`${btn} cursor-pointer`} title="Insert image">🖼<input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { upload([...(e.target.files ?? [])]); e.target.value = ""; }} /></label>
+            <label className={`${btn} cursor-pointer`} title="Insert image">Image<input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { upload([...(e.target.files ?? [])]); e.target.value = ""; }} /></label>
           </div>
           <textarea ref={ta} name="body" value={body} onChange={(e) => setBody(e.target.value)} aria-label="Article body"
             onKeyDown={(e) => { const t = (e.metaKey || e.ctrlKey) && TOOLS.find((x) => x.key === e.key.toLowerCase()); if (t) { e.preventDefault(); apply(t); } }}

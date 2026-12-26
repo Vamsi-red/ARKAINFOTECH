@@ -59,7 +59,7 @@ export default async function Watch({ params, searchParams }: { params: Promise<
               <p className="muted text-sm">{now.module ? `${now.module} · ` : ""}{now.starts_at ? `Class on ${day(now.starts_at)} · ` : ""}Lesson {i + 1} of {lessons.length}
                 {start > 3 && safe && play.kind !== "link" ? <> · Resumed at {clock(start)} (<a className="underline" href={`${go(now)}&t=0`}>start over</a>)</> : null}</p></div>
             {enrolment ? <form action={bookmarkLesson}>{hidden({ on: starred.has(now.key) ? "0" : "1" })}
-              <button className={`btn-ghost !py-1.5 text-sm ${starred.has(now.key) ? "text-amber-600" : ""}`} aria-pressed={starred.has(now.key)}>{starred.has(now.key) ? "★ Bookmarked" : "☆ Bookmark"}</button></form> : null}
+              <button className={`btn-ghost !py-1.5 text-sm ${starred.has(now.key) ? "text-amber-600" : ""}`} aria-pressed={starred.has(now.key)}>{starred.has(now.key) ? "Bookmarked" : "Bookmark"}</button></form> : null}
           </div>
           {now.body ? <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{now.body}</p> : null}
           {now.summary ? <div className="mt-3 rounded-xl bg-sky-50 p-4 text-sm ring-1 ring-sky-100"><p className="font-semibold text-navy">Key points</p><p className="mt-1 whitespace-pre-line text-slate-700">{now.summary}</p>
@@ -89,11 +89,11 @@ export default async function Watch({ params, searchParams }: { params: Promise<
               <ol>{g.lessons.map((l) => { const n = lessons.indexOf(l); return (
                 <li key={l.key}><a href={go(l)} aria-current={n === i ? "true" : undefined}
                   className={`flex gap-3 px-4 py-2.5 text-sm ${n === i ? "bg-mist font-semibold text-navy" : "text-slate-700 hover:bg-mist"}`}>
-                  <span className={`w-5 shrink-0 text-right ${watched.has(l.key) && n !== i ? "text-emerald-600" : "text-slate-400"}`} aria-label={watched.has(l.key) ? "watched" : undefined}>{n === i ? "▶" : watched.has(l.key) ? "✓" : n + 1}</span>
+                  <span className={`w-5 shrink-0 text-right ${watched.has(l.key) && n !== i ? "text-emerald-600" : "text-slate-400"}`} aria-label={watched.has(l.key) ? "watched" : undefined}>{n === i ? "→" : watched.has(l.key) ? "✓" : n + 1}</span>
                   <span className="min-w-0 flex-1"><span className="block">{l.title}</span>{l.starts_at ? <span className="block text-xs text-slate-500">Class on {day(l.starts_at)}</span> : null}</span>
-                  {starred.has(l.key) ? <span className="text-amber-500" aria-label="bookmarked">★</span> : null}</a></li>); })}</ol>
+                  {starred.has(l.key) ? <span className="text-xs text-amber-500" title="Bookmarked" aria-label="bookmarked">●</span> : null}</a></li>); })}</ol>
               {(quizzes ?? []).filter((q) => q.module === g.name || (groups.length === 1 && !groups.some((x) => x.name === q.module))).map((q) => (
-                <a key={q.id} href={`/portal/courses/${slug}/tests/${q.id}`} className="flex gap-3 px-4 py-2 text-sm font-semibold text-brand-600 hover:bg-mist"><span className="w-5 shrink-0 text-right" aria-hidden="true">📝</span>Module quiz: {q.title}</a>))}</div>))}</div>
+                <a key={q.id} href={`/portal/courses/${slug}/tests/${q.id}`} className="flex gap-3 px-4 py-2 text-sm font-semibold text-brand-600 hover:bg-mist"><span className="w-5 shrink-0" aria-hidden="true" />Module quiz: {q.title}</a>))}</div>))}</div>
         </nav>
       </div>
     </>

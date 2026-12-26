@@ -97,7 +97,7 @@ async function Career({ id, joined }: { id: string; joined: string | null }) {
           </ol>
           {!changes.length && !joined ? <p className="muted text-sm">No changes yet.</p> : null}
           {kudos?.length ? <><h3 className="mt-4 text-sm font-semibold text-slate-600">Recognition</h3>
-            <ul className="mt-1 space-y-1 text-sm">{kudos.map((k) => <li key={k.id}>🎉 <b>{k.title}</b>{k.note ? ` · ${k.note}` : ""} <span className="text-xs text-slate-500">· {when(k.created_at)}</span></li>)}</ul></> : null}
+            <ul className="mt-1 space-y-1 text-sm">{kudos.map((k) => <li key={k.id}><b>{k.title}</b>{k.note ? ` · ${k.note}` : ""} <span className="text-xs text-slate-500">· {when(k.created_at)}</span></li>)}</ul></> : null}
           {plans?.length ? <><h3 className="mt-4 text-sm font-semibold text-slate-600">Improvement plans</h3>
             <ul className="mt-1 space-y-1 text-sm">{plans.map((p) => <li key={p.id}>{niceDay(p.starts_on)} to {niceDay(p.ends_on)} <Status s={PLAN_STATUS[p.status][1]} label={PLAN_STATUS[p.status][0]} />{p.outcome ? ` · ${p.outcome}` : ""}</li>)}</ul></> : null}
         </div>

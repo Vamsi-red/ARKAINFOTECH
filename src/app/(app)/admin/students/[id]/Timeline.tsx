@@ -50,7 +50,7 @@ export default async function Timeline({ id, joined }: { id: string; joined: str
     ev.push({ at: d.created_at, text: `Uploaded ${doc(d.kind)}` });
     if (d.verified_at) ev.push({ at: d.verified_at, text: `${doc(d.kind)} verified` });
   }
-  for (const r of reviews ?? []) ev.push({ at: r.created_at, text: `Reviewed ${r.courses?.title ?? "a course"} ${"★".repeat(r.rating ?? 0)}` });
+  for (const r of reviews ?? []) ev.push({ at: r.created_at, text: `Reviewed ${r.courses?.title ?? "a course"}${r.rating ? ` (${r.rating}/5)` : ""}` });
   ev.sort((a, b) => +new Date(b.at) - +new Date(a.at));
   return (
     <section id="timeline" className="card mt-6 scroll-mt-6"><h2 className="mb-3 font-bold text-navy">Timeline</h2>

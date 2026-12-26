@@ -24,6 +24,9 @@ export const Stat = ({ label, value, hint }: { label: string; value: ReactNode; 
   <div className="card"><p className="label">{label}</p><p className="text-3xl font-bold tracking-tight text-navy">{value}</p>{hint ? <p className="muted mt-1">{hint}</p> : null}</div>
 );
 
+// What kind of material a course resource is, as a small label before its title.
+const KINDS: Record<string, string> = { video: "Video", link: "Link", file: "File", note: "Note" };
+export const KindTag = ({ kind }: { kind: string }) => <span className="mr-1.5 rounded bg-mist px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-slate-500">{KINDS[kind] ?? kind}</span>;
 export const Empty = ({ children }: { children: ReactNode }) => <div className="card text-center text-sm text-slate-500">{children}</div>;
 
 export const Flash = ({ ok, error }: { ok?: string; error?: string }) =>

@@ -1,6 +1,6 @@
 import { getContent, waHello, waLink } from "@/lib/content";
 import { getCourses, getPlacements, getTestimonials, getTracks, inr, type Trainer } from "@/lib/catalog";
-import { U, WaBtn, initials } from "./ui";
+import { Star, U, WaBtn, initials } from "./ui";
 import EnquiryForm from "./EnquiryForm";
 import { allUpcomingBatches } from "@/lib/sales";
 
@@ -14,7 +14,7 @@ export async function Testimonials({ title = "What our students say" }: { title?
         <button className="arrow next" aria-label="Next"><svg><use href="#arr" /></svg></button></div></div>
       <div className="rail">{quotes.map((q) => (
         <article className="quote" key={q.id}><svg><use href="#q" /></svg><blockquote>“{q.quote}”</blockquote>
-          {q.rating ? <p className="stars" aria-label={`${q.rating} out of 5`}>{"★".repeat(q.rating)}{"☆".repeat(5 - q.rating)}</p> : null}
+          {q.rating ? <p className="stars" aria-label={`${q.rating} out of 5`}>{[1, 2, 3, 4, 5].map((n) => <Star key={n} className={n <= q.rating! ? "" : "opacity-25"} />)}</p> : null}
           <footer><div><b>{q.name}</b>{q.role}{q.verified ? <span className="verified">✓ Verified student{q.batch_label ? ` · ${q.batch_label}` : ""}</span> : null}</div><span className="av" aria-hidden="true">{initials(q.name)}</span></footer></article>
       ))}</div></div></section>
   );

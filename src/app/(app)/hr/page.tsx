@@ -92,7 +92,7 @@ export default async function HrHome() {
               : <p className="muted mt-1 text-sm">No one.</p>}</div>
           <div><h2 className="font-bold text-navy">Birthdays <span className="font-normal text-slate-500">(next 30 days)</span></h2>
             {birthdays.length ? <ul className="mt-1 space-y-1 text-sm">{birthdays.map((p) => <li key={p.id} className="flex justify-between gap-2"><span>{p.full_name || p.email}</span>
-              <span className={p.in === 0 ? "font-semibold text-emerald-700" : "text-slate-500"}>{p.in === 0 ? "Today 🎂" : niceDay(addDays(today, p.in))}</span></li>)}</ul>
+              <span className={p.in === 0 ? "font-semibold text-emerald-700" : "text-slate-500"}>{p.in === 0 ? "Today" : niceDay(addDays(today, p.in))}</span></li>)}</ul>
               : <p className="muted mt-1 text-sm">None coming up.</p>}
             {noDob ? <p className="muted mt-1 text-xs">{noDob} {noDob === 1 ? "person hasn't" : "people haven't"} added a date of birth (My HR → My profile, or their page under Employees).</p> : null}</div>
         </section>

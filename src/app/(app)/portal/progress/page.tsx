@@ -63,7 +63,7 @@ export default async function MyProgress({ searchParams }: { searchParams: Promi
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Learning time" value={hm(time.total)} hint="Time on lessons, in all" />
         <Stat label="This week" value={hm(time.weekTotal)} hint="Last 7 days" />
-        <Stat label="Streak" value={time.current ? `🔥 ${time.current} day${time.current === 1 ? "" : "s"}` : "0 days"} hint={`Best: ${time.best} day${time.best === 1 ? "" : "s"}`} />
+        <Stat label="Streak" value={time.current ? `${time.current} day${time.current === 1 ? "" : "s"}` : "0 days"} hint={`Best: ${time.best} day${time.best === 1 ? "" : "s"}`} />
         <Stat label="Lessons watched" value={courses.reduce((a, c) => a + c.lessons.filter((l) => c.watched.has(l.key)).length, 0)} hint={`of ${courses.reduce((a, c) => a + c.lessons.length, 0)}`} />
       </div>
       <section className="card mb-6"><h2 className="mb-3 font-bold text-navy">This week</h2>
@@ -75,10 +75,10 @@ export default async function MyProgress({ searchParams }: { searchParams: Promi
         <p className="muted mt-2 text-xs">Counted while a lesson is open on your screen.</p>
       </section>
       <section id="badges" className="card mb-6 scroll-mt-6"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-bold text-navy">Badges <span className="font-normal text-slate-500">({won.earned} of {won.all.length})</span></h2>
-          {won.next ? <p className="text-sm text-slate-600">Next: <b>{won.next.icon} {won.next.name}</b> · {won.next.how} ({won.next.have}/{won.next.need})</p> : <p className="text-sm font-semibold text-emerald-700">All earned 🎉</p>}</div>
+          {won.next ? <p className="text-sm text-slate-600">Next: <b>{won.next.name}</b> · {won.next.how} ({won.next.have}/{won.next.need})</p> : <p className="text-sm font-semibold text-emerald-700">All earned</p>}</div>
         <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{won.all.map((b) => (
           <li key={b.name} className={`flex items-center gap-3 rounded-xl p-3 ring-1 ${b.got ? "bg-amber-50 ring-amber-200" : "ring-line"}`} title={b.how}>
-            <span className={`text-2xl ${b.got ? "" : "opacity-30 grayscale"}`} aria-hidden="true">{b.icon}</span>
+            <span className={`grid size-10 shrink-0 place-items-center rounded-full text-xs font-bold ${b.got ? "bg-amber-400 text-white" : "bg-slate-100 text-slate-400"}`} aria-hidden="true">{b.mark}</span>
             <span className="min-w-0"><span className={`block text-sm font-semibold ${b.got ? "text-navy" : "text-slate-500"}`}>{b.name}</span>
               <span className="block text-xs text-slate-500">{b.got ? "Earned" : `${b.how} · ${b.have}/${b.need}`}</span></span></li>))}</ul>
       </section>
@@ -95,7 +95,7 @@ export default async function MyProgress({ searchParams }: { searchParams: Promi
                 : nextTest ? <a className="text-brand-600 underline" href={`${here}/tests/${nextTest.id}`}>take the test “{nextTest.title}”</a>
                 : nextTask ? <a className="text-brand-600 underline" href={`${here}#assignments`}>{status.get(nextTask.id) === "changes" ? "improve and resubmit" : status.has(nextTask.id) ? "wait for review of" : "submit"} “{nextTask.title}”</a>
                 : e.certificate_code ? <a className="text-brand-600 underline" href={`/certificate/${e.certificate_code}`}>share your certificate</a>
-                : !e.batch_id ? "we'll add you to a batch soon; classes and lessons show here then." : "you're all caught up 🎉"}</p>
+                : !e.batch_id ? "we'll add you to a batch soon; classes and lessons show here then." : "you're all caught up."}</p>
             <div className="mt-4 grid gap-6 lg:grid-cols-3">
               <div><h3 className="label">Lessons by module</h3>
                 {groups.length ? <ul className="space-y-2.5 text-sm">{groups.map((g) => { const n = g.lessons.filter((l) => watched.has(l.key)).length, quiz = tests.filter((t) => t.module && (t.module === g.name || (groups.length === 1 && !groups.some((x) => x.name === t.module)))); return (

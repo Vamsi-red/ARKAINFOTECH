@@ -116,7 +116,7 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
             <div><button className="btn">Give recognition</button></div>
           </form>
           {kudos?.length ? <ul className="mt-3 divide-y divide-line text-sm">{kudos.map((k) => (
-            <li key={k.id} className="flex items-start justify-between gap-2 py-2"><span>🎉 <b>{name(k.user_id)}</b> · {k.title}{k.note ? <span className="text-slate-500"> · {k.note}</span> : null}<span className="muted block text-xs">{when(k.created_at)}</span></span>
+            <li key={k.id} className="flex items-start justify-between gap-2 py-2"><span><b>{name(k.user_id)}</b> · {k.title}{k.note ? <span className="text-slate-500"> · {k.note}</span> : null}<span className="muted block text-xs">{when(k.created_at)}</span></span>
               <form action={removeRecognition}><input type="hidden" name="id" value={k.id} /><Confirm message="Remove this recognition?" className="text-xs text-red-600 underline">Remove</Confirm></form></li>))}</ul> : null}
         </section>
       </div>

@@ -29,7 +29,7 @@ export async function Testimonials({ searchParams, base }: { searchParams: Promi
             <form action={saveTestimonial} className="grid gap-3 sm:grid-cols-2"><input type="hidden" name="base" value={base} />
               {t ? <input type="hidden" name="id" value={t.id} /> : null}
               <p className="font-semibold text-navy sm:col-span-2">{t ? t.name : "Add a testimonial"}
-                {t?.rating ? <span className="ml-2 text-amber-500">{"★".repeat(t.rating)}</span> : null}
+                {t?.rating ? <span className="ml-2 text-amber-600">{t.rating}/5</span> : null}
                 {t?.verified ? <span className="pill ml-2 bg-emerald-50 text-xs text-emerald-700">Verified student{t.batch_label ? ` · ${t.batch_label}` : ""}</span> : null}
                 {t?.source === "request" && !t.published ? <span className="pill ml-2 bg-amber-50 text-xs text-amber-800">New, not published</span> : null}
                 {t?.source === "request" && !t.consent ? <span className="mt-1 block text-xs font-normal text-red-600">The student did not agree to public display: keep this private.</span> : null}</p>

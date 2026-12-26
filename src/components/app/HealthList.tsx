@@ -2,7 +2,7 @@ import type { Issue } from "@/lib/content-health";
 
 // Content health checklist, grouped, each line links to the fix.
 export default function HealthList({ issues, limit = 50 }: { issues: Issue[]; limit?: number }) {
-  if (!issues.length) return <p className="muted">Everything looks complete 🎉</p>;
+  if (!issues.length) return <p className="muted">Everything looks complete.</p>;
   const groups = [...new Set(issues.map((i) => i.group))];
   let left = limit;
   return (

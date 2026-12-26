@@ -65,20 +65,20 @@ export default function OfferPopup({ offer, courses, whatsapp }: { offer: Offer;
       <div className="offer" role="dialog" aria-modal="true" aria-labelledby="offer-title">
         <button type="button" className="offer-x" aria-label="Close offer" onClick={close}>✕</button>
         <div className="offer-top">
-          {offer.eyebrow ? <p className="offer-eyebrow">✦ {offer.eyebrow} ✦</p> : null}
+          {offer.eyebrow ? <p className="offer-eyebrow">{offer.eyebrow}</p> : null}
           <h2 id="offer-title">{offer.title}</h2>
           {offer.subtitle ? <p className="offer-sub">{offer.subtitle}</p> : null}
           {code || ends ? (
             <div className="offer-meta">
-              {code ? <span className="offer-code">🏷 {state?.ok ? code : "Code revealed after you claim"}</span> : null}
-              {ends ? <span>⏱ Ends in {left(ends - now)}</span> : null}
+              {code ? <span className="offer-code">{state?.ok ? code : "Code revealed after you claim"}</span> : null}
+              {ends ? <span>Ends in {left(ends - now)}</span> : null}
             </div>
           ) : null}
         </div>
         <div className="offer-body">
           {state?.ok ? (
             <div className="offer-done" role="status">
-              <p className="offer-done-h">You&apos;re in, {state.name?.split(" ")[0]}! 🎉</p>
+              <p className="offer-done-h">You&apos;re in, {state.name?.split(" ")[0]}!</p>
               {code ? (
                 <>
                   <p>Use this code at checkout:</p>
@@ -105,7 +105,7 @@ export default function OfferPopup({ offer, courses, whatsapp }: { offer: Offer;
               {state && !state.ok ? <p className="offer-err" role="alert">{state.error}</p> : null}
               <Turnstile reset={state} />
               <button className="btn offer-cta" disabled={pending}>{pending ? "Claiming…" : offer.button || "Claim the offer"}</button>
-              <p className="offer-privacy">🔒 We only use your details to contact you about Arka courses. No spam.</p>
+              <p className="offer-privacy">We only use your details to contact you about Arka courses. No spam.</p>
             </form>
           )}
         </div>

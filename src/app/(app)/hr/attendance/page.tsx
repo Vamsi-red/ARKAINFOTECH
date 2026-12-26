@@ -51,7 +51,7 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
           return <tr key={p.id}>
             <td><Link href={`/hr/employees/${p.id}`} className="font-semibold text-navy hover:underline">{p.full_name || p.email}</Link><p className="muted text-xs">{p.employee_code}</p></td>
             <td><span className={`pill ${TONE[st] ?? "bg-slate-100 text-slate-600"}`}>{st}</span>{r?.wfh ? <p className="mt-1 text-xs text-slate-500">from home</p> : null}{r?.note ? <p className="mt-1 text-xs text-slate-500">“{r.note}”</p> : null}</td>
-            <td>{istTime(r?.check_in ?? null)}{r?.check_in_distance != null ? <p className="text-xs text-slate-500" title="How far from the office they checked in">📍 {distance(r.check_in_distance)}</p> : null}</td>
+            <td>{istTime(r?.check_in ?? null)}{r?.check_in_distance != null ? <p className="text-xs text-slate-500" title="How far from the office they checked in">{distance(r.check_in_distance)} away</p> : null}</td>
             <td>{istTime(r?.check_out ?? null)}{r && isEarly(r.check_out, s) && !leave?.some((x) => x.user_id === p.id && x.half_day) ? <span className="ml-1 rounded-full bg-amber-50 px-1.5 text-xs text-amber-800">early</span> : null}</td>
             <td>{r?.break_start ? <span className="text-xs text-sky-700">on a break</span> : r?.break_minutes ? `${r.break_minutes} min` : "-"}</td><td>{r ? fmtHours(workedHours(r)) : "-"}</td>
             <td><details><summary className="cursor-pointer text-sm text-brand-600 underline">Edit</summary>

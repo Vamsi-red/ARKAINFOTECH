@@ -7,7 +7,7 @@ export default function BrochureButton({ courseId, courseTitle, hasSample, class
   const dlg = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <button type="button" className={className} onClick={() => dlg.current?.showModal()}>⬇ Download brochure</button>
+      <button type="button" className={className} onClick={() => dlg.current?.showModal()}>Download brochure</button>
       <dialog ref={dlg} className="brochure-dlg" aria-label={`${courseTitle} brochure`} onClick={(e) => { if (e.target === dlg.current) dlg.current?.close(); }}>
         <div className="brochure-box">
           <button type="button" className="brochure-x" aria-label="Close" onClick={() => dlg.current?.close()}>✕</button>

@@ -56,7 +56,7 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
   const log = (e.notes ?? "").split("\n").filter(Boolean);
   return (
     <>
-      <PageTitle title={e.name} sub={<><a className="underline" href={`${base}/enquiries`}>← All leads</a> · {leadNo(e.lead_no)} · received {when(e.created_at)} · <Status s={e.status} label={stageLabel(e.status, e.owner_id)} />{e.priority === "high" && isOpen(e.status) ? <span className="pill ml-2 bg-red-50 text-red-700">High priority</span> : null}{e.hot && !["enrolled", "closed"].includes(e.status) ? <span className="pill ml-2 bg-orange-50 text-orange-700">🔥 Hot: opened checkout</span> : null}{!e.hot && !["enrolled", "closed"].includes(e.status) ? <span className={`pill ml-2 ${SCORE_TONE[score.label]}`} title={`Lead score ${score.points}`}>{score.label}</span> : null}</>}>
+      <PageTitle title={e.name} sub={<><a className="underline" href={`${base}/enquiries`}>← All leads</a> · {leadNo(e.lead_no)} · received {when(e.created_at)} · <Status s={e.status} label={stageLabel(e.status, e.owner_id)} />{e.priority === "high" && isOpen(e.status) ? <span className="pill ml-2 bg-red-50 text-red-700">High priority</span> : null}{e.hot && !["enrolled", "closed"].includes(e.status) ? <span className="pill ml-2 bg-orange-50 text-orange-700">Hot: opened checkout</span> : null}{!e.hot && !["enrolled", "closed"].includes(e.status) ? <span className={`pill ml-2 ${SCORE_TONE[score.label]}`} title={`Lead score ${score.points}`}>{score.label}</span> : null}</>}>
         <a className="btn-ghost" href={`tel:${e.phone}`}>Call {e.phone}</a>
         {base === "/sales" ? <a className="btn" href={`/sales/next?skip=${e.id}`}>Next lead →</a> : null}
       </PageTitle>

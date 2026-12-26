@@ -77,7 +77,7 @@ const nameIn = (t: string) => {
 };
 const KEY = "arka_name"; // ponytail: the visitor's first name stays in their own browser only, never sent anywhere
 const noop = () => () => {};
-const hello = (n: string) => `Hello ${n}! 👋 I'm Arka Bot. Ask me anything about our courses, fees, batches or placements.`;
+const hello = (n: string) => `Hello ${n}! I'm Arka Bot. Ask me anything about our courses, fees, batches or placements.`;
 
 function Robot() {
   return (
@@ -101,7 +101,7 @@ export default function AskArka({ kb, name: signedIn }: { kb: Kb; name: string }
   const name = signedIn || typed || saved;
   const known = signedIn || (!typed && saved); // known before this chat: greet by name, else ask for it
   const [later, setMsgs] = useState<Msg[]>([]);
-  const msgs: Msg[] = [{ from: "bot", text: known ? hello(known) : "Hello! 👋 I'm Arka Bot. What's your name?" }, ...later];
+  const msgs: Msg[] = [{ from: "bot", text: known ? hello(known) : "Hello! I'm Arka Bot. What's your name?" }, ...later];
   const [q, setQ] = useState("");
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [later, open]);
@@ -123,11 +123,11 @@ export default function AskArka({ kb, name: signedIn }: { kb: Kb; name: string }
   return (
     <>
       <button className="ask-fab" onClick={() => toggle(!open)} aria-expanded={open} aria-controls="ask-arka" aria-label={open ? "Close Arka Bot" : "Ask Arka Bot"}>
-        <Robot />{open ? null : <span className="ask-hi" aria-hidden="true">Hello {name || "there"}! 👋</span>}
+        <Robot />{open ? null : <span className="ask-hi" aria-hidden="true">Hello {name || "there"}!</span>}
       </button>
       {open ? (
         <section id="ask-arka" className="ask-box" role="dialog" aria-label="Arka Bot helper">
-          <header><b>🤖 Arka Bot</b><span>{name ? `Hi ${name}, instant answers from our website` : "Instant answers from our website"}</span><button onClick={() => toggle(false)} aria-label="Close helper">✕</button></header>
+          <header><b>Arka Bot</b><span>{name ? `Hi ${name}, instant answers from our website` : "Instant answers from our website"}</span><button onClick={() => toggle(false)} aria-label="Close helper">✕</button></header>
           <div className="ask-log" aria-live="polite">
             {msgs.map((m, i) => (
               <div key={i} className={`ask-msg ${m.from}`}><p>{m.text}</p>
@@ -138,7 +138,7 @@ export default function AskArka({ kb, name: signedIn }: { kb: Kb; name: string }
           <div className="ask-chips">{chips.map((c) => <button key={c} onClick={() => ask(c, true)}>{c}</button>)}</div>
           <form onSubmit={(e) => { e.preventDefault(); ask(q); }}>
             <input data-clarity-mask="true" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type your question…" aria-label="Your question" maxLength={300} />
-            <button aria-label="Send">➤</button>
+            <button aria-label="Send">→</button>
           </form>
         </section>
       ) : null}

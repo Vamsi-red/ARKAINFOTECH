@@ -64,7 +64,7 @@ export default async function Collections({ searchParams }: { searchParams: Prom
             })}</ul></section>
         );
       })}
-      {!dues?.length ? <p className="card muted text-center">No balances due. 🎉</p> : null}
+      {!dues?.length ? <p className="card muted text-center">No balances due.</p> : null}
       {logs?.length ? <section className="card p-0"><h2 className="px-5 pt-5 font-bold text-navy">Payments you logged</h2>
         <ul className="mt-2 divide-y divide-line text-sm">{logs.map((l) => <li key={l.id} className="flex justify-between gap-3 px-5 py-2.5"><span>{who(l.student_id)?.full_name ?? "Student"} · {paise(l.amount)} · {l.method}</span>
           <span className={l.status === "confirmed" ? "text-emerald-700" : l.status === "rejected" ? "text-red-600" : "text-amber-700"}>{l.status === "pending" ? "Waiting for admin" : l.status} · {when(l.created_at)}</span></li>)}</ul></section> : null}

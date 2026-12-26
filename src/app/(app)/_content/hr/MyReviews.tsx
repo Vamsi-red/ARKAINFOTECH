@@ -5,7 +5,7 @@ import type { Database } from "@/lib/database.types";
 import { Flash, Status } from "@/components/app/ui";
 
 type Review = Database["public"]["Tables"]["reviews"]["Row"];
-const Stars = ({ n }: { n: number | null }) => (n ? <span className="font-semibold text-amber-600"><span aria-hidden>{"★".repeat(n)}<span className="text-slate-300">{"★".repeat(5 - n)}</span></span> <span className="text-xs font-normal text-slate-500">{n}/5 · {RATINGS[n].slice(4)}</span></span> : null);
+const Stars = ({ n }: { n: number | null }) => (n ? <span className="font-semibold text-amber-600">{n}/5 <span className="text-xs font-normal text-slate-500">{RATINGS[n].slice(4)}</span></span> : null);
 const RatingSelect = ({ name }: { name: string }) => (
   <select className="input" name={name} required defaultValue=""><option value="" disabled>Choose…</option>{RATINGS.slice(1).map((r, i) => <option key={r} value={i + 1}>{r}</option>)}</select>);
 
@@ -73,7 +73,7 @@ export default async function MyReviews({ me, here, sp }: { me: string; here: st
       <section id="reviews" className="card mt-6 scroll-mt-6">
         <h2 className="font-bold text-navy">Reviews and recognition</h2>
         {flash("reviews")}
-        {kudos?.length ? <ul className="mt-3 flex flex-wrap gap-2">{kudos.map((k) => <li key={k.id} className="rounded-xl bg-amber-50 px-3 py-2 text-sm" title={k.note ?? ""}>🎉 <b>{k.title}</b>{k.note ? <span className="text-slate-600"> · {k.note}</span> : null}</li>)}</ul> : null}
+        {kudos?.length ? <ul className="mt-3 flex flex-wrap gap-2">{kudos.map((k) => <li key={k.id} className="rounded-xl bg-amber-50 px-3 py-2 text-sm" title={k.note ?? ""}><b>{k.title}</b>{k.note ? <span className="text-slate-600"> · {k.note}</span> : null}</li>)}</ul> : null}
         {(plans ?? []).filter((p) => p.status === "open" || p.status === "extended").map((p) => (
           <div key={p.id} className="mt-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-sm">
             <p className="font-semibold text-navy">Improvement plan · {niceDay(p.starts_on)} to {niceDay(p.ends_on)} <Status s={PLAN_STATUS[p.status][1]} label={PLAN_STATUS[p.status][0]} /></p>

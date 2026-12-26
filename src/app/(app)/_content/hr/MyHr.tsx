@@ -43,7 +43,7 @@ export default async function MyHr({ sp }: { sp: { ok?: string; error?: string; 
       <PageTitle title="My HR" sub={`Check in when you start and check out when you leave. Leave goes to ${approver ? `${approver} (your manager), then HR` : "HR"} for approval.`} />
       {sp.claim || sp.s ? null : <Flash ok={sp.ok} error={sp.error} />}
       {news?.length ? <section id="announcements" className="mb-6 space-y-2 scroll-mt-6">{news.map((a) => (
-        <div key={a.id} className="rounded-2xl border border-brand-100 bg-brand-50/60 p-4"><p className="font-semibold text-navy">📣 {a.title}</p><p className="mt-1 whitespace-pre-line text-sm text-slate-700">{a.body}</p>
+        <div key={a.id} className="rounded-2xl border border-brand-100 bg-brand-50/60 p-4"><p className="font-semibold text-navy">{a.title}</p><p className="mt-1 whitespace-pre-line text-sm text-slate-700">{a.body}</p>
           <p className="muted mt-1 text-xs">From HR · {niceDay(a.created_at.slice(0, 10))}</p></div>))}</section> : null}
 
       <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">

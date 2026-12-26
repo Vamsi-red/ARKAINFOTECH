@@ -279,7 +279,7 @@ export async function acceptPaidAsFull(form: FormData) {
   await db.from("registration_links").update({ fee: paid }).eq("code", code);
   await settleManual(last!.id, last!.student_id, last!.course_id, null, code); // balance 0 → enrols in every course, clears the due
   const { data: s } = await db.from("profiles").select("full_name, email").eq("id", last!.student_id).single();
-  await sendEmail(s?.email ?? "", "Your course is unlocked 🎉", [`Hi ${s?.full_name || "there"},`, "Your fee is complete and your course is now open in your student portal. Happy learning!"],
+  await sendEmail(s?.email ?? "", "Your course is unlocked", [`Hi ${s?.full_name || "there"},`, "Your fee is complete and your course is now open in your student portal. Happy learning!"],
     { label: "Open my courses", url: `${siteUrl()}/portal/courses` });
   revalidatePath(`${base}/enquiries/${id}`);
   go(back, `Accepted ₹${(paid / 100).toLocaleString("en-IN")} as the full fee. The course is unlocked and the student has been emailed.`);

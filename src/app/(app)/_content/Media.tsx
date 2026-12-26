@@ -34,7 +34,7 @@ export async function Media({ searchParams, base }: { searchParams: Promise<{ ok
           return (
             <figure key={f.path} className="card overflow-hidden p-0">
               <a href={url} target="_blank" rel="noopener" className="block aspect-[4/3] bg-mist">
-                {pdf ? <span className="flex h-full items-center justify-center text-3xl">📄</span> : <img src={url} alt="" loading="lazy" className="h-full w-full object-contain" />}
+                {pdf ? <span className="flex h-full items-center justify-center text-sm font-bold text-slate-500">PDF</span> : <img src={url} alt="" loading="lazy" className="h-full w-full object-contain" />}
               </a>
               <figcaption className="space-y-1 p-3 text-xs">
                 <p className="truncate font-medium text-navy" title={f.name}>{f.name.replace(/^\d+-/, "")}</p>

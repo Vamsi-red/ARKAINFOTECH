@@ -33,9 +33,9 @@ export default async function Notes({ params }: { params: Promise<{ slug: string
     <>
       <p className="mb-2"><a className="text-sm underline" href={`/portal/courses/${slug}`}>← {course.title}</a></p>
       <PageTitle title="My notes" sub="Bookmarked lessons and your notes in this course. Only you can see them." />
-      <section className="card mb-6"><h2 className="mb-2 font-bold text-navy">★ Bookmarked lessons</h2>
+      <section className="card mb-6"><h2 className="mb-2 font-bold text-navy">Bookmarked lessons</h2>
         {starred.length ? <ul className="divide-y divide-line">{starred.map((l) => <li key={l.key} className="py-2 text-sm"><a className="font-semibold text-navy underline" href={watch(l.key)}>{l.title}</a>{l.module ? <span className="text-slate-500"> · {l.module}</span> : null}</li>)}</ul>
-          : <p className="muted text-sm">None yet. Use ☆ Bookmark on a lesson to keep it here.</p>}
+          : <p className="muted text-sm">None yet. Use Bookmark on a lesson to keep it here.</p>}
       </section>
       {withNotes.length ? withNotes.map((l) => (
         <section key={l.key} className="card mb-4"><h2 className="font-bold text-navy"><a className="underline" href={watch(l.key)}>{l.title}</a></h2>{l.module ? <p className="muted text-xs">{l.module}</p> : null}

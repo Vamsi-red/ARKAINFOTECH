@@ -54,7 +54,7 @@ export default async function SalesHome({ searchParams }: { searchParams: Promis
           <Bar label={`Collected ${paise(me?.collected ?? 0)}${me?.targetRevenue ? ` of ${paise(me.targetRevenue)}` : ""}`} value={me?.collected ?? 0} of={me?.targetRevenue ?? 0} />
           <Bar label={`Enrolments ${me?.enrols ?? 0}${me?.targetEnrols ? ` of ${me.targetEnrols}` : ""}`} value={me?.enrols ?? 0} of={me?.targetEnrols ?? 0} />
           {gap ? <p className="text-sm text-slate-600">Need <b>{paise(gap)}</b> more: about <b>{paise(Math.ceil(gap / Math.max(1, left)))}</b> a day.</p>
-            : me?.targetRevenue ? <p className="text-sm font-semibold text-emerald-700">Target reached 🎉 Everything more earns the higher incentive rate.</p> : null}
+            : me?.targetRevenue ? <p className="text-sm font-semibold text-emerald-700">Target reached. Everything more earns the higher incentive rate.</p> : null}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Stat label="Incentive so far" value={paise(me?.incentive ?? 0)} hint={<a className="underline" href="/sales/incentives">How it&apos;s worked out</a>} />
@@ -74,19 +74,19 @@ export default async function SalesHome({ searchParams }: { searchParams: Promis
           {due.length ? <ul className="mt-2 divide-y divide-line">{due.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {e.phone}</p></div>
               <span className="pill shrink-0 bg-red-50 text-red-700">{e.next_follow_up ?? "waiting 24h+"}</span></li>))}</ul>
-            : <p className="muted px-5 pb-5 pt-2">Nothing due. Nice work 🎉</p>}</section>
+            : <p className="muted px-5 pb-5 pt-2">Nothing due. Nice work.</p>}</section>
 
         <section className="card p-0"><div className="px-5 pt-5"><h2 className="font-bold text-navy">Team leaderboard · {label}</h2></div>
           {board.length ? <ol className="mt-2 divide-y divide-line">{board.map((r, i) => (
             <li key={r.id} className={`flex items-center justify-between gap-3 px-5 py-2.5 text-sm ${r.id === profile.id ? "bg-mist font-semibold" : ""}`}>
-              <span><span className="mr-2 inline-block w-6 text-slate-400">{i < 3 ? ["🥇", "🥈", "🥉"][i] : `#${i + 1}`}</span>{r.name}{r.id === profile.id ? " (you)" : ""}</span>
+              <span><span className="mr-2 inline-block w-6 text-slate-400">{i < 3 ? <b className="text-amber-600">#{i + 1}</b> : `#${i + 1}`}</span>{r.name}{r.id === profile.id ? " (you)" : ""}</span>
               <span className="text-slate-600">{paise(r.collected)} · {r.enrols} enrolled</span></li>))}</ol>
             : <p className="muted px-5 pb-5 pt-2">No one on the sales team yet.</p>}</section>
 
         <section className="card p-0"><div className="px-5 pt-5"><h2 className="font-bold text-navy">Hottest leads</h2></div>
           {hot.length ? <ul className="mt-2 divide-y divide-line">{hot.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {stageLabel(e.status)}</p></div>
-              <span className={`pill shrink-0 ${SCORE_TONE.Hot}`}>{e.hot ? "🔥 checkout" : "Hot"}</span></li>))}</ul>
+              <span className={`pill shrink-0 ${SCORE_TONE.Hot}`}>{e.hot ? "Hot: checkout" : "Hot"}</span></li>))}</ul>
             : <p className="muted px-5 pb-5 pt-2">No hot leads right now.</p>}</section>
 
         <section className="card p-0"><div className="flex items-center justify-between px-5 pt-5"><h2 className="font-bold text-navy">Unassigned new leads</h2><a className="text-sm text-brand-600 underline" href="/sales/enquiries?owner=none&view=list">All</a></div>

@@ -4,7 +4,7 @@ import { requireStudent } from "@/lib/auth";
 import { lockedCourses } from "@/lib/register";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Flash, PageTitle, paise } from "@/components/app/ui";
+import { Flash, KindTag, PageTitle, paise } from "@/components/app/ui";
 import { progressOf } from "@/lib/progress-core";
 import { completionRule } from "@/lib/progress";
 import { submitWork } from "@/app/actions/teaching";
@@ -29,16 +29,16 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
   const { data: enrolment } = await sb.from("enrolments").select("id, certificate_code, batch_id, access_until").eq("course_id", course.id).eq("student_id", profile.id).eq("status", "active").maybeSingle();
   const today = todayIST(), renewFor = course.renewal_fee && course.validity_months ? `Renew for ${paise(course.renewal_fee * 100)} + GST` : null;
   if (enrolment?.access_until && !accessOpen(enrolment.access_until, today)) return ( // access ended: renew (or ask), the certificate stays
-    <div className="card max-w-xl"><p className="pill bg-amber-50 text-amber-800">⏳ Access ended</p><h1 className="h1 mt-3">{course.title}</h1>
+    <div className="card max-w-xl"><p className="pill bg-amber-50 text-amber-800">Access ended</p><h1 className="h1 mt-3">{course.title}</h1>
       <p className="mt-2 text-slate-600">Your access ended on {niceDay(enrolment.access_until)}. {renewFor ? <>Renew to get {course.validity_months} more months of lessons, classes, materials, tests and the community.</> : "Ask us to extend it."} Your progress, notes and certificate are kept.</p>
       <div className="mt-5 flex flex-wrap items-start gap-3">{renewFor ? <RenewButton slug={course.slug} label={renewFor} /> : null}<a className="btn-ghost" href="/portal/support">{renewFor ? "Questions? Ask us" : "Ask us to extend"}</a></div>
-      {enrolment.certificate_code ? <p className="mt-4 text-sm"><a className="font-semibold text-brand-600 underline" href={`/certificate/${enrolment.certificate_code}`} target="_blank" rel="noopener">🎓 Your certificate</a></p> : null}</div>
+      {enrolment.certificate_code ? <p className="mt-4 text-sm"><a className="font-semibold text-brand-600 underline" href={`/certificate/${enrolment.certificate_code}`} target="_blank" rel="noopener">Your certificate</a></p> : null}</div>
   );
   const preview = !enrolment && (profile.role === "admin" || has(profile, "manager")); // staff "view as student"
   if (!enrolment && !preview) {
     const lock = (await lockedCourses(profile.id)).find((l) => l.courses.some((c) => c.slug === course.slug));
     if (lock) return ( // part-paid: say what's left instead of "buy"
-      <div className="card max-w-xl"><p className="pill bg-amber-50 text-amber-800">🔒 Locked: fee due</p><h1 className="h1 mt-3">{course.title}</h1>
+      <div className="card max-w-xl"><p className="pill bg-amber-50 text-amber-800">Locked: fee due</p><h1 className="h1 mt-3">{course.title}</h1>
         <p className="mt-2 text-slate-600">You&apos;re enrolled. Paid {paise(lock.paid)} of {paise(lock.fee)}: pay the remaining <b>{paise(lock.balance)}</b> (+ 18% GST) to unlock your classes and materials.</p>
         <div className="mt-5 flex flex-wrap gap-3"><a className="btn" href={`/enrol/${lock.code}`}>Pay {paise(lock.balance)} to unlock</a><a className="btn-ghost" href={`/courses/${course.slug}`}>Course details</a></div></div>
     );
@@ -94,14 +94,13 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
   const workUrl = (p: string) => workSigned.find((s) => s.path === p)?.signedUrl ?? undefined;
   const fileName = (p: string) => p.split("/").at(-1)!.replace(/^\d+-/, "");
   const modules = (Array.isArray(course.syllabus) ? course.syllabus : []) as Module[];
-  const ICON: Record<string, string> = { link: "🔗", video: "▶", file: "📄", note: "📝" };
-  return (
+    return (
     <>
       <PageTitle title={course.title} sub={`${course.mode}${course.duration ? ` · ${course.duration}` : ""}`}>
         <a className="btn-ghost" href={`/portal/courses/${course.slug}/community`}>Community</a><a className="btn-ghost" href={`/courses/${course.slug}`}>Public course page</a>
       </PageTitle>
       {preview ? <p className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200">Student view preview. This is what enrolled students see{course.published ? "" : " (course is still a draft)"}. <a className="underline" href={`/${profile.role}/courses/${course.id}`}>Back to editing</a></p> : null}
-      {enrolment?.certificate_code ? <p className="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">🎓 You have completed this course. <a className="font-semibold underline" href={`/certificate/${enrolment.certificate_code}`} target="_blank" rel="noopener">View &amp; share your certificate</a></p> : null}
+      {enrolment?.certificate_code ? <p className="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-200">You have completed this course. <a className="font-semibold underline" href={`/certificate/${enrolment.certificate_code}`} target="_blank" rel="noopener">View &amp; share your certificate</a></p> : null}
       <Flash ok={sp.ok} error={sp.error} />
       {enrolment?.access_until ? (() => { const left = Math.round((Date.parse(enrolment.access_until) - Date.parse(today)) / 864e5); return (
         <div className={`mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm ring-1 ${left <= 30 ? "bg-amber-50 text-amber-900 ring-amber-200" : "bg-mist text-slate-600 ring-line"}`}>
@@ -124,7 +123,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
               <ul className="divide-y divide-line">{past.map((c) => {
                 const a = (att ?? []).find((x) => x.session_id === c.id);
                 return <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{when(c.starts_at)} · {c.title || "Class"}{c.cancelled_at ? <span className="muted"> · cancelled</span> : null}</span>
-                  <span className="flex items-center gap-3">{a ? <span className={a.present ? "text-emerald-700" : "text-red-600"}>{a.present ? "Present" : "Absent"}</span> : null}{c.recording_url ? <a className="underline" href={`${here}/watch?v=s-${c.id}`}>▶ Recording</a> : null}</span></li>;
+                  <span className="flex items-center gap-3">{a ? <span className={a.present ? "text-emerald-700" : "text-red-600"}>{a.present ? "Present" : "Absent"}</span> : null}{c.recording_url ? <a className="underline" href={`${here}/watch?v=s-${c.id}`}>Recording</a> : null}</span></li>;
               })}</ul></details> : null}
           </section>
           <section className="card">
@@ -155,7 +154,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
                     {mine ? <span className={`pill ${WORK_STATUS[mine.status]?.cls}`}>{WORK_STATUS[mine.status]?.label}{mine.status === "approved" && mine.grade ? ` · ${mine.grade}` : ""}</span> : <span className="pill bg-mist text-slate-500">Not started</span>}</span></div>
                 {t.instructions ? <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{t.instructions}</p> : null}
                 {mine ? <p className="mt-2 flex flex-wrap gap-x-4 text-sm">{mine.url ? <a className="break-all text-brand-600 underline" href={mine.url} target="_blank" rel="noopener">{mine.url}</a> : null}
-                  {mine.file_path ? <a className="text-brand-600 underline" href={workUrl(mine.file_path)} target="_blank" rel="noopener">📎 {fileName(mine.file_path)}</a> : null}</p> : null}
+                  {mine.file_path ? <a className="text-brand-600 underline" href={workUrl(mine.file_path)} target="_blank" rel="noopener">{fileName(mine.file_path)}</a> : null}</p> : null}
                 {mine?.feedback ? <p className="mt-2 rounded-lg bg-mist p-3 text-sm"><b>Trainer feedback:</b> {mine.feedback}{mine.grade && mine.status !== "approved" ? ` (${mine.grade})` : ""}</p> : null}
                 {mine?.status !== "approved" && !preview ? (
                   <form action={submitWork} className="mt-3 grid gap-2 sm:grid-cols-2"><input type="hidden" name="assignment_id" value={t.id} /><input type="hidden" name="back" value={here} />
@@ -193,13 +192,13 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <section className="card">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold text-navy">Learning resources</h2>
-            {(resources ?? []).some((r) => r.kind === "video") || past.some((c) => c.recording_url) ? <a className="text-sm font-semibold text-brand-600 underline" href={`${here}/watch`}>▶ Watch lessons{enrolment ? <span className="font-normal text-slate-500 no-underline"> · {seenCount} of {lessonKeys.length} watched</span> : null}</a> : null}</div>
+            {(resources ?? []).some((r) => r.kind === "video") || past.some((c) => c.recording_url) ? <a className="text-sm font-semibold text-brand-600 underline" href={`${here}/watch`}>Watch lessons{enrolment ? <span className="font-normal text-slate-500 no-underline"> · {seenCount} of {lessonKeys.length} watched</span> : null}</a> : null}</div>
           {resources?.length ? (
             <ul className="divide-y divide-line">{resources.map((r) => {
               const href = r.kind === "video" ? `${here}/watch?v=${r.id}` : r.file_path ? fileUrl(r.file_path) : r.url;
               return (
                 <li key={r.id} className="py-3">
-                  <div className="flex items-start gap-3"><span className="mt-0.5 w-5 text-center" aria-hidden="true">{ICON[r.kind]}</span>
+                  <div className="flex items-start gap-3"><span className="mt-0.5 shrink-0"><KindTag kind={r.kind} /></span>
                     <div className="min-w-0 flex-1"><p className="font-semibold">{href ? <a className="text-navy underline decoration-line underline-offset-4 hover:decoration-brand" href={href} {...(r.kind === "video" ? {} : { target: "_blank", rel: "noopener" })}>{r.title}</a> : r.title}</p>
                       {r.body ? <p className="mt-1 whitespace-pre-line text-sm text-slate-600">{r.body}</p> : null}</div></div>
                 </li>

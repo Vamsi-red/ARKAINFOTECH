@@ -43,9 +43,9 @@ export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: s
                     </div>
                     <p className="text-xs text-slate-500">{l.course ?? "General enquiry"}</p>
                     <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
-                      {l.high && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-red-50 font-semibold text-red-700">High</span> : null}{l.hot && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-orange-50 font-semibold text-orange-700">🔥 Hot</span> : null}{!l.hot && l.score && l.score !== "Cold" && !["enrolled", "closed"].includes(l.status) ? <span className={`pill ${l.score === "Hot" ? "bg-orange-50 text-orange-700" : "bg-amber-50 text-amber-800"}`}>{l.score}</span> : null}
+                      {l.high && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-red-50 font-semibold text-red-700">High</span> : null}{l.hot && !["enrolled", "closed"].includes(l.status) ? <span className="pill bg-orange-50 font-semibold text-orange-700">Hot</span> : null}{!l.hot && l.score && l.score !== "Cold" && !["enrolled", "closed"].includes(l.status) ? <span className={`pill ${l.score === "Hot" ? "bg-orange-50 text-orange-700" : "bg-amber-50 text-amber-800"}`}>{l.score}</span> : null}
                       {l.channel ? <span className="pill bg-mist text-slate-600">{l.channel}</span> : null}
-                      {l.follow && l.status !== "closed" ? <span className={`pill ${l.overdue ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>📅 {l.follow}</span> : null}
+                      {l.follow && l.status !== "closed" ? <span className={`pill ${l.overdue ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>Follow-up {l.follow}</span> : null}
                       {!l.follow && l.overdue ? <span className="pill bg-red-50 text-red-700">Waiting 24h+</span> : null}
                       {l.status === "closed" && l.lost ? <span className="pill bg-slate-100 text-slate-600">{l.lost}</span> : null}
                     </div>

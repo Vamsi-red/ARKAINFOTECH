@@ -44,7 +44,7 @@ export default async function Career({ searchParams }: { searchParams: Promise<{
       <Flash ok={sp.ok} error={sp.error} />
       <section className="card mb-6">
         <p className="text-sm text-slate-500">Your placement status</p>
-        <p className="mt-1 text-xl font-bold text-navy">{placed ? `Placed at ${job(placed.opening_id)?.companies?.name ?? "a company"} 🎉` : STANDING[s][0]}</p>
+        <p className="mt-1 text-xl font-bold text-navy">{placed ? `Placed at ${job(placed.opening_id)?.companies?.name ?? "a company"}` : STANDING[s][0]}</p>
         <p className="muted mt-1 text-sm">{placed ? `${job(placed.opening_id)?.title}${placed.joining_date ? `, joining ${niceDay(placed.joining_date)}` : ""}. Congratulations from everyone at Arka!`
           : s === "not_yet" ? "You become eligible for placements when you complete your course. Keep your profile, resume and skills ready."
           : s === "not_eligible" ? "The Placements team has put your placements on hold. Ask them through Help & support if you have questions."
@@ -112,7 +112,7 @@ export default async function Career({ searchParams }: { searchParams: Promise<{
           <li key={m.id} className="py-3"><p><b className="text-navy">{m.topic}</b> <span className={`pill ${MOCK_STATUS[m.status][1]}`}>{MOCK_STATUS[m.status][0]}</span></p>
             {m.status === "requested" ? <p className="muted text-xs">Asked {day(m.created_at)}. The Placements team will pick a time and let you know.</p> : null}
             {m.at && m.status !== "cancelled" ? <p className="mt-1">{meetingWhen(m.at)} (IST){m.place ? <> · {/^https?:\/\//.test(m.place) ? <a className="text-brand-600 underline" href={m.place} target="_blank" rel="noopener noreferrer">Join link</a> : m.place}</> : null}</p> : null}
-            {m.status === "done" ? <div className="mt-2 rounded-lg bg-mist p-3"><p className="font-semibold">Rating: {"★".repeat(m.rating ?? 0)}{"☆".repeat(5 - (m.rating ?? 0))} ({m.rating}/5)</p>{m.feedback ? <p className="mt-1 whitespace-pre-line text-slate-700">{m.feedback}</p> : null}</div> : null}
+            {m.status === "done" ? <div className="mt-2 rounded-lg bg-mist p-3"><p className="font-semibold">Rating: {m.rating}/5</p>{m.feedback ? <p className="mt-1 whitespace-pre-line text-slate-700">{m.feedback}</p> : null}</div> : null}
             {m.status === "requested" || m.status === "scheduled" ? <form action={cancelMock} className="mt-1"><input type="hidden" name="id" value={m.id} /><Confirm message="Cancel this mock interview?" className="text-xs text-red-600 underline">Cancel</Confirm></form> : null}
           </li>))}</ul> : null}
         {!openMock ? <form action={requestMock} className="mt-3 grid gap-2 border-t border-line pt-3 sm:grid-cols-2">

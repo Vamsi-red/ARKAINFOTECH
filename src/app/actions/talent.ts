@@ -254,7 +254,7 @@ export async function addRecognition(form: FormData) {
   if (!title) go(back, "Give it a title, like Star performer, December.", "error");
   const { error } = await (await createClient()).from("recognitions").insert({ user_id: p!.id, title, note, created_by: profile.id });
   if (error) go(back, error.message, "error");
-  await notify([{ user_id: p!.id, title: `🎉 ${title}`, body: note ?? `From ${profile.full_name || "HR"}. Well done!`, url: `${meFor(p!.role)}#reviews` }]);
+  await notify([{ user_id: p!.id, title: title, body: note ?? `From ${profile.full_name || "HR"}. Well done!`, url: `${meFor(p!.role)}#reviews` }]);
   refresh(); go(back, `${p!.full_name || "They"} will see it on their My HR.`);
 }
 

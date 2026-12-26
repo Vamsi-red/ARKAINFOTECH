@@ -36,14 +36,14 @@ export default async function Thread({ id, viewer, as, sp }: { id: string; viewe
         {staff && t.profiles ? <span>From {admin ? <a className="font-semibold text-navy underline" href={`/admin/students/${t.student_id}`}>{t.profiles.full_name || t.profiles.email}</a> : <b className="text-navy">{t.profiles.full_name || t.profiles.email}</b>}{t.profiles.phone ? ` · ${t.profiles.phone}` : ""}</span> : null}
         {t.batch_id ? <span className="pill bg-mist text-navy">To the trainer of {t.batches?.name ?? "a batch"}</span> : null}</div>
       {t.lesson && t.courses ? <p className="mb-4 max-w-3xl rounded-lg bg-sky-50 px-4 py-3 text-sm text-navy">About the lesson <b>{lesson?.title ?? "a class recording"}</b>{at} in {t.courses.title}.
-        {as === "student" ? <> <a className="font-semibold underline" href={`/portal/courses/${t.courses.slug}/watch?v=${t.lesson}${t.at_second !== null ? `&t=${t.at_second}` : ""}`}>Open the lesson{at} ▶</a></> : null}</p> : null}
+        {as === "student" ? <> <a className="font-semibold underline" href={`/portal/courses/${t.courses.slug}/watch?v=${t.lesson}${t.at_second !== null ? `&t=${t.at_second}` : ""}`}>Open the lesson{at} →</a></> : null}</p> : null}
       <ol className="max-w-3xl space-y-3">{(msgs ?? []).map((m) => { const ours = m.author_id !== t.student_id, trainer = m.profiles?.role === "trainer"; const url = m.file_path ? signed.find((s) => s.path === m.file_path)?.signedUrl : null; return (
         <li key={m.id} className={`card ${ours ? "border-l-4 border-brand" : ""}`}>
           <p className="text-xs font-semibold text-slate-500">{ours ? (m.author_id === viewer ? "You" : staff || trainer ? `${m.profiles?.full_name ?? "Arka"} (${trainer ? "trainer" : "Arka"})` : "Arka team") : staff ? m.profiles?.full_name ?? "Student" : "You"} · {when(m.created_at)}</p>
           <p className="mt-1 whitespace-pre-line text-sm text-slate-800">{m.body}</p>
           {m.file_path ? (url ? <a className="mt-2 inline-block" href={url} target="_blank" rel="noopener">{/\.(png|jpe?g|webp|gif)$/i.test(m.file_path)
-            ? <img src={url} alt={`Attachment: ${fileName(m.file_path)}`} className="max-h-72 rounded-lg ring-1 ring-line" /> : <span className="text-sm font-semibold text-brand-600 underline">📎 {fileName(m.file_path)}</span>}</a>
-            : <p className="mt-2 text-xs text-slate-500">📎 {fileName(m.file_path)} (couldn&apos;t open it)</p>) : null}</li>); })}</ol>
+            ? <img src={url} alt={`Attachment: ${fileName(m.file_path)}`} className="max-h-72 rounded-lg ring-1 ring-line" /> : <span className="text-sm font-semibold text-brand-600 underline">{fileName(m.file_path)}</span>}</a>
+            : <p className="mt-2 text-xs text-slate-500">{fileName(m.file_path)} (couldn&apos;t open it)</p>) : null}</li>); })}</ol>
       <form action={replyTicket} className="card mt-4 max-w-3xl space-y-3"><input type="hidden" name="id" value={t.id} />
         <label className="block"><span className="label">{t.status === "closed" ? "Reply to reopen" : "Your reply"}</span><textarea className="input min-h-28" name="body" required maxLength={4000} /></label>
         <Uploader bucket="ticket-files" folder={viewer} name="file_path" accept="image/*,.pdf,.txt,.log,.zip" label="Screenshot or file (optional, up to 10 MB)" />

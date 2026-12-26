@@ -72,7 +72,7 @@ export default function OrgTree({ nodes, month, depts, admins, vacancies = [] }:
 
   const branch = "relative pl-6 before:absolute before:left-0 before:top-0 before:h-full before:border-l before:border-line after:absolute after:left-0 after:top-6 after:w-5 after:border-t after:border-line last:before:h-6";
   const caret = (id: string, label: string) => <button type="button" onClick={() => toggle(id)} aria-expanded={open.has(id)} aria-label={`${open.has(id) ? "Hide" : "Show"} ${label}`}
-    className="grid size-8 place-items-center rounded-md text-lg leading-none text-slate-600 hover:bg-mist">{open.has(id) ? "▾" : "▸"}</button>;
+    className="grid size-8 place-items-center rounded-md text-lg leading-none text-slate-600 hover:bg-mist">{open.has(id) ? "−" : "+"}</button>;
   const vrow = (v: OrgVacancy): ReactNode => (
     <li key={v.id} className={branch}>
       <div className="my-1.5 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2">

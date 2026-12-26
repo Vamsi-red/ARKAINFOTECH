@@ -3,12 +3,11 @@ import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/enquiry-query";
 import { accessOpen, classOn } from "@/lib/lms-core";
-import { PageTitle } from "@/components/app/ui";
+import { KindTag, PageTitle } from "@/components/app/ui";
 import ClassChat from "@/components/app/ClassChat";
 
 export const metadata: Metadata = { title: "Live classes" };
 const when = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-const ICON: Record<string, string> = { link: "🔗", video: "▶", file: "📄", note: "📝" };
 
 // Every live class across the student's batches: what's coming up (join), what's been held (attendance, recording),
 // and the materials the trainer added for each class.
@@ -36,7 +35,7 @@ export default async function Classes() {
   const Materials = ({ id }: { id: string }) => { const list = (mats ?? []).filter((m) => m.session_id === id); return list.length ? (
     <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">{list.map((m) => { const c = course(all.find((s) => s.id === id)!.batch_id);
       const href = m.kind === "video" && c ? `/portal/courses/${c.slug}/watch?v=${m.id}` : m.file_path ? signed.find((x) => x.path === m.file_path)?.signedUrl : m.url;
-      return <li key={m.id}>{href ? <a className="text-brand-600 underline" href={href} {...(m.kind === "video" ? {} : { target: "_blank", rel: "noopener" })}>{ICON[m.kind]} {m.title}</a> : <span title={m.body ?? undefined}>{ICON[m.kind]} {m.title}</span>}</li>; })}</ul>) : null; };
+      return <li key={m.id}>{href ? <a className="text-brand-600 underline" href={href} {...(m.kind === "video" ? {} : { target: "_blank", rel: "noopener" })}><KindTag kind={m.kind} />{m.title}</a> : <span title={m.body ?? undefined}><KindTag kind={m.kind} />{m.title}</span>}</li>; })}</ul>) : null; };
   return (
     <>
       <PageTitle title="Live classes" sub="Your upcoming classes with their join links, and past classes with recordings, attendance and materials." />
@@ -57,7 +56,7 @@ export default async function Classes() {
             <div className="min-w-0"><p className="text-sm"><b className="text-navy">{when(s.starts_at)}</b> · {s.title || "Class"} · <span className="text-slate-600">{c?.title}</span></p>
               {s.notes ? <p className="text-sm text-slate-600">{s.notes}</p> : null}<Materials id={s.id} /></div>
             <div className="flex items-center gap-3 text-sm">{s.cancelled_at ? <span className="muted">Cancelled</span> : a ? <span className={a.present ? "text-emerald-700" : "text-red-600"}>{a.present ? "Present" : "Absent"}</span> : null}
-              {s.recording_url && c ? <a className="font-semibold text-brand-600 underline" href={`/portal/courses/${c.slug}/watch?v=s-${s.id}`}>▶ Recording</a> : null}</div>
+              {s.recording_url && c ? <a className="font-semibold text-brand-600 underline" href={`/portal/courses/${c.slug}/watch?v=s-${s.id}`}>Watch recording</a> : null}</div>
             {chatted.has(s.id) ? <div className="basis-full"><ClassChat id={s.id} live={false} /></div> : null}
           </li>); })}</ul></section> : null}
     </>

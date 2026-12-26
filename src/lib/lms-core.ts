@@ -59,18 +59,18 @@ export const ownPath = (path: string, folder: string) => path.startsWith(`${fold
 
 // Badges: earned from what a student has done, nothing stored. Each has a goal, so the next one shows how close they are.
 export type BadgeStats = { lessons: number; bestStreak: number; notes: number; approved: number; testsPassed: number; perfect: number; completed: number; hours: number };
-const BADGES: { icon: string; name: string; how: string; goal: (s: BadgeStats) => [number, number] }[] = [
-  { icon: "🎬", name: "First lesson", how: "Watch your first lesson", goal: (s) => [s.lessons, 1] },
-  { icon: "📚", name: "10 lessons", how: "Watch 10 lessons", goal: (s) => [s.lessons, 10] },
-  { icon: "🏅", name: "50 lessons", how: "Watch 50 lessons", goal: (s) => [s.lessons, 50] },
-  { icon: "🔥", name: "7-day streak", how: "Learn 7 days in a row", goal: (s) => [s.bestStreak, 7] },
-  { icon: "⚡", name: "30-day streak", how: "Learn 30 days in a row", goal: (s) => [s.bestStreak, 30] },
-  { icon: "⏱️", name: "10 hours", how: "Spend 10 hours on lessons", goal: (s) => [s.hours, 10] },
-  { icon: "📝", name: "Note taker", how: "Write 10 notes", goal: (s) => [s.notes, 10] },
-  { icon: "✅", name: "Work approved", how: "Get an assignment approved", goal: (s) => [s.approved, 1] },
-  { icon: "🎯", name: "Test passed", how: "Pass a test", goal: (s) => [s.testsPassed, 1] },
-  { icon: "💯", name: "Full marks", how: "Score 100% on a test", goal: (s) => [s.perfect, 1] },
-  { icon: "🎓", name: "Graduate", how: "Complete a course and get its certificate", goal: (s) => [s.completed, 1] },
+const BADGES: { mark: string; name: string; how: string; goal: (s: BadgeStats) => [number, number] }[] = [
+  { mark: "1", name: "First lesson", how: "Watch your first lesson", goal: (s) => [s.lessons, 1] },
+  { mark: "10", name: "10 lessons", how: "Watch 10 lessons", goal: (s) => [s.lessons, 10] },
+  { mark: "50", name: "50 lessons", how: "Watch 50 lessons", goal: (s) => [s.lessons, 50] },
+  { mark: "7d", name: "7-day streak", how: "Learn 7 days in a row", goal: (s) => [s.bestStreak, 7] },
+  { mark: "30d", name: "30-day streak", how: "Learn 30 days in a row", goal: (s) => [s.bestStreak, 30] },
+  { mark: "10h", name: "10 hours", how: "Spend 10 hours on lessons", goal: (s) => [s.hours, 10] },
+  { mark: "N", name: "Note taker", how: "Write 10 notes", goal: (s) => [s.notes, 10] },
+  { mark: "✓", name: "Work approved", how: "Get an assignment approved", goal: (s) => [s.approved, 1] },
+  { mark: "P", name: "Test passed", how: "Pass a test", goal: (s) => [s.testsPassed, 1] },
+  { mark: "100", name: "Full marks", how: "Score 100% on a test", goal: (s) => [s.perfect, 1] },
+  { mark: "G", name: "Graduate", how: "Complete a course and get its certificate", goal: (s) => [s.completed, 1] },
 ];
 export function badges(s: BadgeStats) {
   const all = BADGES.map(({ goal, ...b }) => { const [have, need] = goal(s); return { ...b, have: Math.min(Math.floor(have), need), need, got: have >= need }; });

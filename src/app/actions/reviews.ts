@@ -27,7 +27,7 @@ export async function submitReview(form: FormData) {
   const { data: old } = await db.from("testimonials").select("id").eq("student_id", e.student_id).eq("course_id", e.course_id).maybeSingle();
   const { error } = old ? await db.from("testimonials").update(row).eq("id", old.id) : await db.from("testimonials").insert(row);
   if (error) back(`error=${encodeURIComponent("Something went wrong. Please try again.")}`);
-  await sendEmail(adminInbox(), `New ${rating}★ review from ${name}`, [`“${quote}”`, row.consent ? "They agreed to it being shown on the website." : "They did NOT agree to it being shown publicly."], { label: "Review and publish", url: `${siteUrl()}/admin/testimonials` });
+  await sendEmail(adminInbox(), `New ${rating}/5 review from ${name}`, [`“${quote}”`, row.consent ? "They agreed to it being shown on the website." : "They did NOT agree to it being shown publicly."], { label: "Review and publish", url: `${siteUrl()}/admin/testimonials` });
   revalidatePath("/admin/testimonials");
   back(`done=${rating}`);
 }

@@ -69,7 +69,7 @@ export default async function Academics({ sb, from, trainer }: { sb: SupabaseCli
       <section className="card overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Courses</h2>
         <table className="table mt-2"><thead><tr><th>Course</th><th>Active students</th><th>New in period</th><th>Waiting for a batch</th><th>Completed</th><th>Completion rate</th><th>Rating</th></tr></thead>
           <tbody>{byCourse.map((x) => <tr key={x.c.id}><td>{x.c.title}</td><td>{x.active}</td><td>{x.fresh}</td><td>{trainer ? "-" : x.waiting ? <a className="text-amber-700 underline" href="/admin/students">{x.waiting}</a> : 0}</td>
-            <td>{x.done}</td><td>{x.all ? `${Math.round((x.done / x.all) * 100)}%` : "-"}</td><td>{x.rating ? `${x.rating} ★ (${x.reviews})` : "-"}</td></tr>)}</tbody></table>
+            <td>{x.done}</td><td>{x.all ? `${Math.round((x.done / x.all) * 100)}%` : "-"}</td><td>{x.rating ? `${x.rating}/5 (${x.reviews})` : "-"}</td></tr>)}</tbody></table>
       </section>
       <section className="card mt-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Trainer attendance</h2>
         <p className="muted px-5 text-sm">Classes up to today: started on time, started late (more than 10 minutes), held (attendance taken without pressing Start), not started and cancelled.</p>

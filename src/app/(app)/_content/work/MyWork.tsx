@@ -163,7 +163,7 @@ async function Tasks({ c, project }: { c: Ctx; project?: string }) {
             <p className="text-xs text-slate-500">Given by {t.created_by === me ? "you" : name(t.created_by)} · {when(t.created_at)}{t.done_at ? ` · done ${when(t.done_at)}` : ""}</p>
             {cm.length ? <ul className="space-y-1.5">{cm.map((x) => <li key={x.id} className="rounded-lg bg-mist px-3 py-2 text-sm"><b>{x.author_id === me ? "You" : name(x.author_id)}</b> <span className="text-xs text-slate-500">{when(x.created_at)}</span>
               {x.body ? <p className="whitespace-pre-line">{x.body}</p> : null}
-              {x.file_path ? <p>📎 {fileUrl(x.file_path) ? <a href={fileUrl(x.file_path)} target="_blank" rel="noopener noreferrer" className="text-brand-600 underline">{fileLabel(x.file_path)}</a> : fileLabel(x.file_path)}</p> : null}</li>)}</ul> : null}
+              {x.file_path ? <p>Attachment: {fileUrl(x.file_path) ? <a href={fileUrl(x.file_path)} target="_blank" rel="noopener noreferrer" className="text-brand-600 underline">{fileLabel(x.file_path)}</a> : fileLabel(x.file_path)}</p> : null}</li>)}</ul> : null}
             <form action={addComment} className="space-y-2"><input type="hidden" name="task_id" value={t.id} />
               <div className="flex gap-2"><input className="input !h-9 flex-1" name="body" maxLength={2000} placeholder="Add a comment…" aria-label={`Comment on ${t.title}`} /><button className="btn-ghost !h-9">Send</button></div>
               <Uploader bucket="work-files" folder={`tasks/${t.id}`} name="file_path" label="Attach a file (optional, up to 20 MB), then press Send" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip" />

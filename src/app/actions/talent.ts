@@ -215,6 +215,23 @@ export async function managerReview(form: FormData) {
   refresh(); go(back, "Review done. They can read it on their My HR.");
 }
 
+// HR's own assessment, added once the manager's review is done.
+export async function hrReview(form: FormData) {
+  const { profile } = await requireHr();
+  const id = str(form, "id"), note = str(form, "hr_note").slice(0, 2000), r = rating(form, "hr_rating"), back = "/hr/reviews#done";
+  const db = createAdminClient();
+  const { data: rv } = isId(id) ? await db.from("reviews").select("user_id, status, period, hr_at").eq("id", id).maybeSingle() : { data: null };
+  if (!rv || rv.status !== "done") go(back, "HR adds its assessment after the manager's review.", "error");
+  if (rv!.hr_at) go(back, "HR has assessed this review already.", "error");
+  if (rv!.user_id === profile.id) go(back, "You can't assess your own review.", "error");
+  if (!r || !note) go(back, "Give a rating and write your assessment.", "error");
+  const { error } = await db.from("reviews").update({ hr_rating: r, hr_note: note, hr_at: new Date().toISOString(), hr_by: profile.id, recorded_by: profile.id }).eq("id", id).is("hr_at", null);
+  if (error) go(back, error.message, "error");
+  const p = await staffMember(rv!.user_id);
+  if (p) await tell(p, `HR added to your review for ${rv!.period}`, [`${profile.full_name || "HR"} has added HR's assessment to your performance review for ${rv!.period}.`], { label: "Read it", url: `${siteUrl()}${meFor(p.role)}#reviews` });
+  refresh(); go(back, "HR assessment added. They can read it on their My HR.");
+}
+
 export async function removeReview(form: FormData) {
   await requireHr();
   const id = str(form, "id");

@@ -69,6 +69,11 @@ export const workedHours = (r: { check_in: string | null; check_out: string | nu
   const h = hoursBetween(r.check_in, r.check_out);
   return h == null ? null : Math.max(0, h - (r.break_minutes ?? 0) / 60);
 };
+// Worked (less breaks) under half the office day: a half day. Callers skip days with half-day leave.
+export const isHalfDay = (r: { check_in: string | null; check_out: string | null; break_minutes?: number | null }, s: HrSettings) => {
+  const h = workedHours(r), m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+  return h != null && h < (m(s.end) - m(s.start)) / 120;
+};
 export const hoursBetween = (a: string | null, b: string | null) => (a && b ? (Date.parse(b) - Date.parse(a)) / 36e5 : null);
 export const fmtHours = (h: number | null) => (h == null ? "-" : `${Math.floor(h)}h ${String(Math.round((h % 1) * 60)).padStart(2, "0")}m`);
 // joined_on plus the probation months from HR settings
@@ -105,7 +110,7 @@ export async function balances(userId: string, year = todayIST().slice(0, 4)): P
 
 // Monthly attendance per person: days present, late, from home, on leave and absent (absent counts working days before today
 // on which they neither checked in nor had approved leave, from the later of the month start and their joining date).
-export type MonthRow = { id: string; name: string; code: string; dept: string; joined: string | null; present: number; late: number; early: number; wfh: number; leave: number; unpaid: number; absent: number };
+export type MonthRow = { id: string; name: string; code: string; dept: string; joined: string | null; present: number; late: number; early: number; half: number; wfh: number; leave: number; unpaid: number; absent: number };
 export async function attendanceMonth(month: string): Promise<MonthRow[]> {
   const db = createAdminClient();
   const from = `${month}-01`, to = monthEnd(month);
@@ -113,7 +118,7 @@ export async function attendanceMonth(month: string): Promise<MonthRow[]> {
   const [s, hols, { data: staff }, { data: rows }, { data: leaves }, { data: depts }] = await Promise.all([
     hrSettings(), holidaySet(from, to),
     db.from("profiles").select("id, full_name, email, employee_code, department_id, joined_on, created_at").in("role", [...STAFF_ROLES]).neq("role", "admin").eq("is_demo", false).order("full_name"),
-    db.from("staff_attendance").select("user_id, day, check_in, check_out, wfh").gte("day", from).lte("day", to),
+    db.from("staff_attendance").select("user_id, day, check_in, check_out, wfh, break_minutes").gte("day", from).lte("day", to),
     db.from("leave_requests").select("user_id, from_day, to_day, half_day, kind").eq("status", "approved").neq("kind", "wfh").lte("from_day", to).gte("to_day", from),
     db.from("departments").select("id, name"),
   ]);
@@ -127,7 +132,7 @@ export async function attendanceMonth(month: string): Promise<MonthRow[]> {
     const start = (p.joined_on ?? p.created_at.slice(0, 10)) > from ? (p.joined_on ?? p.created_at.slice(0, 10)) : from;
     return {
       id: p.id, name: p.full_name || p.email || "-", code: p.employee_code ?? "", dept: depts?.find((d) => d.id === p.department_id)?.name ?? "", joined: p.joined_on,
-      present: present.size, late: mine.filter((r) => isLate(r.check_in!, s)).length, early: mine.filter((r) => isEarly(r.check_out, s) && !leaveDays.has(r.day)).length, wfh: mine.filter((r) => r.wfh).length,
+      present: present.size, late: mine.filter((r) => isLate(r.check_in!, s)).length, early: mine.filter((r) => isEarly(r.check_out, s) && !leaveDays.has(r.day)).length, half: mine.filter((r) => isHalfDay(r, s) && !leaveDays.has(r.day)).length, wfh: mine.filter((r) => r.wfh).length,
       leave: [...leaveDays.values()].reduce((a, x) => a + x, 0), unpaid: [...unpaid.values()].reduce((a, x) => a + x, 0), absent: work.filter((d) => d >= start && d < today && !present.has(d) && !leaveDays.has(d)).length,
     };
   });

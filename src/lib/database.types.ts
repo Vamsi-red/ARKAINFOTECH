@@ -2117,19 +2117,25 @@ isOneToOne: false
                   ]
                 },"reviews": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"due_on": string,"goals": string | null,"id": string,"manager_at": string | null,"manager_by": string | null,"manager_note": string | null,"manager_rating": number | null,"period": string,"recorded_by": string | null,"reviewer_id": string | null,"self_at": string | null,"self_note": string | null,"self_rating": number | null,"status": string,"user_id": string
+                    "created_at": string,"created_by": string | null,"due_on": string,"goals": string | null,"hr_at": string | null,"hr_by": string | null,"hr_note": string | null,"hr_rating": number | null,"id": string,"manager_at": string | null,"manager_by": string | null,"manager_note": string | null,"manager_rating": number | null,"period": string,"recorded_by": string | null,"reviewer_id": string | null,"self_at": string | null,"self_note": string | null,"self_rating": number | null,"status": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"due_on": string,"goals"?: string | null,"id"?: string,"manager_at"?: string | null,"manager_by"?: string | null,"manager_note"?: string | null,"manager_rating"?: number | null,"period": string,"recorded_by"?: string | null,"reviewer_id"?: string | null,"self_at"?: string | null,"self_note"?: string | null,"self_rating"?: number | null,"status"?: string,"user_id": string
+                    "created_at"?: string,"created_by"?: string | null,"due_on": string,"goals"?: string | null,"hr_at"?: string | null,"hr_by"?: string | null,"hr_note"?: string | null,"hr_rating"?: number | null,"id"?: string,"manager_at"?: string | null,"manager_by"?: string | null,"manager_note"?: string | null,"manager_rating"?: number | null,"period": string,"recorded_by"?: string | null,"reviewer_id"?: string | null,"self_at"?: string | null,"self_note"?: string | null,"self_rating"?: number | null,"status"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"due_on"?: string,"goals"?: string | null,"id"?: string,"manager_at"?: string | null,"manager_by"?: string | null,"manager_note"?: string | null,"manager_rating"?: number | null,"period"?: string,"recorded_by"?: string | null,"reviewer_id"?: string | null,"self_at"?: string | null,"self_note"?: string | null,"self_rating"?: number | null,"status"?: string,"user_id"?: string
+                    "created_at"?: string,"created_by"?: string | null,"due_on"?: string,"goals"?: string | null,"hr_at"?: string | null,"hr_by"?: string | null,"hr_note"?: string | null,"hr_rating"?: number | null,"id"?: string,"manager_at"?: string | null,"manager_by"?: string | null,"manager_note"?: string | null,"manager_rating"?: number | null,"period"?: string,"recorded_by"?: string | null,"reviewer_id"?: string | null,"self_at"?: string | null,"self_note"?: string | null,"self_rating"?: number | null,"status"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "reviews_created_by_fkey"
       columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reviews_hr_by_fkey"
+      columns: ["hr_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]

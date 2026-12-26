@@ -13,6 +13,7 @@ export const AUTOMATION: Record<string, { label: string; who: string; n?: Num }>
   fee_overdue: { label: "Fee overdue", who: "Email to the student 1 and 7 days after the due date, and the overdue total to the admin inbox" },
   your_day: { label: "Your day", who: "Bell to everyone with tasks due or meetings; an email too when a task is overdue or there's a meeting" },
   absent: { label: "Didn't check in", who: "Bell to their manager the next morning (only people who use check-in)" },
+  reviews: { label: "Performance review due", who: "Bell and email to whoever's turn it is: the person for their self-assessment, then their manager (HR if they have none)", n: { label: "days before", d: 3, min: 1, max: 14 } },
   probation: { label: "Probation ending", who: "Bell and email to HR (the admins if there's no one in HR)", n: { label: "days before", d: 7, min: 1, max: 30 } },
 };
 export type RuleKey = keyof typeof AUTOMATION;

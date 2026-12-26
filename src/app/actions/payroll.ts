@@ -65,7 +65,7 @@ async function build(runId: string, ym: string) {
     if (!s || (a.joined && a.joined > end)) return [];
     const o = old?.find((x) => x.user_id === a.id);
     const before = a.joined?.startsWith(ym) ? Number(a.joined.slice(8)) - 1 : 0;
-    const lop = Math.min(days, before + a.unpaid + a.absent);
+    const lop = Math.min(days, before + a.unpaid + a.absent + a.half / 2);
     const incentive = paidOut?.some((p) => p.user_id === a.id) ? 0 : Math.round((sales.find((m) => m.id === a.id)?.incentive ?? 0) / 100) * 100;
     return [{ run_id: runId, user_id: a.id, month: `${ym}-01`, days, lop, note: o?.note ?? null, ...payslip(s, { days, lop, incentive, bonus: o?.bonus ?? 0, other: o?.other_deduction ?? 0 }) }];
   });

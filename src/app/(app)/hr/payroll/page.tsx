@@ -39,7 +39,7 @@ export default async function Payroll({ searchParams }: { searchParams: Promise<
         <form action={preparePayroll} className="card space-y-3">
           <h2 className="font-bold text-navy">Prepare a month</h2>
           <label className="block"><span className="label">Month</span><input className="input" type="month" name="month" required max={today.slice(0, 7)} defaultValue={month ?? ""} /></label>
-          <p className="muted text-xs">Loss-of-pay days come from attendance: days before joining, approved unpaid leave and days absent (no check-in and no leave). Salespeople get the month&apos;s incentive unless it was marked paid already. You can change any of it before making it final.</p>
+          <p className="muted text-xs">Loss-of-pay days come from attendance: days before joining, approved unpaid leave, days absent (no check-in and no leave) and half a day for each half day worked. Salespeople get the month&apos;s incentive unless it was marked paid already. You can change any of it before making it final.</p>
           <button className="btn">Prepare payroll</button>
         </form>
         <section className="card overflow-x-auto">

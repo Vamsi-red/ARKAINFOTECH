@@ -6,6 +6,7 @@ import type { Rules } from "./rules-core";
 import { addDays, holidaySet, hrSettings, istTime, niceDay, probationEnd, STAFF_ROLES, weekday } from "./hr";
 import { workFor } from "./work";
 import { has } from "@/lib/roles";
+import { meFor } from "./auth";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -15,7 +16,7 @@ export async function workAlerts(today: string, rules: Rules) {
   const { data } = await db.from("profiles").select("id, full_name, email, role, extra_roles, reports_to, employment_status, joined_on, email_alerts, daily_email").in("role", [...STAFF_ROLES]).eq("is_demo", false);
   const staff = data ?? [], byId = new Map(staff.map((p) => [p.id, p]));
   const nm = (id: string) => byId.get(id)?.full_name || byId.get(id)?.email || "someone";
-  const sent = { days: 0, absent: 0, reports: 0, probation: 0, students: 0 };
+  const sent = { days: 0, absent: 0, reports: 0, probation: 0, reviews: 0, students: 0 };
 
   // 1) Your day: overdue and due-today tasks, today's meetings. Bell for everyone with something; email when a task is overdue or there's a meeting.
   const [{ data: tasks }, { data: meetings }] = await Promise.all([
@@ -73,6 +74,24 @@ export async function workAlerts(today: string, rules: Rules) {
       sent.probation++;
       const emails = to.filter((h) => h.email_alerts).map((h) => h.email).filter((x): x is string => !!x);
       if (emails.length) await sendEmail(emails, title, [`${nm(p.id)} joined on ${niceDay(p.joined_on!)}; ${s.probation} months of probation ${e === today ? "end today" : `end on ${niceDay(e)}`}.`, "Change their status on their employee page once you decide."], { label: "Open their details", url: `${site}${url}` });
+    }
+  }
+
+  // 4b) Performance reviews: some days before the due date and on the day → whoever's turn it is: the person (self-assessment),
+  // then their manager, or HR when they have no manager.
+  if (rules.reviews.on) {
+    const { data: due } = await db.from("reviews").select("id, user_id, period, due_on, status, reviewer_id").in("status", ["self", "manager"]).in("due_on", [today, addDays(today, rules.reviews.n)]);
+    const hr = staff.filter((p) => has(p, "hr")), hrTo = hr.length ? hr : staff.filter((p) => p.role === "admin");
+    for (const r of (due ?? []).filter((x) => byId.has(x.user_id))) {
+      const self = r.status === "self", boss = r.reviewer_id ? byId.get(r.reviewer_id) : undefined;
+      const to = self ? [byId.get(r.user_id)!] : boss ? [boss] : hrTo, on = r.due_on === today ? "today" : `on ${niceDay(r.due_on)}`;
+      const title = self ? `Your self-assessment for ${r.period} is due ${on}` : `Review to write: ${nm(r.user_id)}, due ${on}`;
+      const url = (p: (typeof staff)[number]) => (self ? `${meFor(p.role)}#reviews` : boss ? `${meFor(p.role)}?s=to-review#to-review` : "/hr/reviews");
+      const body = self ? "Write your self-assessment on My HR." : `${nm(r.user_id)} has written their self-assessment. Rate them and write your feedback.`;
+      const got = await notify(to.map((p) => ({ user_id: p.id, title, body, url: url(p), key: `review:${r.id}:${r.status}:${r.due_on === today ? 0 : rules.reviews.n}:${p.id}` })));
+      if (!got.length) continue;
+      sent.reviews++;
+      for (const p of to.filter((x) => x.email_alerts && x.email)) await sendEmail(p.email!, title, [body], { label: "Open it", url: `${site}${url(p)}` });
     }
   }
 

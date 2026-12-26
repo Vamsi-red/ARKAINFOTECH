@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { managerReview, selfReview, setGoals } from "@/app/actions/talent";
+import { hrReview, managerReview, selfReview, setGoals } from "@/app/actions/talent";
 import { niceDay, PLAN_STATUS, RATINGS } from "@/lib/hr";
 import type { Database } from "@/lib/database.types";
 import { Flash, Status } from "@/components/app/ui";
@@ -16,7 +16,18 @@ export function ReviewBody({ r, reviewer }: { r: Review; reviewer?: string }) {
       {r.goals ? <div><p className="text-xs font-semibold uppercase text-slate-500">Goals</p><p className="whitespace-pre-line">{r.goals}</p></div> : null}
       {r.self_at ? <div><p className="text-xs font-semibold uppercase text-slate-500">Self-assessment</p><Stars n={r.self_rating} /><p className="whitespace-pre-line text-slate-700">{r.self_note}</p></div> : null}
       {r.manager_at ? <div><p className="text-xs font-semibold uppercase text-slate-500">Review{reviewer ? ` by ${reviewer}` : ""}</p><Stars n={r.manager_rating} /><p className="whitespace-pre-line text-slate-700">{r.manager_note}</p></div> : null}
+      {r.hr_at ? <div><p className="text-xs font-semibold uppercase text-slate-500">HR assessment</p><Stars n={r.hr_rating} /><p className="whitespace-pre-line text-slate-700">{r.hr_note}</p></div> : null}
     </div>
+  );
+}
+export function HrForm({ r }: { r: Review }) {
+  return (
+    <form action={hrReview} className="mt-3 grid gap-2 border-t border-line pt-3">
+      <input type="hidden" name="id" value={r.id} />
+      <label className="block"><span className="label">HR rating</span><RatingSelect name="hr_rating" /></label>
+      <label className="block"><span className="label">HR assessment</span><textarea className="input min-h-20" name="hr_note" required maxLength={2000} placeholder="Attendance, conduct, working with others, anything the manager's review doesn't cover." /></label>
+      <div><button className="btn">Add HR assessment</button></div>
+    </form>
   );
 }
 export function ManagerForm({ r, back }: { r: Review; back?: string }) {

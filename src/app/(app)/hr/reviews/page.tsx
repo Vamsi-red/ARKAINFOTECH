@@ -8,7 +8,7 @@ import { addDays, niceDay, PLAN_STATUS, STAFF_ROLES } from "@/lib/hr";
 import { monthOf, monthRange, periodOf, quarterOf } from "@/lib/periods";
 import { Flash, PageTitle, Status, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
-import { ManagerForm, ReviewBody } from "@/app/(app)/_content/hr/MyReviews";
+import { HrForm, ManagerForm, ReviewBody } from "@/app/(app)/_content/hr/MyReviews";
 
 export const metadata: Metadata = { title: "Reviews" };
 const avg = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x != null); return v.length ? (v.reduce((a, x) => a + x, 0) / v.length).toFixed(1) : "-"; };
@@ -73,12 +73,13 @@ export default async function Reviews({ searchParams }: { searchParams: Promise<
         <button className="btn">Start reviews</button>
       </form>
 
-      <section className="card mb-6 overflow-x-auto">
+      <section id="done" className="card mb-6 scroll-mt-6 overflow-x-auto">
         <h2 className="font-bold text-navy">Done</h2>
-        {done.length ? <table className="table mt-2"><thead><tr><th>Name</th><th>Period</th><th>Self</th><th>Manager</th><th>By</th><th></th></tr></thead><tbody>{done.slice(0, 50).map((r) => (
+        {done.length ? <table className="table mt-2"><thead><tr><th>Name</th><th>Period</th><th>Self</th><th>Manager</th><th>By</th><th>HR</th><th></th></tr></thead><tbody>{done.slice(0, 50).map((r) => (
           <tr key={r.id}><td className="font-semibold"><Link href={`/hr/employees/${r.user_id}#career`} className="hover:underline">{name(r.user_id)}</Link></td><td>{r.period}</td><td>{r.self_rating ?? "-"}/5</td><td className="font-semibold">{r.manager_rating}/5</td>
             <td className="text-sm">{name(r.manager_by)}<p className="muted text-xs">{when(r.manager_at)}</p></td>
-            <td><details><summary className="cursor-pointer text-sm text-brand-600 underline">Read</summary><div className="mt-2 w-80 max-w-full"><ReviewBody r={r} /></div></details></td></tr>))}</tbody></table>
+            <td className="text-sm">{r.hr_at ? `${r.hr_rating}/5` : "-"}</td>
+            <td><details><summary className="cursor-pointer text-sm text-brand-600 underline">{r.hr_at || r.user_id === user.id ? "Read" : "Read · add HR's"}</summary><div className="mt-2 w-80 max-w-full"><ReviewBody r={r} />{r.hr_at || r.user_id === user.id ? null : <HrForm r={r} />}</div></details></td></tr>))}</tbody></table>
           : <p className="muted mt-2 text-sm">None yet.</p>}
       </section>
 

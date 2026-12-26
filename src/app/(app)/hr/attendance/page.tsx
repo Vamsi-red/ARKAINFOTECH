@@ -4,7 +4,7 @@ import { requireHr } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/enquiry-query";
 import { saveAttendance } from "@/app/actions/hr";
-import { addDays, attendanceMonth, fmtHours, hrSettings, isDay, isEarly, isLate, istClock, istTime, niceDay, STAFF_ROLES, weekday, workedHours, distance } from "@/lib/hr";
+import { addDays, attendanceMonth, fmtHours, hrSettings, isDay, isEarly, isLate, istClock, istTime, isHalfDay, niceDay, STAFF_ROLES, weekday, workedHours, distance } from "@/lib/hr";
 import { Flash, PageTitle, Downloads } from "@/components/app/ui";
 
 export const metadata: Metadata = { title: "Attendance" };
@@ -26,7 +26,7 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
   const off = hol ? `Holiday: ${hol.name}` : s.weekOff.includes(weekday(day)) ? "Weekly off" : null;
   const status = (id: string, joined: string) => {
     const r = rows?.find((x) => x.user_id === id), l = leave?.find((x) => x.user_id === id && x.kind !== "wfh");
-    if (r?.check_in) return isLate(r.check_in, s) ? "Late" : "Present";
+    if (r?.check_in) return !l?.half_day && isHalfDay(r, s) ? "Half day" : isLate(r.check_in, s) ? "Late" : "Present";
     if (l) return l.half_day ? "Half-day leave" : "On leave";
     if (day < joined) return "Not joined yet";
     if (off) return off.startsWith("Holiday") ? "Holiday" : "Weekly off";
@@ -72,10 +72,10 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
           {nextMonth <= today.slice(0, 7) ? <Link className="text-sm text-brand-600 underline" href={`/hr/attendance?day=${day}&month=${nextMonth}`}>{nextMonth} →</Link> : null}
           <span className="ml-auto flex gap-2"><Downloads className="btn-ghost !h-9" href={`/hr/attendance/export?month=${month}`} label="Download CSV" /></span>
         </div>
-        <table className="table"><thead><tr><th>Name</th><th>Department</th><th>Present</th><th>Late</th><th>Left early</th><th>From home</th><th>Leave</th><th>Absent</th></tr></thead>
-          <tbody>{summary.map((r) => <tr key={r.id}><td className="font-semibold">{r.name}<p className="muted text-xs font-normal">{r.code}</p></td><td>{r.dept || "-"}</td><td>{r.present}</td><td>{r.late}</td><td>{r.early}</td><td>{r.wfh}</td><td>{r.leave}</td>
+        <table className="table"><thead><tr><th>Name</th><th>Department</th><th>Present</th><th>Late</th><th>Left early</th><th>Half day</th><th>From home</th><th>Leave</th><th>Absent</th></tr></thead>
+          <tbody>{summary.map((r) => <tr key={r.id}><td className="font-semibold">{r.name}<p className="muted text-xs font-normal">{r.code}</p></td><td>{r.dept || "-"}</td><td>{r.present}</td><td>{r.late}</td><td>{r.early}</td><td>{r.half}</td><td>{r.wfh}</td><td>{r.leave}</td>
             <td className={r.absent ? "font-semibold text-red-700" : ""}>{r.absent}</td></tr>)}</tbody></table>
-        <p className="muted mt-2 text-xs">Absent = working days before today with no check-in and no approved leave, counted from the joining date.</p>
+        <p className="muted mt-2 text-xs">Absent = working days before today with no check-in and no approved leave, counted from the joining date. Half day = worked under half the office day ({s.start} to {s.end}) without half-day leave; payroll counts it as half a day of loss of pay.</p>
       </section>
     </>
   );

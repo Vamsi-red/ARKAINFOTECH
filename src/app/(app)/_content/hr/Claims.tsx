@@ -6,6 +6,7 @@ import { Status, paise } from "@/components/app/ui";
 import Uploader from "@/components/app/Uploader";
 import Confirm from "@/components/app/Confirm";
 import type { ReactNode } from "react";
+import { dayLabel } from "@/lib/periods";
 
 // In My HR: claim back money spent on work, and follow your claims (Accounts approves, then pays).
 export default async function Claims({ me, flash }: { me: string; flash: ReactNode }) {
@@ -35,11 +36,11 @@ export default async function Claims({ me, flash }: { me: string; flash: ReactNo
       {data?.length ? <table className="table mt-4"><thead><tr><th>Spent on</th><th>What</th><th>Amount</th><th>Status</th><th></th></tr></thead>
         <tbody>{data.map((e) => {
           const url = signed.find((s) => s.path === e.bill_path)?.signedUrl;
-          return <tr key={e.id}><td className="whitespace-nowrap">{e.spent_on}</td>
+          return <tr key={e.id}><td className="whitespace-nowrap">{dayLabel(e.spent_on)}</td>
             <td><p>{e.description}</p><p className="muted text-xs">{e.category}{url ? <> · <a className="underline" href={url} target="_blank" rel="noopener">bill</a></> : null}</p></td>
             <td className="font-semibold">{paise(e.amount)}</td>
             <td><Status s={EXPENSE_STATUS[e.status]?.[1] ?? e.status} label={e.status === "approved" ? "Approved, to be paid" : EXPENSE_STATUS[e.status]?.[0]} />
-              {e.status === "paid" ? <p className="muted mt-1 text-xs">{PAY_METHODS[e.paid_via as keyof typeof PAY_METHODS] ?? ""} · {e.paid_on}</p> : null}
+              {e.status === "paid" ? <p className="muted mt-1 text-xs">{PAY_METHODS[e.paid_via as keyof typeof PAY_METHODS] ?? ""} · {e.paid_on ? dayLabel(e.paid_on) : ""}</p> : null}
               {e.status === "rejected" && e.note ? <p className="mt-1 max-w-56 text-xs text-red-700">{e.note}</p> : null}</td>
             <td>{e.status === "submitted" ? <form action={withdrawClaim}><input type="hidden" name="id" value={e.id} /><Confirm message="Withdraw this claim?" className="text-xs text-red-600 underline">Withdraw</Confirm></form> : null}</td></tr>;
         })}</tbody></table> : null}

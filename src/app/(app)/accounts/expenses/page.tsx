@@ -9,6 +9,7 @@ import { Flash, PageTitle, Stat, Status, paise, Downloads } from "@/components/a
 import Uploader from "@/components/app/Uploader";
 import Confirm from "@/components/app/Confirm";
 import type { Tables } from "@/lib/database.types";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Expenses" };
 type Expense = Tables<"expenses">;
@@ -49,7 +50,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
         <h2 className="px-5 pt-5 font-bold text-navy">Claims to approve ({claims.length})</h2>
         <p className="muted px-5 text-sm">Team members asking for money back. Approved claims move to “To pay”.</p>
         <table className="table mt-2"><thead><tr><th>Spent on</th><th>What</th><th>Amount</th><th>Bill</th><th></th></tr></thead>
-          <tbody>{claims.map((e) => <tr key={e.id}><td className="whitespace-nowrap">{e.spent_on}</td><td>{what(e)}</td><td>{amt(e)}</td><td>{bill(e)}</td>
+          <tbody>{claims.map((e) => <tr key={e.id}><td className="whitespace-nowrap">{dayLabel(e.spent_on)}</td><td>{what(e)}</td><td>{amt(e)}</td><td>{bill(e)}</td>
             <td><div className="flex flex-wrap items-center gap-3">
               {e.claimed_by === user.id && !isAdmin ? <span className="muted text-xs">Your own claim: someone else approves it</span>
                 : overLimit(lim, "expense", e.amount, isAdmin) ? <span className="pill bg-amber-50 text-amber-800">Over {paise(lim.expense)}: an admin approves</span> : <form action={decideExpense}><input type="hidden" name="id" value={e.id} /><button name="decision" value="approve" className="btn !py-2">Approve</button></form>}
@@ -63,7 +64,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
         <h2 className="px-5 pt-5 font-bold text-navy">To pay ({topay.length} · {paise(sum(topay))})</h2>
         <p className="muted px-5 text-sm">Bills not paid yet and approved claims. Mark each paid once the money is sent.</p>
         <table className="table mt-2"><thead><tr><th>Date</th><th>What</th><th>Amount</th><th>Bill</th><th>Paid</th></tr></thead>
-          <tbody>{topay.map((e) => <tr key={e.id}><td className="whitespace-nowrap">{e.spent_on}</td><td>{what(e)}</td><td>{amt(e)}</td><td>{bill(e)}</td>
+          <tbody>{topay.map((e) => <tr key={e.id}><td className="whitespace-nowrap">{dayLabel(e.spent_on)}</td><td>{what(e)}</td><td>{amt(e)}</td><td>{bill(e)}</td>
             <td><form action={payExpense} className="flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={e.id} />
               <select className="input !w-auto !py-1.5 text-sm" name="paid_via" aria-label="Paid by" defaultValue="bank">{Object.entries(PAY_METHODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
               <input className="input !w-32 !py-1.5 text-sm" name="reference" placeholder="Reference" aria-label="Reference" maxLength={120} />
@@ -103,9 +104,9 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
       </div>
       <div className="card overflow-x-auto p-0"><table className="table">
         <thead><tr><th>Date</th><th>What</th><th>Amount</th><th>Status</th><th>Bill</th><th></th></tr></thead>
-        <tbody>{rows.map((e) => <tr key={e.id}><td className="whitespace-nowrap">{e.spent_on}</td><td>{what(e)}</td><td>{amt(e)}</td>
+        <tbody>{rows.map((e) => <tr key={e.id}><td className="whitespace-nowrap">{dayLabel(e.spent_on)}</td><td>{what(e)}</td><td>{amt(e)}</td>
           <td><Status s={EXPENSE_STATUS[e.status]?.[1] ?? e.status} label={EXPENSE_STATUS[e.status]?.[0]} />
-            {e.status === "paid" ? <p className="muted mt-1 text-xs">{PAY_METHODS[e.paid_via as keyof typeof PAY_METHODS] ?? ""} · {e.paid_on}{e.reference ? ` · ${e.reference}` : ""}</p> : null}
+            {e.status === "paid" ? <p className="muted mt-1 text-xs">{PAY_METHODS[e.paid_via as keyof typeof PAY_METHODS] ?? ""} · {e.paid_on ? dayLabel(e.paid_on) : ""}{e.reference ? ` · ${e.reference}` : ""}</p> : null}
             {e.status === "rejected" && e.note ? <p className="mt-1 max-w-48 text-xs text-red-700">{e.note}</p> : null}</td>
           <td>{bill(e)}</td>
           <td>{e.claimed_by ? null : <form action={deleteExpense}><input type="hidden" name="id" value={e.id} /><Confirm message={`Delete “${e.description}” (${paise(e.amount)})?`} className="text-xs text-red-600 underline">Delete</Confirm></form>}</td></tr>)}</tbody></table>

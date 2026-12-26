@@ -9,10 +9,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { DOC_KINDS, type DocKind } from "@/lib/support";
 import type { FormState } from "./auth";
 import { STATES } from "@/lib/invoices";
-import { LESSON_KEY, accessOpen } from "@/lib/lms-core";
+import { LESSON_KEY, RATE_CLASS_DAYS, accessOpen } from "@/lib/lms-core";
 import { todayIST } from "@/lib/enquiry-query";
 import { financePeople, refundedOn } from "@/lib/accounts";
-import { tell } from "@/lib/notify";
+import { notify, tell } from "@/lib/notify";
 import { siteUrl } from "@/lib/email";
 
 const schema = z.object({
@@ -222,4 +222,57 @@ export async function setTarget(form: FormData) {
   if (!clear && day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day <= today || day > new Date(Date.parse(today) + 730 * 864e5).toISOString().slice(0, 10))) back("Pick a date after today, within 2 years.", "error");
   await createAdminClient().from("enrolments").update({ target_on: clear || !day ? null : day }).eq("id", id).eq("student_id", profile.id);
   back(clear || !day ? "Goal cleared." : "Goal saved. Here's your weekly plan.");
+}
+
+// Live classes: tell the trainer before a class that you can't make it (or take it back), and rate a class after it.
+// Only for classes in a batch you're in (with access) that weren't cancelled.
+async function myClass(id: string) {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const sb = await createClient();
+  const { data: s } = await sb.from("class_sessions").select("id, batch_id, starts_at, title, cancelled_at, batches(trainer_id)").eq("id", id).maybeSingle();
+  if (!s || s.cancelled_at) return null;
+  const { data: inIt } = await sb.rpc("in_batch", { b: s.batch_id });
+  return inIt ? s : null;
+}
+function toClasses(kind: "ok" | "error", msg: string, id?: string): never {
+  revalidatePath("/portal/classes");
+  redirect(`/portal/classes?${kind}=${encodeURIComponent(msg)}${id ? `#c-${id}` : ""}`);
+}
+
+export async function cantMakeIt(form: FormData) {
+  const { profile } = await requireStudent("/portal/classes");
+  const id = String(form.get("session_id") ?? ""), reason = String(form.get("reason") ?? "").trim().slice(0, 300);
+  const s = await myClass(id);
+  if (!s || s.starts_at <= new Date().toISOString()) toClasses("error", "You can tell your trainer only before the class starts.");
+  if (reason.length < 2) toClasses("error", "Please say why in a few words.", id);
+  await createAdminClient().from("class_absences").upsert({ session_id: id, student_id: profile.id, reason, created_at: new Date().toISOString() });
+  const trainer = s.batches?.trainer_id;
+  if (trainer) {
+    const on = new Date(s.starts_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    await notify([{ user_id: trainer, title: `${profile.full_name || "A student"} can't make the class on ${on}`, body: reason, url: `/trainer/batches/${s.batch_id}?tab=classes`, key: `away:${id}:${profile.id}` }]);
+  }
+  toClasses("ok", "Done: your trainer knows you can't make it.", id);
+}
+
+export async function undoCantMakeIt(form: FormData) {
+  const { profile } = await requireStudent("/portal/classes");
+  const id = String(form.get("session_id") ?? "");
+  const s = await myClass(id);
+  if (!s || s.starts_at <= new Date().toISOString()) toClasses("error", "The class has already started.");
+  await createAdminClient().from("class_absences").delete().eq("session_id", id).eq("student_id", profile.id);
+  toClasses("ok", "Done: you're down as coming.", id);
+}
+
+export async function rateClass(form: FormData) {
+  const { profile } = await requireStudent("/portal/classes");
+  const id = String(form.get("session_id") ?? ""), rating = Number(form.get("rating"));
+  const comment = String(form.get("comment") ?? "").trim().slice(0, 1000) || null;
+  const s = await myClass(id), started = s ? Date.parse(s.starts_at) : NaN;
+  if (!s || started > Date.now() || Date.now() - started > RATE_CLASS_DAYS * 864e5) toClasses("error", "This class can't be rated now.");
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) toClasses("error", "Pick a rating from 1 to 5.", id);
+  const db = createAdminClient();
+  const { data: a } = await db.from("attendance").select("present").eq("session_id", id).eq("student_id", profile.id).maybeSingle();
+  if (a && !a.present) toClasses("error", "You were marked absent for this class.", id);
+  await db.from("class_feedback").upsert({ session_id: id, student_id: profile.id, rating, comment, created_at: new Date().toISOString() });
+  toClasses("ok", "Thanks for rating the class.", id);
 }

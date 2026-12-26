@@ -8,6 +8,7 @@ import { sweepStaleLeads, daysLeft, leadScore, monthOf, monthRange, monthStats, 
 import { toggleLeave } from "@/app/actions/sales";
 import { Flash, PageTitle, Stat, paise } from "@/components/app/ui";
 import { OPEN_STAGES, STAGES, STAGE_LABEL, stageLabel } from "@/lib/stages";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Sales dashboard" };
 
@@ -73,7 +74,7 @@ export default async function SalesHome({ searchParams }: { searchParams: Promis
         <section className="card p-0"><div className="flex items-center justify-between px-5 pt-5"><h2 className="font-bold text-navy">Follow up today</h2><a className="text-sm text-brand-600 underline" href="/sales/enquiries?due=1&owner=me">All</a></div>
           {due.length ? <ul className="mt-2 divide-y divide-line">{due.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {e.phone}</p></div>
-              <span className="pill shrink-0 bg-red-50 text-red-700">{e.next_follow_up ?? "waiting 24h+"}</span></li>))}</ul>
+              <span className="pill shrink-0 bg-red-50 text-red-700">{e.next_follow_up ? dayLabel(e.next_follow_up) : "waiting 24h+"}</span></li>))}</ul>
             : <p className="muted px-5 pb-5 pt-2">Nothing due. Nice work.</p>}</section>
 
         <section className="card p-0"><div className="px-5 pt-5"><h2 className="font-bold text-navy">Team leaderboard · {label}</h2></div>

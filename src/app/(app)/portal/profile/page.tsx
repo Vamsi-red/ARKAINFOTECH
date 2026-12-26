@@ -57,9 +57,6 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           <button className="btn">Add document</button>
         </form>
       </section>
-
-      <section className="card mt-6 flex max-w-4xl flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-navy">Password</h2><p className="muted">Got a temporary password by email? Set your own here.</p></div>
-        <a className="btn-ghost" href="/reset-password">Change password</a></section>
     </>
   );
 }

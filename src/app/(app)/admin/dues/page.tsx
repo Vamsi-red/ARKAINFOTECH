@@ -6,6 +6,7 @@ import { Flash, PageTitle, Stat, paise, when } from "@/components/app/ui";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decideCash } from "@/app/actions/sales";
 import WhatsAppPicker from "@/components/app/WhatsAppPicker";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Fee dues" };
 const plus = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
@@ -44,7 +45,7 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ o
         <section key={g.t} className="card mb-6 overflow-x-auto p-0"><h2 className={`px-5 pt-5 font-bold ${g.tone}`}>{g.t}</h2>
           <table className="table mt-2"><thead><tr><th>Due</th><th>Student</th><th>Course</th><th>Amount</th><th></th></tr></thead>
             <tbody>{g.r.map((d) => (
-              <tr key={d.id}><td className="whitespace-nowrap">{d.due_on}</td>
+              <tr key={d.id}><td className="whitespace-nowrap">{dayLabel(d.due_on)}</td>
                 <td>{isAdmin ? <a className="font-semibold text-navy hover:underline" href={`/admin/students/${d.student_id}#instalments`}>{d.profiles?.full_name || d.profiles?.email}</a> : <span className="font-semibold text-navy">{d.profiles?.full_name || d.profiles?.email}</span>}<p className="muted text-xs">{d.profiles?.phone ?? "no phone"}</p></td>
                 <td>{d.courses?.title}{d.note ? <p className="muted text-xs">{d.note}</p> : null}</td><td className="font-semibold">{paise(d.amount)}</td>
                 <td className="whitespace-nowrap"><div className="flex items-center gap-3">

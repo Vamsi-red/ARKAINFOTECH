@@ -10,6 +10,7 @@ import { ROLE_LABEL } from "@/lib/org";
 import { INVOICE_STATUS, invoiceNo } from "@/lib/invoices";
 import { DOC_CATEGORY, ISSUE_STATUS, PURCHASE_STATE, purchaseState, type DocCategory } from "@/lib/ops";
 import { has } from "@/lib/roles";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Search" };
 type Hit = { href: string; title: string; sub: string; tag?: string };
@@ -57,14 +58,14 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
     add("People", people?.data?.map((s) => ({ href: s.role === "student" ? `/admin/students/${s.id}` : `/admin/team/${s.id}`, title: s.full_name || s.email || "No name", sub: [s.email, s.phone].filter(Boolean).join(" · "), tag: s.role })));
     add("Payments", pays?.data?.map((p) => ({ href: p.receipt_no ? `/receipt/${p.id}` : admin ? "/admin/payments" : "/accounts/payments", title: `${paise(p.amount)} · ${p.profiles?.full_name ?? ""}`, sub: [p.receipt_no ? `ARKA-${p.receipt_no}` : "", p.reference, when(p.created_at)].filter(Boolean).join(" · "), tag: p.status })));
     add("Courses", courses?.data?.filter((c) => role !== "counsellor" || c.published).map((c) => ({ href: role === "counsellor" ? `/courses/${c.slug}` : `${base}/courses/${c.id}`, title: c.title, sub: `/courses/${c.slug}`, tag: role === "counsellor" ? undefined : c.published ? "published" : "draft" })));
-    add("Batches", batches?.data?.map((b) => ({ href: admin ? `/admin/batches/${b.id}` : `${base}/batches`, title: `${b.courses?.title} · ${b.name}`, sub: `starts ${b.starts_on}` })));
+    add("Batches", batches?.data?.map((b) => ({ href: admin ? `/admin/batches/${b.id}` : `${base}/batches`, title: `${b.courses?.title} · ${b.name}`, sub: `starts ${dayLabel(b.starts_on)}` })));
     add("Blog posts", posts?.data?.map((p) => ({ href: `${admin ? "/admin" : base}/blog/${p.id}`, title: p.title, sub: "", tag: p.published ? "published" : "draft" })));
 
     // Trainers: their own batches and the students in them (service key, limited to the trainer's batches).
     if (role === "trainer") {
       const { data: mine } = await db.from("batches").select("id, name, starts_on, courses(title)").eq("trainer_id", user.id);
       const hit = (mine ?? []).filter((b) => `${b.name} ${b.courses?.title}`.toLowerCase().includes(q.toLowerCase()));
-      add("My batches", hit.map((b) => ({ href: `/trainer/batches/${b.id}`, title: `${b.courses?.title} · ${b.name}`, sub: `starts ${b.starts_on}` })));
+      add("My batches", hit.map((b) => ({ href: `/trainer/batches/${b.id}`, title: `${b.courses?.title} · ${b.name}`, sub: `starts ${dayLabel(b.starts_on)}` })));
       if (mine?.length) {
         const { data: st } = await db.from("enrolments").select("batch_id, profiles!enrolments_student_id_fkey!inner(id, full_name, email, phone)").in("batch_id", mine.map((b) => b.id)).eq("status", "active")
           .or(`full_name.ilike.${like},email.ilike.${like}${digits.length >= 4 ? `,phone.ilike.%${digits}%` : ""}`, { referencedTable: "profiles" }).limit(10);

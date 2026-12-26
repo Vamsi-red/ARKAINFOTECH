@@ -8,6 +8,7 @@ import { allRows, financeYear, fyLabel, fyOf, monthLabel } from "@/lib/accounts"
 import { addDays, hrSettings, isLate, niceDay, probationEnd, STAFF_ROLES, weekday } from "@/lib/hr";
 import HealthList from "@/components/app/HealthList";
 import { STAGES, STAGE_LABEL, WORKING_STAGES } from "@/lib/stages";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Command center" };
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
@@ -159,7 +160,7 @@ export default async function AdminHome() {
           {dueLeads.length ? <ul className="mt-2 divide-y divide-line">{dueLeads.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
               <div><a className="font-semibold text-navy hover:underline" href={`/admin/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {e.phone}</p></div>
-              <span className="pill shrink-0 bg-red-50 text-red-700">{e.next_follow_up ?? "waiting 24h+"}</span></li>))}</ul>
+              <span className="pill shrink-0 bg-red-50 text-red-700">{e.next_follow_up ? dayLabel(e.next_follow_up) : "waiting 24h+"}</span></li>))}</ul>
             : <p className="muted px-5 pb-5 pt-2">Nothing due. Every lead has been followed up.</p>}
         </section>
         <section className="card overflow-x-auto"><h2 className="mb-3 font-bold text-navy">Leads by source <span className="font-normal text-slate-500">(last 90 days)</span></h2>

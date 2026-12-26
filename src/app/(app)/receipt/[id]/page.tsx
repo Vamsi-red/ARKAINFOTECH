@@ -8,6 +8,7 @@ import { getContent } from "@/lib/content";
 import { STATES } from "@/lib/invoices";
 import PrintButton, { BackButton } from "./PrintButton";
 import { has } from "@/lib/roles";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Payment receipt", robots: { index: false } };
 const METHOD: Record<string, string> = { upi: "UPI", cash: "Cash", bank: "Bank transfer", card: "Card", other: "Other" };
@@ -61,7 +62,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
                 <tr><td>SGST (9%)</td><td className="text-right">{rupees(sgst)}</td></tr>
               </> : <tr><td>GST (18%){acc.sac ? <span className="text-xs text-slate-500"> · SAC {acc.sac}</span> : null}</td><td className="text-right">{rupees(p.gst_amount)}</td></tr>}
             </> : <>
-              <tr><td><p className="font-semibold">{p.courses?.title}</p>{p.batches ? <p className="text-xs text-slate-500">{p.batches.name} · starts {p.batches.starts_on}</p> : null}</td><td className="text-right">{rupees(p.list_amount ?? p.amount)}</td></tr>
+              <tr><td><p className="font-semibold">{p.courses?.title}</p>{p.batches ? <p className="text-xs text-slate-500">{p.batches.name} · starts {dayLabel(p.batches.starts_on)}</p> : null}</td><td className="text-right">{rupees(p.list_amount ?? p.amount)}</td></tr>
               {discount ? <tr><td>Discount</td><td className="text-right text-emerald-700">−{rupees(discount)}</td></tr> : null}
             </>}
             <tr><td className="font-bold">Total paid</td><td className="text-right text-lg font-bold text-navy">{rupees(p.amount)}</td></tr>

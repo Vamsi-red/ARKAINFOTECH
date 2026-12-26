@@ -5,6 +5,7 @@ import { PageTitle, Stat, paise } from "@/components/app/ui";
 import { todayIST } from "@/lib/enquiry-query";
 import { monthLabel, nextMonthStart } from "@/lib/accounts";
 import { hours, trainerReport } from "@/lib/trainer-report";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "My batches" };
 const when = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -33,13 +34,14 @@ export default async function TrainerHome() {
       <PageTitle title={`Hi ${(profile.full_name || "there").split(" ")[0]}`} sub="Your batches: take attendance, share class links and recordings, review assignments." />
       {me || paid?.length ? <section className="card mb-6"><h2 className="font-bold text-navy">{monthLabel(month)} so far</h2>
         <p className="muted text-sm">Press Start class when you begin (from 30 minutes before) and take attendance at the end; that&apos;s how your classes are counted.</p>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           <Stat label="Classes held" value={me?.held ?? 0} hint={me ? `${hours(me.minutes)} taught` : undefined} />
           <Stat label="Started late" value={me?.late ?? 0} hint={`more than 10 minutes after the start`} />
           <Stat label="Not started" value={me?.missed ?? 0} hint={`${me?.cancelled ?? 0} cancelled`} />
+          <Stat label="Class rating" value={me?.rating ? `${me.rating}/5` : "-"} hint={me?.ratings ? `from ${me.ratings} student rating${me.ratings === 1 ? "" : "s"}` : "students rate classes after them"} />
           <Stat label="Pay so far" value={me?.pay ? paise(me.pay) : "-"} hint={me?.unrated ? `${me.unrated} class${me.unrated === 1 ? "" : "es"} without a rate` : "at your batches' hourly rates"} />
         </div>
-        {paid?.length ? <p className="muted mt-3 text-sm">Paid: {paid.map((p) => `${monthLabel(p.month)} ${paise(p.amount)} on ${p.paid_on}`).join(" · ")}</p> : null}
+        {paid?.length ? <p className="muted mt-3 text-sm">Paid: {paid.map((p) => `${monthLabel(p.month)} ${paise(p.amount)} on ${dayLabel(p.paid_on)}`).join(" · ")}</p> : null}
       </section> : null}
       <div className="grid gap-4 lg:grid-cols-2">{(batches ?? []).map((b) => {
         const n = (next ?? []).find((s) => s.batch_id === b.id), r = toReview(b.id);
@@ -47,7 +49,7 @@ export default async function TrainerHome() {
           <a key={b.id} href={`/trainer/batches/${b.id}`} className="card block transition hover:ring-2 hover:ring-navy/20">
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">{b.courses?.title}</p>
             <p className="mt-1 text-lg font-bold text-navy">{b.name}</p>
-            <p className="muted text-sm">{b.starts_on}{b.ends_on ? ` to ${b.ends_on}` : ""}{b.schedule ? ` · ${b.schedule}` : ""} · {count(b.id)} student{count(b.id) === 1 ? "" : "s"}</p>
+            <p className="muted text-sm">{dayLabel(b.starts_on)}{b.ends_on ? ` to ${dayLabel(b.ends_on)}` : ""}{b.schedule ? ` · ${b.schedule}` : ""} · {count(b.id)} student{count(b.id) === 1 ? "" : "s"}</p>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
               <span className="pill bg-mist text-navy">{n ? `Next class: ${when(n.starts_at)}` : "No upcoming class"}</span>
               {r ? <span className="pill bg-amber-50 text-amber-800">{r} to review</span> : null}

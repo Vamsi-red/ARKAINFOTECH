@@ -19,6 +19,7 @@ import { acceptPaidAsFull, decideLink, logCall, meetLead } from "@/app/actions/s
 import { isOpen, leadNo, MEETING_KINDS, STAGES, stageLabel } from "@/lib/stages";
 import { meetingInput, meetingWhen, PRIORITY } from "@/lib/work";
 import { CALL_OUTCOMES, SCORE_TONE, SOURCES, leadScore } from "@/lib/sales-team";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Lead" };
 const ahead = (startsAt: string, minutes: number) => Date.parse(startsAt) + minutes * 60e3 > Date.now(); // not over yet
@@ -133,7 +134,7 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
                   <form action={decideLink}><input type="hidden" name="code" value={l.code} /><input type="hidden" name="enquiry_id" value={e.id} /><button name="decision" value="approve" className="font-semibold text-emerald-700 underline">Approve discount</button></form>
                   <form action={decideLink}><input type="hidden" name="code" value={l.code} /><input type="hidden" name="enquiry_id" value={e.id} /><button name="decision" value="reject" className="text-red-600 underline">Reject</button></form>
                 </> : <span className="text-amber-800">Waiting for a team lead or admin to approve this fee.</span>}</div> : null}
-                <p className="text-slate-600">Fee {rupee(l.fee)} + GST{l.min_amount ? ` · min ${rupee(l.min_amount)} a payment` : " · any amount"}{l.due_on ? ` · balance due ${l.due_on}` : ""}{paid ? "" : ` · valid until ${when(l.expires_at)}`}</p>
+                <p className="text-slate-600">Fee {rupee(l.fee)} + GST{l.min_amount ? ` · min ${rupee(l.min_amount)} a payment` : " · any amount"}{l.due_on ? ` · balance due ${dayLabel(l.due_on)}` : ""}{paid ? "" : ` · valid until ${when(l.expires_at)}`}</p>
                 {paid ? <p className="text-slate-600">Paid <b>{rupee(paid)}</b> of {rupee(l.fee)}{paid < l.fee ? <> · balance <b className="text-amber-800">{rupee(l.fee - paid)}</b></> : null}</p> : null}
                 {state === "Open" || state === "Part paid" ? <>
                   <p className="mt-1 select-all break-all font-mono text-xs text-slate-700">{url}</p>

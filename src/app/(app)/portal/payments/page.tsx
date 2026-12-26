@@ -3,6 +3,7 @@ import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Empty, Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
 import { askRefund } from "@/app/actions/student";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Payments" };
 const REFUND: Record<string, [string, string]> = { requested: ["Refund asked", "bg-amber-50 text-amber-800"], pending: ["Refund approved, on its way", "bg-sky-50 text-navy"],
@@ -35,7 +36,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
             return (
             <tr key={p.id} id={`p-${p.id}`} className="scroll-mt-6"><td className="whitespace-nowrap">{when(p.created_at)}</td>
               <td>{p.courses?.title}{p.course_ids && p.course_ids.length > 1 ? ` + ${p.course_ids.length - 1} more` : ""}{p.renewal ? <span className="block text-xs text-slate-500">Access renewal</span> : null}
-                {mine.map((r, i) => <p key={i} className="mt-1 text-xs"><span className={`pill ${REFUND[r.status]?.[1]}`}>{REFUND[r.status]?.[0]}</span> {paise(r.amount)}{r.status === "paid" && r.paid_on ? ` on ${r.paid_on}` : ""}{r.status === "declined" && r.decline_reason ? `: ${r.decline_reason}` : ""}</p>)}
+                {mine.map((r, i) => <p key={i} className="mt-1 text-xs"><span className={`pill ${REFUND[r.status]?.[1]}`}>{REFUND[r.status]?.[0]}</span> {paise(r.amount)}{r.status === "paid" && r.paid_on ? ` on ${dayLabel(r.paid_on)}` : ""}{r.status === "declined" && r.decline_reason ? `: ${r.decline_reason}` : ""}</p>)}
                 {canAsk ? <details className="mt-1"><summary className="cursor-pointer text-xs text-slate-500 underline">Ask for a refund</summary>
                   <form action={askRefund} className="mt-2 grid max-w-sm gap-2"><input type="hidden" name="payment_id" value={p.id} />
                     <textarea className="input min-h-16 text-sm" name="reason" required minLength={10} maxLength={500} placeholder="Why you'd like a refund" aria-label="Reason for the refund" />

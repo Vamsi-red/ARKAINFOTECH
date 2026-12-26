@@ -11,6 +11,7 @@ import { setVendorActive } from "@/app/actions/books";
 import VendorForm from "@/app/(app)/_content/VendorForm";
 import Uploader from "@/components/app/Uploader";
 import { Flash, PageTitle, Stat, Status, paise } from "@/components/app/ui";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Vendor" };
 
@@ -64,9 +65,9 @@ export default async function Vendor({ params, searchParams }: { params: Promise
       </details>
       <section className="card mb-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Bills and payments</h2>
         {rows.length ? <table className="table mt-2"><thead><tr><th>Date</th><th>What</th><th>Amount</th><th>Status</th><th>Bill</th></tr></thead>
-          <tbody>{rows.map((e) => { const u = e.bill_path ? signed.find((s) => s.path === e.bill_path)?.signedUrl : null; return <tr key={e.id}><td className="whitespace-nowrap">{e.spent_on}</td>
+          <tbody>{rows.map((e) => { const u = e.bill_path ? signed.find((s) => s.path === e.bill_path)?.signedUrl : null; return <tr key={e.id}><td className="whitespace-nowrap">{dayLabel(e.spent_on)}</td>
             <td><p className="font-semibold">{e.description}</p><p className="muted text-xs">{e.category}</p></td><td>{paise(e.amount)}{e.gst_amount ? <p className="muted text-xs">incl. GST {paise(e.gst_amount)}</p> : null}</td>
-            <td><Status s={EXPENSE_STATUS[e.status]?.[1] ?? e.status} label={EXPENSE_STATUS[e.status]?.[0]} />{e.status === "paid" ? <p className="muted mt-1 text-xs">{PAY_METHODS[e.paid_via as keyof typeof PAY_METHODS] ?? ""} · {e.paid_on}{e.reference ? ` · ${e.reference}` : ""}</p> : null}</td>
+            <td><Status s={EXPENSE_STATUS[e.status]?.[1] ?? e.status} label={EXPENSE_STATUS[e.status]?.[0]} />{e.status === "paid" ? <p className="muted mt-1 text-xs">{PAY_METHODS[e.paid_via as keyof typeof PAY_METHODS] ?? ""} · {e.paid_on ? dayLabel(e.paid_on) : ""}{e.reference ? ` · ${e.reference}` : ""}</p> : null}</td>
             <td>{u ? <a className="text-brand-600 underline" href={u} target="_blank" rel="noopener">Bill</a> : null}</td></tr>; })}</tbody></table>
           : <p className="muted p-5">Nothing recorded for {v.name} yet.</p>}
       </section>

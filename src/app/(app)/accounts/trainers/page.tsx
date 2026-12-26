@@ -6,6 +6,7 @@ import { monthLabel, nextMonthStart, PAY_METHODS } from "@/lib/accounts";
 import { hours, trainerReport } from "@/lib/trainer-report";
 import { payTrainer, saveTrainerRate } from "@/app/actions/books";
 import { Flash, PageTitle, Stat, paise } from "@/components/app/ui";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Trainer pay" };
 const prev = (m: string) => { const [y, mo] = m.split("-").map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`; };
@@ -49,7 +50,7 @@ export default async function TrainerPay({ searchParams }: { searchParams: Promi
                 <ul className="mt-1 space-y-0.5">{r.list.map((c) => <li key={c.id}>{new Date(c.starts_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {c.batch} · {c.minutes} min · <b>{c.mark === "on_time" ? "on time" : c.mark === "late" ? `${c.late} min late` : c.mark === "held" ? "held" : c.mark === "missed" ? "not started" : c.mark === "cancelled" ? `cancelled${c.reason ? `: ${c.reason}` : ""}` : "upcoming"}</b>{c.rate ? "" : " · no rate"}</li>)}</ul></details></td>
               <td>{r.held}</td><td>{hours(r.minutes)}</td><td>{r.late} · {r.missed ? <span className="font-semibold text-red-600">{r.missed}</span> : 0} · {r.cancelled}</td>
               <td><b>{r.pay ? paise(r.pay) : "-"}</b>{r.unrated ? <p className="text-xs text-amber-700">{r.unrated} held without a rate</p> : null}</td>
-              <td>{p ? <span className="pill bg-emerald-50 text-emerald-700">Paid {paise(p.amount)} on {p.paid_on}</span>
+              <td>{p ? <span className="pill bg-emerald-50 text-emerald-700">Paid {paise(p.amount)} on {dayLabel(p.paid_on)}</span>
                 : over && r.pay ? <form action={payTrainer} className="flex flex-wrap items-center gap-2">{mon}<input type="hidden" name="trainer_id" value={r.id} />
                   <select className="input !w-auto !py-1.5 text-sm" name="paid_via" defaultValue="bank" aria-label="Paid by">{Object.entries(PAY_METHODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                   <input className="input !w-28 !py-1.5 text-sm" name="reference" placeholder="Reference" aria-label="Reference" maxLength={120} />
@@ -62,7 +63,7 @@ export default async function TrainerPay({ searchParams }: { searchParams: Promi
       <section id="rates" className="card scroll-mt-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Hourly rates</h2>
         <p className="muted px-5 text-sm">Per batch, for its trainer. Empty = not paid by the class. A change applies to every class of the month you pay.</p>
         {batches?.length ? <table className="table mt-2"><thead><tr><th>Batch</th><th>Trainer</th><th>₹ an hour</th></tr></thead>
-          <tbody>{batches.map((b) => { const r = (rates ?? []).find((x) => x.batch_id === b.id); return <tr key={b.id}><td><p className="font-semibold">{b.name}</p><p className="muted text-xs">{b.courses?.title}{b.ends_on ? ` · ends ${b.ends_on}` : ""}</p></td>
+          <tbody>{batches.map((b) => { const r = (rates ?? []).find((x) => x.batch_id === b.id); return <tr key={b.id}><td><p className="font-semibold">{b.name}</p><p className="muted text-xs">{b.courses?.title}{b.ends_on ? ` · ends ${dayLabel(b.ends_on)}` : ""}</p></td>
             <td>{b.profiles?.full_name || b.profiles?.email}</td>
             <td><form action={saveTrainerRate} className="flex items-center gap-2">{mon}<input type="hidden" name="batch_id" value={b.id} />
               <input className="input !w-28 !py-1.5" name="rate" inputMode="decimal" defaultValue={r ? r.rate / 100 : ""} placeholder="e.g. 800" aria-label={`Hourly rate for ${b.name}`} />

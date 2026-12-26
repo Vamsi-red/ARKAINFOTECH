@@ -139,3 +139,6 @@ export function toVtt(text: string) {
 // A class is "on" from 15 minutes before it starts until 15 minutes after it ends (Join is highlighted, the chat is open).
 export const classOn = (s: { starts_at: string; minutes: number; cancelled_at: string | null }, t: number) =>
   !s.cancelled_at && Date.parse(s.starts_at) - 15 * 6e4 <= t && t <= Date.parse(s.starts_at) + (s.minutes + 15) * 6e4;
+
+// Students can rate a class for this many days after it starts.
+export const RATE_CLASS_DAYS = 14;

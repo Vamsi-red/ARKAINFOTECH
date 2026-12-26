@@ -6,6 +6,7 @@ import { todayIST } from "@/lib/enquiry-query";
 import { siteUrl } from "@/lib/email";
 import { logCash } from "@/app/actions/sales";
 import { Flash, PageTitle, Stat, paise, when } from "@/components/app/ui";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Collections" };
 const BUCKETS = [["Overdue 30+ days", 31, 1e9], ["Overdue 8–30 days", 8, 30], ["Overdue up to 7 days", 1, 7], ["Due in the next 7 days", -7, 0], ["Later", -1e9, -8]] as const;
@@ -49,7 +50,7 @@ export default async function Collections({ searchParams }: { searchParams: Prom
               const wa = p?.phone ? `https://wa.me/${p.phone.replace(/\D/g, "").replace(/^(?=\d{10}$)/, "91")}?text=${encodeURIComponent(text)}` : "";
               return <li key={d.id} className="space-y-2 px-5 py-4 text-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-navy">{p?.full_name ?? "Student"} · {paise(d.amount)}</p>
-                  <p className="text-slate-500">{d.courses?.title} · due {d.due_on}{late(d.due_on) > 0 ? <b className="text-red-600"> · {late(d.due_on)} days late</b> : null}</p></div>
+                  <p className="text-slate-500">{d.courses?.title} · due {dayLabel(d.due_on)}{late(d.due_on) > 0 ? <b className="text-red-600"> · {late(d.due_on)} days late</b> : null}</p></div>
                   <div className="flex flex-wrap gap-3">{wa ? <a className="font-semibold text-emerald-700 underline" href={wa} target="_blank" rel="noopener">Remind on WhatsApp</a> : null}
                     {pay ? <span className="select-all font-mono text-xs text-slate-600">{pay}</span> : null}</div></div>
                 <details><summary className="cursor-pointer text-brand-600 underline">Collected it in person?</summary>

@@ -5,6 +5,7 @@ import { todayIST } from "@/lib/enquiry-query";
 import { batchProgress, batchTests, completionRule } from "@/lib/progress";
 import { Stat } from "@/components/app/ui";
 import { hours, trainerReport } from "@/lib/trainer-report";
+import { dayLabel } from "@/lib/periods";
 
 const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, x) => a + x, 0) / xs.length) : null);
 const pc = (n: number | null) => (n === null ? "-" : `${n}%`);
@@ -58,7 +59,7 @@ export default async function Academics({ sb, from, trainer }: { sb: SupabaseCli
       <section className="card mb-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Batches</h2>
         {rows.length ? <table className="table mt-2"><thead><tr><th>Batch</th>{trainer ? null : <th>Trainer</th>}<th>Students</th><th>Classes held</th><th>Attendance</th><th>Assignments approved</th><th>Tests average</th><th>Certificates</th><th>At risk</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.b.id}>
-            <td><a className="font-semibold text-navy underline-offset-4 hover:underline" href={`${area}/batches/${r.b.id}`}>{r.b.courses?.title} · {r.b.name}</a><p className="muted text-xs">{r.b.starts_on} → {r.b.ends_on ?? "open"}{r.running ? "" : " · finished"}</p></td>
+            <td><a className="font-semibold text-navy underline-offset-4 hover:underline" href={`${area}/batches/${r.b.id}`}>{r.b.courses?.title} · {r.b.name}</a><p className="muted text-xs">{dayLabel(r.b.starts_on)} → {r.b.ends_on ? dayLabel(r.b.ends_on) : "open"}{r.running ? "" : " · finished"}</p></td>
             {trainer ? null : <td className="text-sm">{r.b.profiles?.full_name ?? "-"}</td>}<td>{r.students}</td><td>{r.held}</td>
             <td className={r.attendance !== null && r.attendance < rule.minAttendance ? "font-semibold text-red-600" : undefined}>{pc(r.attendance)}</td>
             <td>{pc(r.assignments)}</td><td>{pc(r.tests)}</td><td>{r.certs}</td>
@@ -72,11 +73,12 @@ export default async function Academics({ sb, from, trainer }: { sb: SupabaseCli
             <td>{x.done}</td><td>{x.all ? `${Math.round((x.done / x.all) * 100)}%` : "-"}</td><td>{x.rating ? `${x.rating}/5 (${x.reviews})` : "-"}</td></tr>)}</tbody></table>
       </section>
       <section className="card mt-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Trainer attendance</h2>
-        <p className="muted px-5 text-sm">Classes up to today: started on time, started late (more than 10 minutes), held (attendance taken without pressing Start), not started and cancelled.</p>
-        {trainers.length ? <table className="table mt-2"><thead><tr><th>Trainer</th><th>Classes</th><th>On time</th><th>Late</th><th>Held</th><th>Not started</th><th>Cancelled</th><th>Hours taught</th></tr></thead>
+        <p className="muted px-5 text-sm">Classes up to today: started on time, started late (more than 10 minutes), held (attendance taken without pressing Start), not started and cancelled. Class rating is the average of students&apos; 1 to 5 ratings after each class.</p>
+        {trainers.length ? <table className="table mt-2"><thead><tr><th>Trainer</th><th>Classes</th><th>On time</th><th>Late</th><th>Held</th><th>Not started</th><th>Cancelled</th><th>Hours taught</th><th>Class rating</th></tr></thead>
           <tbody>{trainers.map((t) => <tr key={t.id}><td className="font-semibold">{t.name}</td><td>{t.classes}</td><td>{t.onTime}</td>
             <td>{t.late ? <span className="text-amber-700">{t.late}</span> : 0}</td><td>{t.held - t.onTime - t.late}</td>
-            <td>{t.missed ? <span className="font-semibold text-red-600">{t.missed}</span> : 0}</td><td>{t.cancelled}</td><td>{hours(t.minutes)}</td></tr>)}</tbody></table>
+            <td>{t.missed ? <span className="font-semibold text-red-600">{t.missed}</span> : 0}</td><td>{t.cancelled}</td><td>{hours(t.minutes)}</td>
+            <td>{t.rating ? <>{t.rating}/5 <span className="muted text-xs">({t.ratings})</span></> : "-"}</td></tr>)}</tbody></table>
           : <p className="muted p-5">No classes with a trainer in this period.</p>}
       </section>
     </>

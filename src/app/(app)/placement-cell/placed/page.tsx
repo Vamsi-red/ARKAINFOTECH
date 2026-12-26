@@ -6,6 +6,7 @@ import { deletePlacement, savePlacement } from "@/app/actions/placements";
 import { Flash, PageTitle, Stat } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import Uploader from "@/components/app/Uploader";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Placed students" };
 type Row = { photo_url: string | null; company_logo_url: string | null; id: string; student_id: string | null; name: string; course_id: string | null; company: string; role: string; kind: string; offer_date: string | null; salary_band: string | null; linkedin_url: string | null; public: boolean };
@@ -56,7 +57,7 @@ export default async function Placements({ searchParams }: { searchParams: Promi
       <div className="space-y-3">{all.map((p) => (
         <details key={p.id} className="card">
           <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span className="flex items-center gap-3">{p.photo_url ? <img src={p.photo_url} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-line" /> : null}<span><b className="text-navy">{p.name}</b> · {p.role ? `${p.role} at ` : ""}{p.company}</span></span>
-            <span className="flex gap-2 text-xs"><span className="pill bg-mist text-slate-600">{p.kind}</span>{p.courses?.title ? <span className="pill bg-mist text-slate-600">{p.courses.title}</span> : null}{p.offer_date ? <span className="pill bg-mist text-slate-600">{p.offer_date}</span> : null}{p.application_id ? <span className="pill bg-mist text-slate-600">from an application</span> : null}<span className={`pill ${p.public ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{p.public ? "On website" : "Private"}</span></span></summary>
+            <span className="flex gap-2 text-xs"><span className="pill bg-mist text-slate-600">{p.kind}</span>{p.courses?.title ? <span className="pill bg-mist text-slate-600">{p.courses.title}</span> : null}{p.offer_date ? <span className="pill bg-mist text-slate-600">{dayLabel(p.offer_date)}</span> : null}{p.application_id ? <span className="pill bg-mist text-slate-600">from an application</span> : null}<span className={`pill ${p.public ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{p.public ? "On website" : "Private"}</span></span></summary>
           <div className="mt-4"><Form p={p} students={students ?? []} courses={courses ?? []} /></div>
           <form action={deletePlacement} className="mt-2"><input type="hidden" name="id" value={p.id} /><Confirm message={`Remove ${p.name}'s placement?`} className="text-xs text-red-600 underline">Remove</Confirm></form>
         </details>

@@ -489,6 +489,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"class_absences": {
+                  Row: {
+                    "created_at": string,"reason": string,"session_id": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"reason": string,"session_id": string,"student_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"reason"?: string,"session_id"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "class_absences_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "class_sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "class_absences_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"class_feedback": {
+                  Row: {
+                    "comment": string | null,"created_at": string,"rating": number,"session_id": string,"student_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "comment"?: string | null,"created_at"?: string,"rating": number,"session_id": string,"student_id": string
+                  }
+                  Update: {
+                    "comment"?: string | null,"created_at"?: string,"rating"?: number,"session_id"?: string,"student_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "class_feedback_session_id_fkey"
+      columns: ["session_id"]
+isOneToOne: false
+      referencedRelation: "class_sessions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "class_feedback_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"class_messages": {
                   Row: {
                     "author_id": string,"body": string,"created_at": string,"id": string,"session_id": string

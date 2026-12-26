@@ -43,3 +43,6 @@ export const spread = (total: number, parts: number, unit: number) => {
   const u = Math.round(total / unit);
   return Array.from({ length: parts }, (_, i) => (Math.floor(u / parts) + (i >= parts - (u % parts) ? 1 : 0)) * unit);
 };
+
+// A date-only value ("2026-11-20") as people read it: "20 Nov 2026".
+export const dayLabel = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });

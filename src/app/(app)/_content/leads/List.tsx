@@ -10,6 +10,7 @@ import { bulkLeads } from "@/app/actions/leads";
 import { SCORE_TONE, SOURCES, leadScore, sweepStaleLeads } from "@/lib/sales-team";
 import { after } from "next/server";
 import { leadNo, STAGES, stageLabel } from "@/lib/stages";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Leads" };
 const CHANNELS = ["direct", "google", "instagram", "facebook", "whatsapp", "linkedin", "youtube", "referral", "referral-code", "email"];
@@ -87,7 +88,7 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
               <td>{e.channel ? <span className="pill bg-mist text-slate-600">{e.channel}</span> : "-"}{e.source !== "website" ? <p className="mt-1 text-xs text-slate-500">{SOURCE_LABEL[e.source] ?? e.source}</p> : null}</td>
               <td><Status s={e.status} label={stageLabel(e.status, e.owner_id)} /><p className="text-xs text-slate-400">{leadNo(e.lead_no)}</p>{e.status === "closed" && e.lost_reason ? <p className="mt-1 text-xs text-slate-500">{lostLabel(e.lost_reason, e.notes)}</p> : null}</td>
               <td>{e.owner?.full_name || e.owner?.email || <span className="text-slate-400">-</span>}</td>
-              <td className={overdue(e) ? "font-semibold text-red-600" : ""}>{e.next_follow_up ?? (overdue(e) ? "Waiting 24h+" : "-")}</td>
+              <td className={overdue(e) ? "font-semibold text-red-600" : ""}>{e.next_follow_up ? dayLabel(e.next_follow_up) : (overdue(e) ? "Waiting 24h+" : "-")}</td>
             </tr>
           ))}</tbody></table>
           {!rows.length ? <p className="muted p-6 text-center">No leads match these filters.</p> : null}</div>

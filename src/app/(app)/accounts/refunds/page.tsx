@@ -7,6 +7,7 @@ import { REFUND_METHODS, REFUND_STATUS, refundedOn } from "@/lib/accounts";
 import { cancelRefund, decideRefundRequest, payRefund, requestRefund } from "@/app/actions/accounts";
 import { Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Refunds" };
 const PAY = "id, amount, status, receipt_no, paid_at, courses(title), profiles!payments_student_id_fkey(full_name, email, phone)";
@@ -84,7 +85,7 @@ export default async function Refunds({ searchParams }: { searchParams: Promise<
       {past.length ? <section className="card overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Earlier refunds</h2>
         <table className="table mt-2"><thead><tr><th>Student</th><th>Amount</th><th>Reason</th><th>Status</th></tr></thead>
           <tbody>{past.map((r) => <tr key={r.id}><td>{who(r.payment_id)}</td><td className="font-semibold">{paise(r.amount)}</td><td className="max-w-64 text-sm">{r.reason}{r.decline_reason ? <p className="muted text-xs">Declined: {r.decline_reason}</p> : null}</td>
-            <td><Status s={REFUND_STATUS[r.status][1]} label={REFUND_STATUS[r.status][0]} />{r.status === "paid" ? <p className="muted mt-1 text-xs">{REFUND_METHODS[r.method as keyof typeof REFUND_METHODS] ?? ""} · {r.paid_on}{r.reference ? ` · ${r.reference}` : ""}</p> : null}</td></tr>)}</tbody></table>
+            <td><Status s={REFUND_STATUS[r.status][1]} label={REFUND_STATUS[r.status][0]} />{r.status === "paid" ? <p className="muted mt-1 text-xs">{REFUND_METHODS[r.method as keyof typeof REFUND_METHODS] ?? ""} · {r.paid_on ? dayLabel(r.paid_on) : ""}{r.reference ? ` · ${r.reference}` : ""}</p> : null}</td></tr>)}</tbody></table>
       </section> : null}
     </>
   );

@@ -7,6 +7,7 @@ import { buyPurchase } from "@/app/actions/operations";
 import { niceDay } from "@/lib/hr";
 import Uploader from "@/components/app/Uploader";
 import { Flash, PageTitle, paise, when } from "@/components/app/ui";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Purchases" };
 
@@ -47,7 +48,7 @@ export default async function AccountsPurchases({ searchParams }: { searchParams
         </section>); })}</div> : <p className="muted card mb-8 text-center">Nothing waiting to be bought.</p>}
       <section className="card overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Bought recently</h2>
         {bought.length ? <table className="table mt-2"><thead><tr><th>Paid on</th><th>What</th><th>Asked by</th><th>Rough cost</th><th>Paid</th></tr></thead>
-          <tbody>{bought.map((p) => <tr key={p.id}><td>{p.expenses?.paid_on ?? "-"}</td><td>{p.quantity} × {p.item}</td><td>{nm(p.requested_by)}</td><td>{paise(p.estimate)}</td><td className="font-semibold">{p.expenses ? paise(p.expenses.amount) : "-"}</td></tr>)}</tbody></table>
+          <tbody>{bought.map((p) => <tr key={p.id}><td>{p.expenses?.paid_on ? dayLabel(p.expenses?.paid_on) : "-"}</td><td>{p.quantity} × {p.item}</td><td>{nm(p.requested_by)}</td><td>{paise(p.estimate)}</td><td className="font-semibold">{p.expenses ? paise(p.expenses.amount) : "-"}</td></tr>)}</tbody></table>
           : <p className="muted p-5">Nothing bought yet.</p>}
       </section>
     </>

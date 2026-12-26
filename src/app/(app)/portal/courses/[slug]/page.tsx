@@ -15,6 +15,7 @@ import { has } from "@/lib/roles";
 import { WORK_STATUS, accessOpen } from "@/lib/lms-core";
 import Uploader from "@/components/app/Uploader";
 import RenewButton from "./RenewButton";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Course" };
 const when = (d: string) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -139,7 +140,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
             {!preview ? <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm"><a className="font-semibold text-brand-600 underline" href="/portal/progress">My progress</a><a className="font-semibold text-brand-600 underline" href={`${here}/notes`}>My notes &amp; bookmarks</a>
               <a className="font-semibold text-brand-600 underline" href={`${here}/community`}>Community</a><a className="font-semibold text-brand-600 underline" href="/portal/classes">Live classes</a>
               <a className="font-semibold text-brand-600 underline" href={`${here}/revise`}>Revise{cardCount ? ` (${cardCount} cards)` : ""}</a>{skillQs ? <a className="font-semibold text-brand-600 underline" href={`${here}/skills`}>Skill check</a> : null}<a className="font-semibold text-brand-600 underline" href="/portal/plan">My plan</a></p> : null}
-            <p className="muted mt-3 text-xs">Certificate: at least {rule.minAttendance}% attendance and every assignment approved{batch.ends_on ? `, issued after the batch ends (${batch.ends_on})` : ""}.</p>
+            <p className="muted mt-3 text-xs">Certificate: at least {rule.minAttendance}% attendance and every assignment approved{batch.ends_on ? `, issued after the batch ends (${dayLabel(batch.ends_on)})` : ""}.</p>
           </section>
         </div>
       ) : null}
@@ -150,7 +151,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
             return (
               <li key={t.id} className="rounded-xl p-4 ring-1 ring-line">
                 <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-navy">{t.title}</b>
-                  <span className="flex gap-2 text-xs">{t.due_on ? <span className="pill bg-mist text-slate-600">due {t.due_on}</span> : null}
+                  <span className="flex gap-2 text-xs">{t.due_on ? <span className="pill bg-mist text-slate-600">due {dayLabel(t.due_on)}</span> : null}
                     {mine ? <span className={`pill ${WORK_STATUS[mine.status]?.cls}`}>{WORK_STATUS[mine.status]?.label}{mine.status === "approved" && mine.grade ? ` · ${mine.grade}` : ""}</span> : <span className="pill bg-mist text-slate-500">Not started</span>}</span></div>
                 {t.instructions ? <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{t.instructions}</p> : null}
                 {mine ? <p className="mt-2 flex flex-wrap gap-x-4 text-sm">{mine.url ? <a className="break-all text-brand-600 underline" href={mine.url} target="_blank" rel="noopener">{mine.url}</a> : null}

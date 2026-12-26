@@ -5,6 +5,7 @@ import { todayIST } from "@/lib/enquiry-query";
 import { allRows, monthLabel, nextMonthStart, PAY_METHODS } from "@/lib/accounts";
 import { importStatement, matchPayments, unmatchPayment } from "@/app/actions/books";
 import { Flash, PageTitle, Stat, paise, when } from "@/components/app/ui";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Reconcile" };
 const prev = (m: string) => { const [y, mo] = m.split("-").map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`; };
@@ -73,7 +74,7 @@ export default async function Reconcile({ searchParams }: { searchParams: Promis
       </form> : <p className="muted card text-center">{pays.length ? "Everything this month is matched." : `No payments received in ${monthLabel(month)}.`}</p>)
         : done.length ? <div className="card overflow-x-auto p-0"><table className="table"><thead><tr><th>Received</th><th>From</th><th>Amount</th><th>In the bank</th><th></th></tr></thead>
           <tbody>{done.map((p) => { const x = m.get(p.id)!; return <tr key={p.id}><td className="whitespace-nowrap">{when(p.paid_at)}</td><td><Who p={p} /></td><td className="font-semibold">{paise(p.amount)}</td>
-            <td><p>{x.matched_on}</p>{x.bank_ref ? <p className="muted max-w-xs break-all text-xs">{x.bank_ref}</p> : null}</td>
+            <td><p>{dayLabel(x.matched_on)}</p>{x.bank_ref ? <p className="muted max-w-xs break-all text-xs">{x.bank_ref}</p> : null}</td>
             <td><form action={unmatchPayment}>{mon}<input type="hidden" name="payment_id" value={p.id} /><button className="text-xs underline">Undo</button></form></td></tr>; })}</tbody></table></div>
           : <p className="muted card text-center">Nothing matched in {monthLabel(month)} yet.</p>}
     </>

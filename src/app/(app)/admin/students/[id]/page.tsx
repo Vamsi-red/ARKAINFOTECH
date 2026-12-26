@@ -23,6 +23,7 @@ import { batchProgress, batchTests } from "@/lib/progress";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DOC_KINDS, TICKET_STATUS } from "@/lib/support";
 import { verifyDocument } from "@/app/actions/support";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Student" };
 
@@ -89,7 +90,7 @@ export default async function Student({ params, searchParams }: { params: Promis
               <div className="flex flex-wrap items-center gap-3">
                 {(() => { const bs = (courses ?? []).find((c) => c.id === e.course_id)?.batches ?? []; return bs.length ? (
                   <form action={allocateBatch} className="flex items-center gap-1"><input type="hidden" name="enrolment_id" value={e.id} /><input type="hidden" name="back" value={`/admin/students/${s.id}`} />
-                    <select className="input py-1 text-sm" name="batch_id" defaultValue={e.batch_id ?? ""} aria-label={`Batch for ${e.courses?.title}`}><option value="">No batch</option>{bs.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.starts_on})</option>)}</select>
+                    <select className="input py-1 text-sm" name="batch_id" defaultValue={e.batch_id ?? ""} aria-label={`Batch for ${e.courses?.title}`}><option value="">No batch</option>{bs.map((b) => <option key={b.id} value={b.id}>{b.name} ({dayLabel(b.starts_on)})</option>)}</select>
                     <button className="text-sm underline">{e.batch_id ? "Move" : "Allocate"}</button></form>) : null; })()}
                 <Status s={e.status} />
                 <form action={setEnrolmentStatus}><input type="hidden" name="id" value={e.id} /><input type="hidden" name="student_id" value={s.id} />
@@ -101,7 +102,7 @@ export default async function Student({ params, searchParams }: { params: Promis
             <select className="input max-w-xs" name="course_id" required aria-label="Course"><option value="">Enrol in a course (e.g. paid on WhatsApp)…</option>
               {(courses ?? []).filter((c) => !has.has(c.id)).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
             <select className="input max-w-xs" name="batch_id" aria-label="Batch"><option value="">No batch</option>
-              {(courses ?? []).filter((c) => !has.has(c.id) && c.batches.length).map((c) => <optgroup key={c.id} label={c.title}>{c.batches.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.starts_on})</option>)}</optgroup>)}</select>
+              {(courses ?? []).filter((c) => !has.has(c.id) && c.batches.length).map((c) => <optgroup key={c.id} label={c.title}>{c.batches.map((b) => <option key={b.id} value={b.id}>{b.name} ({dayLabel(b.starts_on)})</option>)}</optgroup>)}</select>
             <button className="btn">Enrol</button>
           </form>
         </section>
@@ -112,7 +113,7 @@ export default async function Student({ params, searchParams }: { params: Promis
           <tbody>{plan.map((d) => {
             const late = !d.payment_id && d.due_on < today;
             return (
-              <tr key={d.id}><td className="whitespace-nowrap">{d.due_on}</td><td>{d.courses?.title}{d.note ? <p className="muted text-xs">{d.note}</p> : null}</td><td>{paise(d.amount)}</td>
+              <tr key={d.id}><td className="whitespace-nowrap">{dayLabel(d.due_on)}</td><td>{d.courses?.title}{d.note ? <p className="muted text-xs">{d.note}</p> : null}</td><td>{paise(d.amount)}</td>
                 <td>{d.payment_id ? <a className="pill bg-emerald-50 text-emerald-700" href={`/receipt/${d.payment_id}`} target="_blank" rel="noopener">Paid{d.payments?.receipt_no ? ` · ARKA-${d.payments.receipt_no}` : ""}</a>
                   : <span className={`pill ${late ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>{late ? "Overdue" : "Due"}</span>}</td>
                 <td className="whitespace-nowrap">{!d.payment_id ? <div className="flex items-center gap-3">
@@ -135,7 +136,7 @@ export default async function Student({ params, searchParams }: { params: Promis
         <table className="table mt-2"><thead><tr><th>Assignment</th><th>Batch</th><th>Due</th><th>Status</th></tr></thead>
           <tbody>{work.map((a) => { const st = sent?.find((x) => x.assignment_id === a.id)?.status; const missing = !st && !!a.due_on && a.due_on < today; return (
             <tr key={a.id}><td><a className="font-medium text-navy underline-offset-4 hover:underline" href={`/admin/batches/${a.batch_id}?tab=assignments`}>{a.title}</a></td>
-              <td className="text-sm">{a.batches?.courses?.title} · {a.batches?.name}</td><td className="whitespace-nowrap text-sm">{a.due_on ?? "-"}</td>
+              <td className="text-sm">{a.batches?.courses?.title} · {a.batches?.name}</td><td className="whitespace-nowrap text-sm">{a.due_on ? dayLabel(a.due_on) : "-"}</td>
               <td><span className={`pill ${st === "approved" ? "bg-emerald-50 text-emerald-700" : st === "changes" ? "bg-amber-50 text-amber-800" : missing ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>
                 {st === "approved" ? "Approved" : st === "changes" ? "Sent back" : st === "submitted" ? "Waiting for review" : missing ? "Missing" : "Not sent yet"}</span></td></tr>); })}</tbody></table></section> : null}
       <div className="mt-6 grid gap-6 lg:grid-cols-2">

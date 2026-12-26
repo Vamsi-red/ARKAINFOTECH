@@ -21,6 +21,7 @@ import { siteUrl } from "@/lib/email";
 import Flashcards, { Captions } from "./Flashcards";
 import ClassChat from "@/components/app/ClassChat";
 import { ownPlayer } from "@/lib/video";
+import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Batch" };
 const TABS = [["students", "Students & progress"], ["classes", "Classes & attendance"], ["materials", "Materials"], ["assignments", "Assignments"], ["tests", "Tests"], ["messages", "Questions & announcements"]] as const;
@@ -103,7 +104,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
         ) : null}
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="card text-sm"><h2 className="mb-2 font-bold text-navy">Certificates</h2>
-            <p className="muted mb-3">Rule: at least <b>{minAttendance}%</b> attendance{held ? "" : " (no classes held yet)"} and every assignment approved. {b.ends_on ? <>Certificates are issued automatically the day after the batch ends ({b.ends_on}).</> : "Set an end date on the batch to issue them automatically."}</p>
+            <p className="muted mb-3">Rule: at least <b>{minAttendance}%</b> attendance{held ? "" : " (no classes held yet)"} and every assignment approved. {b.ends_on ? <>Certificates are issued automatically the day after the batch ends ({dayLabel(b.ends_on)}).</> : "Set an end date on the batch to issue them automatically."}</p>
             {isAdmin ? <div className="flex flex-wrap gap-2">
               <form action={completeEnrolments}>{bid}<input type="hidden" name="mode" value="eligible" /><button className="btn" disabled={!eligible}>Issue to {eligible} eligible</button></form>
               <form action={completeEnrolments}>{bid}<input type="hidden" name="mode" value="all" /><Confirm message="Issue certificates to everyone still learning, even if they don't meet the rule?" className="btn-ghost">Issue to everyone</Confirm></form>
@@ -127,13 +128,21 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
   if (tab === "classes") {
     const { data: sessions } = await sb.from("class_sessions").select("*").eq("batch_id", id).order("starts_at");
     const pastIds = (sessions ?? []).filter((s) => s.starts_at <= now).map((s) => s.id);
-    const { data: att } = pastIds.length ? await sb.from("attendance").select("session_id, student_id, present").in("session_id", pastIds) : { data: [] };
+    const allIds = (sessions ?? []).map((s) => s.id);
+    const [{ data: att }, { data: said }, { data: fb }, { data: away }] = allIds.length ? await Promise.all([
+      pastIds.length ? sb.from("attendance").select("session_id, student_id, present").in("session_id", pastIds) : Promise.resolve({ data: [] }),
+      pastIds.length ? sb.from("class_messages").select("session_id").in("session_id", pastIds) : Promise.resolve({ data: [] }),
+      pastIds.length ? sb.from("class_feedback").select("session_id, rating, comment, created_at").in("session_id", pastIds) : Promise.resolve({ data: [] }),
+      sb.from("class_absences").select("session_id, student_id, reason").in("session_id", allIds),
+    ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
     const upcoming = (sessions ?? []).filter((s) => s.starts_at > now), past = (sessions ?? []).filter((s) => s.starts_at <= now).reverse();
-    const { data: said } = pastIds.length ? await sb.from("class_messages").select("session_id").in("session_id", pastIds) : { data: [] };
+    const who = (id: string) => { const r = active.find((x) => x.student_id === id); return r?.profiles?.full_name || r?.profiles?.email || "A student"; };
     const chatted = new Set((said ?? []).map((m) => m.session_id));
     const soon = new Date(Date.parse(now) + START_EARLY_MIN * 60000).toISOString();
     const Row = ({ s, isPast }: { s: NonNullable<typeof sessions>[number]; isPast: boolean }) => {
       const marks = (att ?? []).filter((a) => a.session_id === s.id);
+      const notes = (away ?? []).filter((a) => a.session_id === s.id), rates = (fb ?? []).filter((f) => f.session_id === s.id);
+      const avg = rates.length ? Math.round((rates.reduce((n, f) => n + f.rating, 0) / rates.length) * 10) / 10 : null;
       const taken = marks.length > 0, here = marks.filter((a) => a.present).length;
       const { mark, late } = classMark(s, taken, now), off = !!s.cancelled_at;
       const live = !off && !s.started_at && mark === "upcoming" && s.starts_at <= soon; // Start class shows from 30 minutes before until it ends
@@ -149,17 +158,23 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
                 : mark === "missed" ? <span className="pill bg-red-50 text-red-700">Not started</span> : null}
               {s.recording_url ? <a className="underline" href={s.recording_url} target="_blank" rel="noopener">Recording</a> : null}
               {isPast && !off ? <span className={`pill ${taken ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{taken ? `${here}/${marks.length} present` : "Attendance not taken"}</span> : null}
+              {avg !== null ? <span className={`pill ${avg >= 4 ? "bg-emerald-50 text-emerald-700" : avg >= 3 ? "bg-amber-50 text-amber-800" : "bg-red-50 text-red-700"}`} title="Students' rating of this class">Rated {avg}/5 by {rates.length}</span> : null}
+              {!isPast && !off && notes.length ? <span className="pill bg-amber-50 text-amber-800">{notes.length} can&apos;t make it</span> : null}
             </div>
           </div>
+          {!isPast && !off && notes.length ? <ul className="mt-1.5 text-sm text-slate-600">{notes.map((a) => <li key={a.student_id}><b className="text-navy">{who(a.student_id)}</b> can&apos;t make it: {a.reason}</li>)}</ul> : null}
+          {rates.some((f) => f.comment) ? <details className="mt-1.5 text-sm"><summary className="cursor-pointer text-slate-500">What students said ({rates.filter((f) => f.comment).length})</summary>
+            <ul className="mt-1 space-y-1">{rates.filter((f) => f.comment).map((f, i) => <li key={i} className="rounded bg-mist px-3 py-1.5"><b className="text-navy">{f.rating}/5</b> · {f.comment}</li>)}</ul>
+            <p className="muted mt-1 text-xs">Ratings are anonymous.</p></details> : null}
           {classOn(s, Date.parse(now)) ? <ClassChat id={s.id} live /> : isPast && chatted.has(s.id) ? <ClassChat id={s.id} live={false} /> : null}
           {isPast && !off && active.length ? (
             <details className="mt-2 rounded-lg bg-mist p-3" open={!taken && s.id === past[0]?.id}><summary className="cursor-pointer text-sm font-semibold text-navy">{taken ? "Edit attendance" : "Take attendance"}</summary>
               <form action={saveAttendance} className="mt-3">{bid}<input type="hidden" name="session_id" value={s.id} />
                 <div className="grid gap-1.5 sm:grid-cols-2">{active.map((r) => {
-                  const m = marks.find((a) => a.student_id === r.student_id);
-                  return <label key={r.student_id} className="flex items-center gap-2 rounded bg-white px-3 py-2 text-sm"><input type="hidden" name="roster" value={r.student_id} /><input type="checkbox" name="present" value={r.student_id} defaultChecked={m ? m.present : true} className="h-4 w-4" />{r.profiles?.full_name || r.profiles?.email}</label>;
+                  const m = marks.find((a) => a.student_id === r.student_id), told = notes.find((a) => a.student_id === r.student_id);
+                  return <label key={r.student_id} className="flex items-center gap-2 rounded bg-white px-3 py-2 text-sm"><input type="hidden" name="roster" value={r.student_id} /><input type="checkbox" name="present" value={r.student_id} defaultChecked={m ? m.present : !told} className="h-4 w-4" /><span>{r.profiles?.full_name || r.profiles?.email}{told ? <span className="block text-xs text-amber-800">Told us they can&apos;t make it: {told.reason}</span> : null}</span></label>;
                 })}</div>
-                <p className="muted mt-2 text-xs">Everyone starts ticked: untick whoever was absent.</p>
+                <p className="muted mt-2 text-xs">Everyone starts ticked except students who told you they can&apos;t make it: untick whoever was absent.</p>
                 <button className="btn mt-2">Save attendance</button>
               </form>
             </details>
@@ -253,7 +268,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
           return (
             <details key={t.id} className="card" open={waiting > 0}>
               <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span className="font-bold text-navy">{t.title}</span>
-                <span className="flex gap-2 text-xs">{t.due_on ? <span className="pill bg-mist text-slate-600">due {t.due_on}</span> : null}<span className="pill bg-mist text-slate-600">{mine.length}/{active.length} submitted</span>{waiting ? <span className="pill bg-amber-50 text-amber-800">{waiting} to review</span> : null}</span></summary>
+                <span className="flex gap-2 text-xs">{t.due_on ? <span className="pill bg-mist text-slate-600">due {dayLabel(t.due_on)}</span> : null}<span className="pill bg-mist text-slate-600">{mine.length}/{active.length} submitted</span>{waiting ? <span className="pill bg-amber-50 text-amber-800">{waiting} to review</span> : null}</span></summary>
               {t.instructions ? <p className="mt-3 whitespace-pre-line text-sm text-slate-600">{t.instructions}</p> : null}
               <ul className="mt-3 divide-y divide-line">{active.map((r) => {
                 const s = mine.find((x) => x.student_id === r.student_id);
@@ -329,7 +344,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
 
   return (
     <>
-      <PageTitle title={`${b.courses?.title} · ${b.name}`} sub={<><a className="underline" href={`${base}/batches`}>← {isAdmin ? "Batches" : "My batches"}</a> · starts {b.starts_on}{b.ends_on ? ` · ends ${b.ends_on}` : ""}{b.schedule ? ` · ${b.schedule}` : ""} · trainer: {b.trainer?.full_name || "not set"} · {active.length} student{active.length === 1 ? "" : "s"}</>} />
+      <PageTitle title={`${b.courses?.title} · ${b.name}`} sub={<><a className="underline" href={`${base}/batches`}>← {isAdmin ? "Batches" : "My batches"}</a> · starts {dayLabel(b.starts_on)}{b.ends_on ? ` · ends ${dayLabel(b.ends_on)}` : ""}{b.schedule ? ` · ${b.schedule}` : ""} · trainer: {b.trainer?.full_name || "not set"} · {active.length} student{active.length === 1 ? "" : "s"}</>} />
       <Flash ok={sp.ok} error={sp.error} />
       <nav className="mb-6 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-line" aria-label="Batch sections">{TABS.map(([k, t]) => (
         <a key={k} href={link(k)} aria-current={tab === k ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-navy text-white" : "text-slate-600 hover:bg-mist"}`}>{t}</a>))}</nav>

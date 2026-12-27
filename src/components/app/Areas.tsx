@@ -1,11 +1,11 @@
-import { getSession, homeFor } from "@/lib/auth";
+import { peekSession, homeFor } from "@/lib/auth";
 import { EXTRA_ROLES, areasOf, isExtraRole } from "@/lib/roles";
 
 const NAME: Record<string, string> = { admin: "Admin", counsellor: "Sales" };
 
 // "Your areas": for people with extra areas (Admin → Team → Access), a switch between their main portal and the others.
 export default async function Areas() {
-  const { profile } = await getSession();
+  const { profile } = await peekSession();
   const list = profile ? areasOf(profile) : [];
   if (list.length < 2) return null;
   return (

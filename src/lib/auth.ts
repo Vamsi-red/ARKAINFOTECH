@@ -4,13 +4,36 @@ import { redirect } from "next/navigation";
 import { createClient } from "./supabase/server";
 import { has } from "./roles";
 
-export const getSession = cache(async () => {
+const loadSession = cache(async () => {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
-  if (!user) return { user: null, profile: null };
+  if (!user) return { user: null, profile: null, pending: false };
   const { data: profile } = await sb.from("profiles").select("*").eq("id", user.id).single();
-  return { user, profile };
+  return { user, profile, pending: !!profile && needsTwoStep(profile) && !(await twoStepDone(sb)) };
 });
+// Pages, actions and routes: someone who still owes their two-step code goes to /two-step first.
+// `here`: where to come back to after the code (only pages reached from an email link pass it).
+export async function getSession(here?: string) {
+  const s = await loadSession();
+  if (s.pending) redirect(`/two-step${here ? `?next=${encodeURIComponent(here)}` : ""}`);
+  return { user: s.user, profile: s.profile };
+}
+// Shared and public bits (the site header, the menus, analytics): someone who owes their code counts as signed out,
+// so these never redirect (they also render around /two-step itself).
+export async function peekSession() {
+  const s = await loadSession();
+  return s.pending ? { user: null, profile: null } : { user: s.user, profile: s.profile };
+}
+
+// Admins, HR and Accounts use two-step sign-in: after their password, a 6-digit code from an authenticator app (Supabase's TOTP).
+// Until they've entered it in this session, every signed-in page and action sends them to /two-step, and the database's role
+// checks refuse them too (two_step_ok()). Demo accounts are left out: the database gives them nothing anyway.
+export const needsTwoStep = (p: { role: string; extra_roles?: string[] | null; is_demo?: boolean | null }) => !p.is_demo && (p.role === "admin" || has(p, "hr") || has(p, "accounts"));
+// The session's level, from its token (getUser has just checked that token with Supabase): aal2 once the code was entered.
+export async function twoStepDone(sb: Awaited<ReturnType<typeof createClient>>) {
+  const { data: { session } } = await sb.auth.getSession();
+  try { return JSON.parse(Buffer.from(session!.access_token.split(".")[1], "base64url").toString()).aal === "aal2"; } catch { return false; }
+}
 
 export async function requireStudent(next = "/portal") {
   const s = await getSession();

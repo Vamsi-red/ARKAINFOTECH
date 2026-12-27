@@ -8,7 +8,7 @@ import { getSession } from "@/lib/auth";
 export const metadata: Metadata = { title: "Choose a new password" };
 
 export default async function Reset() {
-  if (!(await getSession()).user) redirect("/forgot-password");
+  if (!(await getSession("/reset-password")).user) redirect("/forgot-password");
   return (
     <AuthShell title="Choose a new password">
       <AuthForm action={resetPassword} submit="Update password" fields={[

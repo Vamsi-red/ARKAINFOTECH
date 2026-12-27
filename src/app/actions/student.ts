@@ -311,3 +311,25 @@ export async function withdrawBatchChange(form: FormData) {
   revalidatePath(here);
   redirect(`${here}?ok=${encodeURIComponent("Request withdrawn.")}#batch-change`);
 }
+
+// "Delete my account": the admins get a bell and email, and delete it from the student's page (or reply first, for
+// example about a refund due). Asking again replaces the reason.
+export async function requestDeletion(form: FormData) {
+  const { profile } = await requireStudent();
+  if (form.get("sure") !== "on") redirect("/portal/profile?error=" + encodeURIComponent("Tick the box to confirm.") + "#your-data");
+  const reason = String(form.get("reason") ?? "").trim().slice(0, 1000) || null;
+  const db = createAdminClient();
+  await db.from("profiles").update({ delete_requested_at: new Date().toISOString(), delete_reason: reason }).eq("id", profile.id);
+  const { data: admins } = await db.from("profiles").select("id, email").eq("role", "admin").eq("is_demo", false);
+  if (admins?.length) await tell(admins, `${profile.full_name || profile.email} asked to delete their account`,
+    [reason ? `Their reason: ${reason}` : "They didn't give a reason.", "Check for anything due (a refund, an unpaid balance), then delete their data from their page, or decline with a note."],
+    { label: "Open their page", url: `${siteUrl()}/admin/students/${profile.id}#delete-request` });
+  revalidatePath("/portal/profile");
+  redirect("/portal/profile?ok=" + encodeURIComponent("Request sent. We'll email you once your account is deleted.") + "#your-data");
+}
+export async function cancelDeletion() {
+  const { profile } = await requireStudent();
+  await createAdminClient().from("profiles").update({ delete_requested_at: null, delete_reason: null }).eq("id", profile.id);
+  revalidatePath("/portal/profile");
+  redirect("/portal/profile?ok=" + encodeURIComponent("Request cancelled. Your account stays.") + "#your-data");
+}

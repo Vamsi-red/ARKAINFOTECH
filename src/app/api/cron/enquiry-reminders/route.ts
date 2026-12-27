@@ -9,6 +9,7 @@ import { workAlerts } from "@/lib/alerts";
 import { automation } from "@/lib/rules";
 import { notify } from "@/lib/notify";
 import { niceDay } from "@/lib/hr";
+import { chaseCheckouts } from "@/lib/hot-lead";
 
 // Daily (vercel.json cron, 9:00 IST). Vercel sends "Authorization: Bearer $CRON_SECRET".
 // 1) Arka: leads due for follow-up today (or new and untouched 24h+). 2) Students: "your batch starts in 2 days".
@@ -76,6 +77,8 @@ export async function GET(req: NextRequest) {
     await sendEmail(adminInbox(), `${late.length} fee instalment${late.length === 1 ? "" : "s"} overdue (${money(late.reduce((a, d) => a + d.amount, 0))})`,
       ["Send a reminder from the Dues page."], { label: "Open dues", url: `${siteUrl()}/admin/dues` });
   }
+  // 3c) Checkouts opened yesterday (or up to 3 days ago) and not paid: remind the student, hand the lead to its salesperson.
+  const checkouts = rules.checkout.on ? await chaseCheckouts() : 0;
   // 4) Today's classes: remind the batch and its trainer (with the join link).
   const dayStart = `${today}T00:00:00+05:30`, dayEnd = `${today}T23:59:59+05:30`;
   const { data: classes } = !rules.class_today.on ? { data: [] } : await db.from("class_sessions").select("starts_at, title, meet_url, batch_id, batches(name, trainer_id, courses(title, slug))").is("cancelled_at", null).gte("starts_at", dayStart).lte("starts_at", dayEnd);
@@ -125,5 +128,5 @@ export async function GET(req: NextRequest) {
   }
   // 7) Work alerts: tasks and meetings today, missed check-ins and reports, probation ending, students missing classes.
   const alerts = await workAlerts(today, rules);
-  return NextResponse.json({ ok: true, alerts, reassigned, digests, classMails, certificates: certs, followUps: due.length, batchReminders: starting?.length ?? 0, feeReminders: soon?.length ?? 0, overdueReminders: missed?.length ?? 0, overdueFees: late?.length ?? 0 });
+  return NextResponse.json({ ok: true, checkouts, alerts, reassigned, digests, classMails, certificates: certs, followUps: due.length, batchReminders: starting?.length ?? 0, feeReminders: soon?.length ?? 0, overdueReminders: missed?.length ?? 0, overdueFees: late?.length ?? 0 });
 }

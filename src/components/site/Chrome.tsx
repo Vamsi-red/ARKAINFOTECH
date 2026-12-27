@@ -1,6 +1,6 @@
 import { getContent, waHello } from "@/lib/content";
 import { getPlacements, getCourses, getTracks, getTrainers, inr, type Track } from "@/lib/catalog";
-import { getSession } from "@/lib/auth";
+import { peekSession } from "@/lib/auth";
 import { Arr, SearchIcon, U, acc } from "./ui";
 import { byBranch } from "@/lib/branches";
 import { todayIST } from "@/lib/enquiry-query";
@@ -66,7 +66,7 @@ function BranchPanel({ b, wa }: { b: ReturnType<typeof byBranch<Track>>[number];
 }
 
 export async function Header() {
-  const [{ contact }, tracks, courses, { user, profile }, placed, trainers] = await Promise.all([getContent(), getTracks(), getCourses(), getSession(), getPlacements(), getTrainers()]);
+  const [{ contact }, tracks, courses, { user, profile }, placed, trainers] = await Promise.all([getContent(), getTracks(), getCourses(), peekSession(), getPlacements(), getTrainers()]);
   const modes = [...new Set(courses.map((c) => c.mode))];
   const branches = byBranch(tracks, courses);
   const account = user ? (profile?.role === "admin" ? ["/admin", "Admin"] : profile?.role === "manager" ? ["/manager", "Manager"] : profile?.role === "counsellor" ? ["/sales", "Sales"] : profile?.role === "trainer" ? ["/trainer", "Trainer"] : profile?.role === "hr" ? ["/hr", "HR"] : profile?.role === "accounts" ? ["/accounts", "Accounts"] : profile?.role === "placement" ? ["/placement-cell", "Placements"] : profile?.role === "operations" ? ["/operations", "Operations"] : ["/portal", "My account"]) : ["/login", "Login"];

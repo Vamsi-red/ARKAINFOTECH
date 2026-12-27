@@ -5,6 +5,7 @@ import { enrolIn } from "@/lib/enrol";
 import { AUTOMATION, LIMITS } from "@/lib/rules";
 import { teamAccountFor, type GivableRole } from "@/lib/team-account";
 import { revalidatePath } from "next/cache";
+import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
 import { homeFor, requireAdminWrite, requireEditorWrite, requireHr, safeNext } from "@/lib/auth";
@@ -21,7 +22,7 @@ import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES, personalDetails } from "@/lib/org"
 import { STAFF_ROLES } from "@/lib/hr";
 import { tell, welcomeToBatch } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { siteUrl } from "@/lib/email";
+import { sendEmail, siteUrl } from "@/lib/email";
 
 // Redirect back with a flash message; the query goes before any #anchor.
 const back = (target: string, msg: string, kind: "ok" | "error" = "ok"): never => {
@@ -474,6 +475,64 @@ export async function removeManager(form: FormData) {
 }
 
 // Extra areas on top of someone's main role (Admin → Team → their page → Access). Sales and admin stay main roles only.
+// A student asked to delete their account (or the admin acts on an emailed request): erase_student deletes everything
+// about them except payment, instalment and cash records, which stay under "Deleted student"; then their files go, and
+// their sign-in is closed (new email, no name, banned). They get a last email to the address they had.
+export async function eraseStudent(form: FormData) {
+  const { profile: me } = await requireAdminWrite();
+  const id = str(form, "id"), here = `/admin/students/${id}`;
+  if (!/^[0-9a-f-]{36}$/.test(id)) redirect("/admin/students");
+  const db = createAdminClient();
+  const { data: s } = await db.from("profiles").select("full_name, email, role, erased_at").eq("id", id).maybeSingle();
+  if (!s || s.role !== "student" || s.erased_at) return back(here, "Only a student's data can be deleted, once.", "error");
+  const { data: files, error } = await db.rpc("erase_student", { sid: id, by: me.id });
+  if (error) return back(here, `Nothing was deleted: ${error.message}`, "error");
+  for (const b of new Set((files ?? []).map((f) => f.bucket))) {
+    const paths = (files ?? []).filter((f) => f.bucket === b).map((f) => f.path);
+    for (let i = 0; i < paths.length; i += 100) await db.storage.from(b).remove(paths.slice(i, i + 100));
+  }
+  const { data: { user } } = await db.auth.admin.getUserById(id);
+  const { error: closed } = await db.auth.admin.updateUserById(id, {
+    email: `deleted-${id}@deleted.invalid`, email_confirm: true, password: randomBytes(32).toString("hex"), ban_duration: "876000h",
+    user_metadata: Object.fromEntries(Object.keys(user?.user_metadata ?? {}).map((k) => [k, null])), // null removes the key
+  });
+  if (s.email) await sendEmail(s.email, "Your Arka Infotech account has been deleted", [`Hi ${s.full_name || "there"},`,
+    "As you asked, we've deleted your account: your profile, courses and progress, documents, questions and messages are gone, and you can no longer sign in.",
+    "We keep a record of your payments without your details, as tax law requires. You're always welcome back with a new account."]);
+  revalidatePath("/admin/students");
+  back(here, closed ? `Their data is deleted, but closing their sign-in failed (${closed.message}). Ask a developer to ban the account in Supabase.` : "Their data is deleted and their sign-in closed. Their payments stay, under Deleted student.", closed ? "error" : "ok");
+}
+export async function declineDeletion(form: FormData) {
+  await requireAdminWrite();
+  const id = str(form, "id"), note = str(form, "note").slice(0, 1000), here = `/admin/students/${id}#delete-request`;
+  if (!/^[0-9a-f-]{36}$/.test(id)) redirect("/admin/students");
+  if (note.length < 5) return back(here, "Write a short note for the student saying why (they'll get it by email).", "error");
+  const db = createAdminClient();
+  const { data: s } = await db.from("profiles").update({ delete_requested_at: null, delete_reason: null }).eq("id", id).eq("role", "student").select("full_name, email").maybeSingle();
+  if (s?.email) await sendEmail(s.email, "About your request to delete your account", [`Hi ${s.full_name || "there"},`, note, "Reply to this email if you have any questions."]);
+  revalidatePath(`/admin/students/${id}`);
+  back(here, "Request declined. The student has been emailed your note.");
+}
+
+// Lost phone: remove their authenticator. Their next sign-in asks them to set up a new one (and the database lets
+// them back in at the password level until they do).
+export async function resetTwoStep(form: FormData) {
+  const { profile: me } = await requireAdminWrite();
+  const id = str(form, "id"), here = `/admin/team/${id}?s=two-step#two-step`;
+  if (!/^[0-9a-f-]{36}$/.test(id)) redirect("/admin/team");
+  const db = createAdminClient();
+  const { data } = await db.auth.admin.mfa.listFactors({ userId: id });
+  for (const f of data?.factors ?? []) {
+    const { error } = await db.auth.admin.mfa.deleteFactor({ userId: id, id: f.id });
+    if (error) back(here, `Couldn't reset it: ${error.message}`, "error");
+  }
+  const { data: who } = await db.from("profiles").select("full_name, email").eq("id", id).maybeSingle();
+  if (who?.email && id !== me.id) await sendEmail(who.email, "Your two-step sign-in was reset", [`Hi ${who.full_name || "there"},`,
+    `${me.full_name || "An admin"} reset your two-step sign-in. Next time you sign in, you'll set it up again with your phone.`, "If you didn't ask for this, tell an admin straight away."]);
+  revalidatePath(`/admin/team/${id}`);
+  back(here, "Two-step sign-in reset. They'll set it up again at their next sign-in.");
+}
+
 export async function saveAccess(form: FormData) {
   await requireAdminWrite();
   const id = str(form, "id"), here = `/admin/team/${id}?s=access#access`;

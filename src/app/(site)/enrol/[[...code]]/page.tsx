@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getCourses, getTracks } from "@/lib/catalog";
 import { getContent, waLink } from "@/lib/content";
-import { getSession } from "@/lib/auth";
+import { peekSession } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { openLink } from "@/lib/register";
 import { paymentsOpenFor, razorpayTestMode } from "@/lib/razorpay";
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code?: st
 export default async function Page({ params }: { params: Promise<{ code?: string[] }> }) {
   const { code } = await params;
   const linkCode = (code?.[0] ?? "").toUpperCase();
-  const [courses, tracks, { contact }, { profile }, link] = await Promise.all([getCourses(), getTracks(), getContent(), getSession(), linkCode ? openLink(linkCode) : null]);
+  const [courses, tracks, { contact }, { profile }, link] = await Promise.all([getCourses(), getTracks(), getContent(), peekSession(), linkCode ? openLink(linkCode) : null]);
   const linkCourses = link ? (await createAdminClient().from("courses").select("id, title, track").in("id", link.course_ids)).data ?? [] : [];
   const me = profile?.role === "student" ? profile : null;
   const prefill = link ? { name: link.name, email: link.email ?? "", phone: link.phone ?? "" } : me ? { name: me.full_name, email: me.email ?? "", phone: me.phone ?? "" } : { name: "", email: "", phone: "" };

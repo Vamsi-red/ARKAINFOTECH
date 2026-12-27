@@ -3,7 +3,7 @@ import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
 import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
 import { createClient } from "@/lib/supabase/server";
-import { homeFor, safeNext } from "@/lib/auth";
+import { homeFor, needsTwoStep, safeNext } from "@/lib/auth";
 import { getAttribution } from "@/lib/attribution";
 
 export type FormState = { ok?: string; error?: string } | null;
@@ -15,9 +15,9 @@ export async function signIn(_p: FormState, form: FormData): Promise<FormState> 
   const sb = await createClient();
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error || !data.user) return { error: error?.message === "Email not confirmed" ? "Please confirm your email first. Check your inbox." : "Wrong email or password." };
-  const { data: profile } = await sb.from("profiles").select("role").eq("id", data.user.id).single();
-  const next = form.get("next");
-  redirect(safeNext(next, homeFor(profile?.role)));
+  const { data: profile } = await sb.from("profiles").select("role, extra_roles, is_demo").eq("id", data.user.id).single();
+  const next = safeNext(form.get("next"), homeFor(profile?.role));
+  redirect(profile && needsTwoStep(profile) ? `/two-step?next=${encodeURIComponent(next)}` : next);
 }
 
 const signUpSchema = z.object({

@@ -10,7 +10,7 @@ import { requireAdmin } from "@/lib/auth";
 import { studentPool } from "@/lib/placement-pool";
 import { STANDING } from "@/lib/placements";
 import { createClient } from "@/lib/supabase/server";
-import { allocateBatch, enrolStudent, setAccessUntil, setEnrolmentStatus, updateStudent } from "@/app/actions/admin";
+import { allocateBatch, declineDeletion, enrolStudent, eraseStudent, setAccessUntil, setEnrolmentStatus, updateStudent } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
 import RecordPayment from "./RecordPayment";
 import Timeline from "./Timeline";
@@ -64,6 +64,20 @@ export default async function Student({ params, searchParams }: { params: Promis
       <PageTitle title={s.full_name || s.email || "Student"} sub={<><a className="underline" href="/admin/students">← All students</a>{s.student_code ? <> · <span className="font-mono">{s.student_code}</span></> : null} · joined {when(s.created_at)} · <a className="underline" href="#timeline">Timeline ↓</a>
         {place ? <> · <a href={`/placement-cell/students/${id}`} title="Placements">Placement: <Status s={STANDING[place.standing][1]} label={STANDING[place.standing][0]} /></a></> : null}</>} />
       <Flash ok={sp.ok} error={sp.error} />
+      {s.erased_at ? <p className="mb-6 rounded-lg bg-mist px-4 py-3 text-sm text-slate-700">This student&apos;s data was deleted at their request on {when(s.erased_at)}. Their payments are kept for accounts.</p> : null}
+      {s.delete_requested_at && !s.erased_at ? (
+        <section id="delete-request" className="card mb-6 scroll-mt-6 border-red-200 bg-red-50/40">
+          <h2 className="font-bold text-red-800">Asked to delete their account on {when(s.delete_requested_at)}</h2>
+          <p className="mt-1 text-sm text-slate-700">{s.delete_reason ? <>Their reason: &ldquo;{s.delete_reason}&rdquo;</> : "They didn't give a reason."} Check for anything due first (a refund, an unpaid balance). Deleting removes their profile, courses and progress, documents, files, questions, messages and leads, and closes their sign-in. Payments, instalments and cash records stay, under &ldquo;Deleted student&rdquo;.</p>
+          <div className="mt-3 flex flex-wrap items-start gap-4">
+            <form action={eraseStudent}><input type="hidden" name="id" value={s.id} />
+              <Confirm message={`Delete everything about ${s.full_name || "this student"}? This can't be undone.`} className="btn-danger">Delete their data</Confirm></form>
+            <form action={declineDeletion} className="flex min-w-72 flex-1 flex-wrap items-end gap-2"><input type="hidden" name="id" value={s.id} />
+              <label className="block flex-1"><span className="label">Or decline, with a note to them</span><input className="input" name="note" maxLength={1000} placeholder="For example: there's a refund on its way; we'll delete it once it's paid" /></label>
+              <button className="btn-ghost">Decline</button></form>
+          </div>
+        </section>
+      ) : null}
       <div className="grid gap-6 xl:grid-cols-[1fr_1.5fr]">
         <form action={updateStudent} className="card space-y-3">
           <h2 className="font-bold text-navy">Details</h2><input type="hidden" name="id" value={s.id} />

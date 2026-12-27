@@ -2029,14 +2029,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "address": string | null,"city": string | null,"class_reminders": boolean,"college": string | null,"created_at": string,"daily_email": boolean,"date_of_birth": string | null,"department_id": string | null,"designation": string | null,"email": string | null,"email_alerts": boolean,"emergency_name": string | null,"emergency_phone": string | null,"emergency_relation": string | null,"employee_code": string | null,"employment_status": string,"employment_type": string,"extra_roles": (string)[],"full_name": string,"graduation_year": number | null,"hide_leaderboard": boolean,"id": string,"is_demo": boolean,"is_team_lead": boolean,"joined_on": string | null,"linkedin_url": string | null,"on_leave": boolean,"phone": string | null,"qualification": string | null,"reports_to": string | null,"role": Database["public"]['Enums']["app_role"],"sales_level": string,"signup_channel": string | null,"specialization": string | null,"state_code": string | null,"student_code": string | null,"updated_at": string,"work_location": string | null
+                    "address": string | null,"city": string | null,"class_reminders": boolean,"college": string | null,"created_at": string,"daily_email": boolean,"date_of_birth": string | null,"delete_reason": string | null,"delete_requested_at": string | null,"department_id": string | null,"designation": string | null,"email": string | null,"email_alerts": boolean,"emergency_name": string | null,"emergency_phone": string | null,"emergency_relation": string | null,"employee_code": string | null,"employment_status": string,"employment_type": string,"erased_at": string | null,"extra_roles": (string)[],"full_name": string,"graduation_year": number | null,"hide_leaderboard": boolean,"id": string,"is_demo": boolean,"is_team_lead": boolean,"joined_on": string | null,"linkedin_url": string | null,"on_leave": boolean,"phone": string | null,"qualification": string | null,"reports_to": string | null,"role": Database["public"]['Enums']["app_role"],"sales_level": string,"signup_channel": string | null,"specialization": string | null,"state_code": string | null,"student_code": string | null,"updated_at": string,"work_location": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"hide_leaderboard"?: boolean,"id": string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"student_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
+                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"delete_reason"?: string | null,"delete_requested_at"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"erased_at"?: string | null,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"hide_leaderboard"?: boolean,"id": string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"student_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
                   }
                   Update: {
-                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"hide_leaderboard"?: boolean,"id"?: string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"student_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
+                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"delete_reason"?: string | null,"delete_requested_at"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"erased_at"?: string | null,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"hide_leaderboard"?: boolean,"id"?: string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"student_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
                   }
                   Relationships: [
                     {
@@ -2957,7 +2957,12 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "in_batch":
+            "erase_student":
+{ Args: { "by": string,"sid": string }; Returns: {
+              "bucket": string,"path": string
+            }[]
+                           },
+"in_batch":
 { Args: { "b": string }; Returns: boolean
                            },
 "is_admin":
@@ -3019,6 +3024,9 @@ isOneToOne: false
                            },
 "trains_batch":
 { Args: { "b": string }; Returns: boolean
+                           },
+"two_step_ok":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            }
           }
           Enums: {

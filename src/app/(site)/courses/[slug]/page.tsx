@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCourse, getCourses, getTracks, getTrainers, inr, modules } from "@/lib/catalog";
 import { getContent, waLink } from "@/lib/content";
-import { getSession } from "@/lib/auth";
+import { peekSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Cards, Crumbs, Faqs, PageHead, Timeline, WaBtn } from "@/components/site/ui";
 import { Enquiry, Testimonials, Trainers } from "@/components/site/sections";
@@ -30,7 +30,7 @@ export default async function CoursePage({ params, searchParams }: P) {
   const course = await getCourse((await params).slug);
   const code = ((await searchParams)?.code ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 30);
   if (!course) notFound();
-  const [tracks, all, trainers, { contact, compare, faqs }, { user, profile }, batches] = await Promise.all([getTracks(), getCourses(), getTrainers(course.id), getContent(), getSession(), upcomingBatches(course.id)]);
+  const [tracks, all, trainers, { contact, compare, faqs }, { user, profile }, batches] = await Promise.all([getTracks(), getCourses(), getTrainers(course.id), getContent(), peekSession(), upcomingBatches(course.id)]);
   const draft = !course.published;
   if (draft && profile?.role !== "admin" && !has(profile, "manager")) notFound(); // drafts: Arka team preview only
   const next = batches.find((b) => b.seats_left !== 0);

@@ -3,10 +3,10 @@ import EmailSettings from "@/app/(app)/_content/EmailSettings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { Flash, PageTitle, when } from "@/components/app/ui";
+import { Flash, PageTitle, day, when } from "@/components/app/ui";
 import Uploader from "@/components/app/Uploader";
 import Confirm from "@/components/app/Confirm";
-import { addDocument, deleteDocument, setTheme } from "@/app/actions/student";
+import { addDocument, cancelDeletion, deleteDocument, requestDeletion, setTheme } from "@/app/actions/student";
 import { cookies } from "next/headers";
 import { DOC_KINDS } from "@/lib/support";
 import ProfileForm from "./ProfileForm";
@@ -56,6 +56,26 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             <select className="input" name="kind" required defaultValue=""><option value="" disabled>Choose…</option>{Object.entries(DOC_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <button className="btn">Add document</button>
         </form>
+      </section>
+
+      <section id="your-data" className="card mt-6 max-w-4xl scroll-mt-6">
+        <h2 className="font-bold text-navy">Your data</h2>
+        <p className="muted">Download a copy of everything we hold about you: profile, courses, payments, attendance, work, tests, questions and messages.</p>
+        <a className="btn-ghost mt-3 inline-block text-sm" href="/portal/my-data">Download my data</a>
+        {profile.delete_requested_at ? (
+          <div className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">You asked us to delete your account on {day(profile.delete_requested_at)}. We&apos;ll email you once it&apos;s done.
+            <form action={cancelDeletion} className="mt-2"><button className="font-semibold underline">Cancel my request</button></form></div>
+        ) : (
+          <details className="mt-4 border-t border-line pt-4">
+            <summary className="cursor-pointer text-sm font-semibold text-red-700">Delete my account</summary>
+            <form action={requestDeletion} className="mt-3 space-y-3 text-sm">
+              <p className="text-slate-700">This deletes your profile, courses and progress, certificates, documents, questions and messages, for good, and closes your sign-in. Payment records stay, as tax law requires, under &ldquo;Deleted student&rdquo;. Our team checks for anything due (such as a refund) first.</p>
+              <label className="block"><span className="label">Why are you leaving? (optional)</span><textarea className="input" name="reason" rows={2} maxLength={1000} /></label>
+              <label className="flex items-start gap-2"><input type="checkbox" name="sure" required className="mt-1" /> I understand this can&apos;t be undone.</label>
+              <button className="btn-danger">Ask to delete my account</button>
+            </form>
+          </details>
+        )}
       </section>
     </>
   );

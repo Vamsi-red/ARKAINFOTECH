@@ -137,3 +137,12 @@ export async function attendanceMonth(month: string): Promise<MonthRow[]> {
     };
   });
 }
+
+// Company assets on the register, and the steps HR ticks off for each new joiner.
+export const ASSET_KINDS = { laptop: "Laptop", phone: "Phone", sim: "SIM card", id_card: "ID card", other: "Other" } as const;
+export type AssetKind = keyof typeof ASSET_KINDS;
+export const JOINING_STEPS = {
+  offer: "Offer letter signed", documents: "ID, address and education documents collected", bank: "Bank account and PAN added",
+  salary: "Salary set up", equipment: "Laptop and other equipment handed over", accounts: "Email and app accounts set up",
+  policies: "Policies read and confirmed", intro: "Introduced to the team and their manager",
+} as const;

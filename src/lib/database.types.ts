@@ -173,6 +173,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"assets": {
+                  Row: {
+                    "created_at": string,"holder_id": string | null,"id": string,"issued_on": string | null,"kind": string,"name": string,"note": string | null,"recorded_by": string | null,"serial": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"holder_id"?: string | null,"id"?: string,"issued_on"?: string | null,"kind": string,"name": string,"note"?: string | null,"recorded_by"?: string | null,"serial"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"holder_id"?: string | null,"id"?: string,"issued_on"?: string | null,"kind"?: string,"name"?: string,"note"?: string | null,"recorded_by"?: string | null,"serial"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "assets_holder_id_fkey"
+      columns: ["holder_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "assets_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"assignments": {
                   Row: {
                     "batch_id": string,"created_at": string,"due_on": string | null,"id": string,"instructions": string,"title": string
@@ -263,6 +289,50 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "batch_moves_to_batch_fkey"
+      columns: ["to_batch"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"batch_requests": {
+                  Row: {
+                    "created_at": string,"decided_at": string | null,"decided_by": string | null,"enrolment_id": string,"from_batch": string | null,"id": string,"note": string | null,"reason": string,"status": string,"student_id": string,"to_batch": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"enrolment_id": string,"from_batch"?: string | null,"id"?: string,"note"?: string | null,"reason": string,"status"?: string,"student_id": string,"to_batch": string
+                  }
+                  Update: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"enrolment_id"?: string,"from_batch"?: string | null,"id"?: string,"note"?: string | null,"reason"?: string,"status"?: string,"student_id"?: string,"to_batch"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "batch_requests_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "batch_requests_enrolment_id_fkey"
+      columns: ["enrolment_id"]
+isOneToOne: false
+      referencedRelation: "enrolments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "batch_requests_from_batch_fkey"
+      columns: ["from_batch"]
+isOneToOne: false
+      referencedRelation: "batches"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "batch_requests_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "batch_requests_to_batch_fkey"
       columns: ["to_batch"]
 isOneToOne: false
       referencedRelation: "batches"
@@ -569,14 +639,14 @@ isOneToOne: false
                   ]
                 },"class_sessions": {
                   Row: {
-                    "batch_id": string,"cancel_reason": string | null,"cancelled_at": string | null,"created_at": string,"id": string,"meet_url": string | null,"minutes": number,"notes": string | null,"recording_url": string | null,"started_at": string | null,"starts_at": string,"title": string
+                    "batch_id": string,"cancel_reason": string | null,"cancelled_at": string | null,"created_at": string,"id": string,"meet_url": string | null,"minutes": number,"notes": string | null,"recording_url": string | null,"started_at": string | null,"starts_at": string,"title": string,"zoom_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id": string,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"id"?: string,"meet_url"?: string | null,"minutes"?: number,"notes"?: string | null,"recording_url"?: string | null,"started_at"?: string | null,"starts_at": string,"title"?: string
+                    "batch_id": string,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"id"?: string,"meet_url"?: string | null,"minutes"?: number,"notes"?: string | null,"recording_url"?: string | null,"started_at"?: string | null,"starts_at": string,"title"?: string,"zoom_id"?: string | null
                   }
                   Update: {
-                    "batch_id"?: string,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"id"?: string,"meet_url"?: string | null,"minutes"?: number,"notes"?: string | null,"recording_url"?: string | null,"started_at"?: string | null,"starts_at"?: string,"title"?: string
+                    "batch_id"?: string,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"id"?: string,"meet_url"?: string | null,"minutes"?: number,"notes"?: string | null,"recording_url"?: string | null,"started_at"?: string | null,"starts_at"?: string,"title"?: string,"zoom_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -847,16 +917,42 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"documents": {
+                },"document_acks": {
                   Row: {
-                    "category": string,"company_id": string | null,"created_at": string,"created_by": string | null,"department_id": string | null,"description": string | null,"id": string,"path": string,"recorded_by": string | null,"title": string,"updated_at": string
+                    "acked_at": string,"document_id": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category": string,"company_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"description"?: string | null,"id"?: string,"path": string,"recorded_by"?: string | null,"title": string,"updated_at"?: string
+                    "acked_at"?: string,"document_id": string,"user_id": string
                   }
                   Update: {
-                    "category"?: string,"company_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"description"?: string | null,"id"?: string,"path"?: string,"recorded_by"?: string | null,"title"?: string,"updated_at"?: string
+                    "acked_at"?: string,"document_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "document_acks_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "document_acks_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"documents": {
+                  Row: {
+                    "category": string,"company_id": string | null,"created_at": string,"created_by": string | null,"department_id": string | null,"description": string | null,"id": string,"needs_ack": boolean,"path": string,"recorded_by": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": string,"company_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"description"?: string | null,"id"?: string,"needs_ack"?: boolean,"path": string,"recorded_by"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "category"?: string,"company_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"department_id"?: string | null,"description"?: string | null,"id"?: string,"needs_ack"?: boolean,"path"?: string,"recorded_by"?: string | null,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1559,6 +1655,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"onboarding_steps": {
+                  Row: {
+                    "done_at": string,"done_by": string | null,"step": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "done_at"?: string,"done_by"?: string | null,"step": string,"user_id": string
+                  }
+                  Update: {
+                    "done_at"?: string,"done_by"?: string | null,"step"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "onboarding_steps_done_by_fkey"
+      columns: ["done_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "onboarding_steps_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"openings": {
                   Row: {
                     "apply_by": string | null,"company_id": string,"courses": (string)[],"created_at": string,"created_by": string | null,"id": string,"kind": string,"location": string | null,"package": string | null,"positions": number,"recorded_by": string | null,"requirements": string | null,"status": string,"title": string
@@ -1881,14 +2003,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "address": string | null,"city": string | null,"class_reminders": boolean,"college": string | null,"created_at": string,"daily_email": boolean,"date_of_birth": string | null,"department_id": string | null,"designation": string | null,"email": string | null,"email_alerts": boolean,"emergency_name": string | null,"emergency_phone": string | null,"emergency_relation": string | null,"employee_code": string | null,"employment_status": string,"employment_type": string,"extra_roles": (string)[],"full_name": string,"graduation_year": number | null,"hide_leaderboard": boolean,"id": string,"is_demo": boolean,"is_team_lead": boolean,"joined_on": string | null,"linkedin_url": string | null,"on_leave": boolean,"phone": string | null,"qualification": string | null,"reports_to": string | null,"role": Database["public"]['Enums']["app_role"],"sales_level": string,"signup_channel": string | null,"specialization": string | null,"state_code": string | null,"updated_at": string,"work_location": string | null
+                    "address": string | null,"city": string | null,"class_reminders": boolean,"college": string | null,"created_at": string,"daily_email": boolean,"date_of_birth": string | null,"department_id": string | null,"designation": string | null,"email": string | null,"email_alerts": boolean,"emergency_name": string | null,"emergency_phone": string | null,"emergency_relation": string | null,"employee_code": string | null,"employment_status": string,"employment_type": string,"extra_roles": (string)[],"full_name": string,"graduation_year": number | null,"hide_leaderboard": boolean,"id": string,"is_demo": boolean,"is_team_lead": boolean,"joined_on": string | null,"linkedin_url": string | null,"on_leave": boolean,"phone": string | null,"qualification": string | null,"reports_to": string | null,"role": Database["public"]['Enums']["app_role"],"sales_level": string,"signup_channel": string | null,"specialization": string | null,"state_code": string | null,"student_code": string | null,"updated_at": string,"work_location": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"hide_leaderboard"?: boolean,"id": string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
+                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"hide_leaderboard"?: boolean,"id": string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"student_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
                   }
                   Update: {
-                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"hide_leaderboard"?: boolean,"id"?: string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
+                    "address"?: string | null,"city"?: string | null,"class_reminders"?: boolean,"college"?: string | null,"created_at"?: string,"daily_email"?: boolean,"date_of_birth"?: string | null,"department_id"?: string | null,"designation"?: string | null,"email"?: string | null,"email_alerts"?: boolean,"emergency_name"?: string | null,"emergency_phone"?: string | null,"emergency_relation"?: string | null,"employee_code"?: string | null,"employment_status"?: string,"employment_type"?: string,"extra_roles"?: (string)[],"full_name"?: string,"graduation_year"?: number | null,"hide_leaderboard"?: boolean,"id"?: string,"is_demo"?: boolean,"is_team_lead"?: boolean,"joined_on"?: string | null,"linkedin_url"?: string | null,"on_leave"?: boolean,"phone"?: string | null,"qualification"?: string | null,"reports_to"?: string | null,"role"?: Database["public"]['Enums']["app_role"],"sales_level"?: string,"signup_channel"?: string | null,"specialization"?: string | null,"state_code"?: string | null,"student_code"?: string | null,"updated_at"?: string,"work_location"?: string | null
                   }
                   Relationships: [
                     {
@@ -2827,6 +2949,9 @@ isOneToOne: false
                            },
 "my_sales_tree":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
+                           },
+"next_student_code":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "renew_access":
 { Args: { "p_enrolment": string }; Returns: string

@@ -15,6 +15,7 @@ import Claims from "./Claims";
 import CheckIn from "./CheckIn";
 import MyPay from "./MyPay";
 import MyExit from "./MyExit";
+import MyThings from "./MyThings";
 
 // Every team member's own HR page: check in/out, leave balances, apply for leave, their requests,
 // leave waiting for their approval (people who report to them), this month's attendance and coming holidays.
@@ -45,6 +46,7 @@ export default async function MyHr({ sp }: { sp: { ok?: string; error?: string; 
       {news?.length ? <section id="announcements" className="mb-6 space-y-2 scroll-mt-6">{news.map((a) => (
         <div key={a.id} className="rounded-2xl border border-brand-100 bg-brand-50/60 p-4"><p className="font-semibold text-navy">{a.title}</p><p className="mt-1 whitespace-pre-line text-sm text-slate-700">{a.body}</p>
           <p className="muted mt-1 text-xs">From HR · {niceDay(a.created_at.slice(0, 10))}</p></div>))}</section> : null}
+      <MyThings id={user.id} role={profile.role} dept={profile.department_id} />
 
       <div className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <section className="card">

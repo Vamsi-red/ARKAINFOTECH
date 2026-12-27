@@ -716,3 +716,26 @@ export async function saveLimits(form: FormData) {
   for (const p of ["/admin/rules", "/operations/purchases", "/accounts/expenses", "/accounts/refunds"]) revalidatePath(p);
   back("/admin/rules#limits", "Approval limits saved.");
 }
+
+// A student's batch change request: approve (moves the enrolment, like Allocate, and sends the usual welcome) or decline
+// with a note. The student gets a bell and an email either way.
+export async function decideBatchRequest(form: FormData) {
+  const { profile } = await requireAdminWrite();
+  const id = str(form, "id"), approve = str(form, "decision") === "approve", note = str(form, "note").slice(0, 500) || null;
+  const here = "/admin/batches#requests", db = createAdminClient();
+  const { data: r } = /^[0-9a-f-]{36}$/.test(id) ? await db.from("batch_requests").select("id, enrolment_id, student_id, to_batch, status, batches!batch_requests_to_batch_fkey(name, course_id, courses(title, slug)), profiles!batch_requests_student_id_fkey(email)").eq("id", id).maybeSingle() : { data: null };
+  if (!r || r.status !== "pending") return back(here, "That request was already decided.", "error");
+  if (!approve && !note) return back(here, "Say why it's declined: the student sees it.", "error");
+  if (approve) {
+    const { data: moved } = await db.from("enrolments").update({ batch_id: r.to_batch }).eq("id", r.enrolment_id).eq("status", "active").eq("course_id", r.batches!.course_id).select("id");
+    if (!moved?.length) return back(here, "The enrolment is no longer active, so it can't be moved.", "error");
+    await welcomeToBatch([r.student_id], r.to_batch);
+  }
+  await db.from("batch_requests").update({ status: approve ? "approved" : "declined", note, decided_by: profile.id, decided_at: new Date().toISOString() }).eq("id", id);
+  const c = r.batches!.courses;
+  await tell({ id: r.student_id, email: r.profiles?.email ?? null }, approve ? `You're moving to ${r.batches!.name}` : "About your batch change request",
+    approve ? [`Your batch change for ${c?.title} is approved: you're now in ${r.batches!.name}.`, ...(note ? [note] : [])] : [`We couldn't move you to ${r.batches!.name} (${c?.title}).`, note!],
+    { label: "Open your course", url: `${siteUrl()}/portal/courses/${c?.slug ?? ""}` });
+  revalidatePath("/admin", "layout");
+  back(here, approve ? "Approved: the student is in the new batch." : "Declined: the student has been told.");
+}

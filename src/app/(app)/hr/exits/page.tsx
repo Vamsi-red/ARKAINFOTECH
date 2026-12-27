@@ -25,12 +25,13 @@ export default async function Exits({ searchParams }: { searchParams: Promise<{ 
   ]);
   const fresh = await signedInRecently();
   const ids = [...new Set([...(open ?? []), ...(past ?? [])].map((r) => r.user_id))], leaving = (open ?? []).filter((r) => r.status === "accepted").map((r) => r.user_id);
-  const [{ data: people }, { data: salaries }, { data: reports }, { data: leads }, bal] = await Promise.all([
+  const [{ data: people }, { data: salaries }, { data: reports }, { data: leads }, bal, { data: kit }] = await Promise.all([
     ids.length ? db.from("profiles").select("id, full_name, email, role, employee_code, designation, joined_on").in("id", ids) : Promise.resolve({ data: [] }),
     leaving.length ? sb.from("salary_structures").select("*").in("user_id", leaving).lte("effective_from", today).order("effective_from", { ascending: false }) : Promise.resolve({ data: [] }),
     leaving.length ? db.from("profiles").select("reports_to").in("reports_to", leaving).in("role", [...STAFF_ROLES]) : Promise.resolve({ data: [] }),
     leaving.length ? db.from("enquiries").select("owner_id").in("owner_id", leaving).not("status", "in", "(enrolled,lost)") : Promise.resolve({ data: [] }),
     Promise.all(leaving.map((id) => balances(id))),
+    leaving.length ? sb.from("assets").select("holder_id, name, serial").in("holder_id", leaving) : Promise.resolve({ data: [] }),
   ]);
   const who = (id: string | null) => { const p = people?.find((x) => x.id === id) ?? team?.find((x) => x.id === id); return p ? p.full_name || p.email || "-" : "-"; };
   const soon = (open ?? []).filter((r) => r.last_day && r.last_day <= addDays(today, 30)).length;
@@ -70,6 +71,7 @@ export default async function Exits({ searchParams }: { searchParams: Promise<{ 
                 <label className="block"><span className="label">Hands over to</span><select className="input" name="handover_to" defaultValue={r.handover_to ?? ""}><option value="">Nobody yet</option>{(team ?? []).filter((t) => t.id !== r.user_id).map((t) => <option key={t.id} value={t.id}>{t.full_name || t.email}</option>)}</select></label>
                 <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="handover_done" defaultChecked={r.handover_done} /> Handover done</label>
                 <label className="block sm:col-span-2"><span className="label">Company things to return</span><input className="input" name="assets" maxLength={500} defaultValue={r.assets ?? ""} placeholder="e.g. Laptop (Dell, AK-014), SIM, ID card" /></label>
+                {(kit ?? []).some((k) => k.holder_id === r.user_id) ? <p className="text-sm text-slate-600 sm:col-span-2">On the assets list: {(kit ?? []).filter((k) => k.holder_id === r.user_id).map((k) => `${k.name}${k.serial ? ` (${k.serial})` : ""}`).join(", ")}. Mark each Returned on <Link className="underline" href={`/hr/employees/${r.user_id}#joining`}>their page</Link>.</p> : null}
                 <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="assets_returned" defaultChecked={r.assets_returned} /> All returned</label>
                 <label className="block"><span className="label">Final settlement (₹)</span><input className="input" type="number" min={0} step="0.01" name="settlement_amount" defaultValue={r.settlement_amount != null ? r.settlement_amount / 100 : ""} /></label>
                 <label className="block"><span className="label">Settled on</span><input className="input" type="date" name="settled_on" defaultValue={r.settled_on ?? ""} /></label>

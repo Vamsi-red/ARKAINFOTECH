@@ -9,6 +9,7 @@ import { STAFF_ROLES } from "@/lib/hr";
 import { getSession } from "@/lib/auth";
 import StaffDocs from "./StaffDocs";
 import Salary from "./Salary";
+import Joining from "./Joining";
 import { ReviewBody } from "./MyReviews";
 import { hierarchyChanges } from "../sales/OrgChart";
 import { niceDay, PLAN_STATUS } from "@/lib/hr";
@@ -69,6 +70,7 @@ export default async function Employee({ id, sp, base, isAdmin }: { id: string; 
         </div>
         <button className="btn">Save</button>
       </form>
+      <Joining id={p.id} base={base} />
       <StaffDocs userId={p.id} me={(await getSession()).user?.id ?? ""} isHr back={`${base}/${p.id}`} flash={sp.s === "documents" ? <Flash ok={sp.ok} error={sp.error} /> : null} />
       <Salary userId={p.id} back={`${base}/${p.id}`} flash={sp.s === "salary" ? <Flash ok={sp.ok} error={sp.error} /> : null} />
       <Career id={p.id} joined={p.joined_on} />

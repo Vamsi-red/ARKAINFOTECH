@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireHr } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/enquiry-query";
-import { addDays, hrSettings, isLate, istTime, LEAVE_KINDS, niceDay, OPEN_STAGES, STAFF_ROLES, STAGES, weekday, type LeaveKind, type Stage } from "@/lib/hr";
+import { addDays, hrSettings, isLate, istTime, JOINING_STEPS, LEAVE_KINDS, niceDay, OPEN_STAGES, STAFF_ROLES, STAGES, weekday, type LeaveKind, type Stage } from "@/lib/hr";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getContent } from "@/lib/content";
 import { PageTitle, Stat } from "@/components/app/ui";
@@ -36,6 +36,8 @@ export default async function HrHome() {
   const waitingHr = (open ?? []).filter((r) => r.status === "hr").length, waitingMgr = (open ?? []).filter((r) => r.status === "manager").length;
   const probation = people.filter((p) => p.employment_status === "probation");
   const joined = people.map((p) => ({ ...p, on: p.joined_on ?? p.created_at.slice(0, 10) })).filter((p) => p.on >= addDays(today, -30)).sort((a, b) => b.on.localeCompare(a.on));
+  const STEPS = Object.keys(JOINING_STEPS).length;
+  const { data: steps } = joined.length ? await sb.from("onboarding_steps").select("user_id").in("user_id", joined.map((p) => p.id)) : { data: [] };
   const birthdays = people.filter((p) => p.date_of_birth).map((p) => ({ ...p, in: daysToBirthday(p.date_of_birth!, today) })).filter((p) => p.in <= 30).sort((a, b) => a.in - b.in);
   const noDob = people.filter((p) => !p.date_of_birth).length;
   const count = (st: string) => people.filter((p) => p.employment_status === st).length;
@@ -88,7 +90,7 @@ export default async function HrHome() {
           <div><h2 className="font-bold text-navy">On probation</h2>
             <p className="mt-1 text-sm">{probation.length ? probation.map((p) => p.full_name || p.email).join(", ") : <span className="muted">No one.</span>}</p></div>
           <div><h2 className="font-bold text-navy">New joiners <span className="font-normal text-slate-500">(last 30 days)</span></h2>
-            {joined.length ? <ul className="mt-1 space-y-1 text-sm">{joined.map((p) => <li key={p.id} className="flex justify-between gap-2"><Link href={`/hr/employees/${p.id}`} className="hover:underline">{p.full_name || p.email}</Link><span className="text-slate-500">{niceDay(p.on)}</span></li>)}</ul>
+            {joined.length ? <ul className="mt-1 space-y-1 text-sm">{joined.map((p) => { const n = (steps ?? []).filter((x) => x.user_id === p.id).length; return <li key={p.id} className="flex justify-between gap-2"><Link href={`/hr/employees/${p.id}#joining`} className="hover:underline">{p.full_name || p.email}</Link><span className="text-slate-500">{niceDay(p.on)} · <span className={n < STEPS ? "text-amber-700" : "text-emerald-700"}>{n}/{STEPS} joining steps</span></span></li>; })}</ul>
               : <p className="muted mt-1 text-sm">No one.</p>}</div>
           <div><h2 className="font-bold text-navy">Birthdays <span className="font-normal text-slate-500">(next 30 days)</span></h2>
             {birthdays.length ? <ul className="mt-1 space-y-1 text-sm">{birthdays.map((p) => <li key={p.id} className="flex justify-between gap-2"><span>{p.full_name || p.email}</span>

@@ -15,6 +15,7 @@ import { has } from "@/lib/roles";
 import { WORK_STATUS, accessOpen } from "@/lib/lms-core";
 import Uploader from "@/components/app/Uploader";
 import RenewButton from "./RenewButton";
+import BatchChange from "./BatchChange";
 import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Course" };
@@ -144,6 +145,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
           </section>
         </div>
       ) : null}
+      {enrolment && !preview ? <BatchChange enrolmentId={enrolment.id} courseId={course.id} slug={course.slug} current={bid} today={today} /> : null}
       {tasks?.length ? (
         <section id="assignments" className="card mb-6 scroll-mt-6"><h2 className="mb-3 text-lg font-bold text-navy">Assignments &amp; projects</h2>
           <ul className="space-y-4">{tasks.map((t) => {

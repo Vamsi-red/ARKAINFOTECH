@@ -9,8 +9,8 @@ import { requireFinance, requireOps, requireStaff } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { siteUrl } from "@/lib/email";
-import { tell } from "@/lib/notify";
-import { isDay } from "@/lib/hr";
+import { notify, tell } from "@/lib/notify";
+import { isDay, STAFF_ROLES } from "@/lib/hr";
 import { workFor } from "@/lib/work";
 import { EXPENSE_CATEGORIES, PAY_METHODS } from "@/lib/accounts";
 import { DOC_CATEGORY, ISSUE_AREA, ownFile } from "@/lib/ops";
@@ -194,6 +194,7 @@ export async function saveDocument(form: FormData) {
   const { user, profile } = await requireStaff();
   const company = str(form, "company_id"), back = safeBack(str(form, "back"), `${workFor(profile.role)}?tab=documents`);
   const id = str(form, "id"), title = str(form, "title").slice(0, 160), dept = str(form, "department_id"), category = isId(company) ? "company" : str(form, "category");
+  const needs_ack = !isId(company) && form.get("needs_ack") === "on";
   if (!canFile(profile, isId(company)) && (isId(company) || !(await heads(user.id, dept)))) go(back, "You can't add documents here.", "error");
   if (!isId(id)) go(back, "Something went wrong: reload the page and try again.", "error");
   const path = ownFile(str(form, "path"), "docs", id);
@@ -201,10 +202,26 @@ export async function saveDocument(form: FormData) {
   if (!path) go(back, "Choose the file and wait for it to upload.", "error");
   if (!(category in DOC_CATEGORY) || (!isId(company) && category === "company")) go(back, "Pick a category.", "error");
   const { error } = await createAdminClient().from("documents").insert({ id, title, description: opt(form, "description", 500), category, department_id: !isId(company) && isId(dept) ? dept : null,
-    company_id: isId(company) ? company : null, path: path!, created_by: user.id, recorded_by: user.id });
+    company_id: isId(company) ? company : null, path: path!, created_by: user.id, recorded_by: user.id, needs_ack });
   if (error) go(back, error.code === "23505" ? "That document was added already." : error.message, "error");
+  if (needs_ack) { // everyone it's for gets a bell to read and confirm it
+    let q = createAdminClient().from("profiles").select("id, role").in("role", [...STAFF_ROLES]).eq("is_demo", false).neq("id", user.id);
+    if (isId(dept)) q = q.eq("department_id", dept);
+    const { data: team } = await q;
+    await notify((team ?? []).map((p) => ({ user_id: p.id, title: `Please read and confirm: ${title}`, body: "Open it under Documents, then press I've read it.", url: `${workFor(p.role)}?tab=documents#doc-${id}`, key: `ack:${id}:${p.id}` })));
+  }
   revalidatePath(back.split("?")[0]);
-  go(back, `“${title}” added.`);
+  go(back, `“${title}” added${needs_ack ? ": everyone it's for has been asked to confirm they've read it" : ""}.`);
+}
+// "I've read it" on a document that asks for it.
+export async function ackDocument(form: FormData) {
+  const { user, profile } = await requireStaff();
+  const id = str(form, "id"), back = safeBack(str(form, "back"), `${workFor(profile.role)}?tab=documents`), db = createAdminClient();
+  const { data: d } = isId(id) ? await db.from("documents").select("id, department_id").eq("id", id).eq("needs_ack", true).is("company_id", null).maybeSingle() : { data: null };
+  if (!d || (d.department_id && d.department_id !== profile.department_id && profile.role !== "admin")) go(back, "That document isn't for you.", "error");
+  await db.from("document_acks").upsert({ document_id: id, user_id: user.id }, { ignoreDuplicates: true });
+  revalidatePath("/", "layout");
+  go(back, "Thanks: noted that you've read it.");
 }
 export async function deleteDocument(form: FormData) {
   const { user, profile } = await requireStaff();

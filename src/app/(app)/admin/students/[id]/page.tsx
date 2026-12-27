@@ -61,7 +61,7 @@ export default async function Student({ params, searchParams }: { params: Promis
   ]) : [{ data: [] }, { data: [] }];
   return (
     <>
-      <PageTitle title={s.full_name || s.email || "Student"} sub={<><a className="underline" href="/admin/students">← All students</a> · joined {when(s.created_at)} · <a className="underline" href="#timeline">Timeline ↓</a>
+      <PageTitle title={s.full_name || s.email || "Student"} sub={<><a className="underline" href="/admin/students">← All students</a>{s.student_code ? <> · <span className="font-mono">{s.student_code}</span></> : null} · joined {when(s.created_at)} · <a className="underline" href="#timeline">Timeline ↓</a>
         {place ? <> · <a href={`/placement-cell/students/${id}`} title="Placements">Placement: <Status s={STANDING[place.standing][1]} label={STANDING[place.standing][0]} /></a></> : null}</>} />
       <Flash ok={sp.ok} error={sp.error} />
       <div className="grid gap-6 xl:grid-cols-[1fr_1.5fr]">

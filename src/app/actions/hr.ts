@@ -10,7 +10,7 @@ import { todayIST } from "@/lib/enquiry-query";
 import { siteUrl } from "@/lib/email";
 import { notify, tell } from "@/lib/notify";
 import { HR_ONLY_DOCS, personalDetails, STAFF_DOC_KINDS, type StaffDocKind } from "@/lib/org";
-import { addDays, balances, distance, holidaySet, metres, hrSettings, isDay, istClock, istStamp, LEAVE_KINDS, LIMITED, niceDay, OPEN, REQUEST_KINDS, STAFF_ROLES, workingDays, type LeaveKind, type RequestKind } from "@/lib/hr";
+import { addDays, ASSET_KINDS, balances, distance, holidaySet, JOINING_STEPS, metres, hrSettings, isDay, istClock, istStamp, LEAVE_KINDS, LIMITED, niceDay, OPEN, REQUEST_KINDS, STAFF_ROLES, workingDays, type AssetKind, type LeaveKind, type RequestKind } from "@/lib/hr";
 import { has, roleOrAdmin } from "@/lib/roles";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -324,4 +324,55 @@ export async function removeAnnouncement(form: FormData) {
   const id = str(form, "id");
   if (isId(id)) await (await createClient()).from("announcements").delete().eq("id", id).eq("audience", "staff");
   refresh(); go("/hr/requests#announcements", "Announcement removed.");
+}
+
+/* ---------- company assets: what there is and who has it ---------- */
+export async function saveAsset(form: FormData) {
+  const { user } = await requireHr();
+  const id = str(form, "id"), back = safeNext(str(form, "back"), "/hr/assets"), kind = str(form, "kind"), name = str(form, "name").slice(0, 120);
+  const holder = str(form, "holder_id"), issued = str(form, "issued_on");
+  if (!(kind in ASSET_KINDS) || !name) go(back, "Give the asset a type and a name.", "error");
+  if (holder && !isId(holder)) go(back, "Unknown person.", "error");
+  const db = createAdminClient();
+  const before = isId(id) ? (await db.from("assets").select("holder_id").eq("id", id).maybeSingle()).data : null;
+  const row = { kind, name, serial: str(form, "serial").slice(0, 80) || null, holder_id: holder || null, note: str(form, "note").slice(0, 500) || null, recorded_by: user.id,
+    issued_on: holder ? (isDay(issued) ? issued : before?.holder_id === holder ? undefined : todayIST()) : null };
+  const { error } = isId(id) ? await db.from("assets").update(row).eq("id", id) : await db.from("assets").insert(row);
+  if (error) go(back, error.message, "error");
+  if (holder && holder !== before?.holder_id) await tellHolder(holder, { kind, name, serial: row.serial });
+  revalidatePath("/hr", "layout"); go(back, holder && holder !== before?.holder_id ? "Saved and handed over." : "Saved.");
+}
+// Hand an asset to someone, or take it back to the office (holder left empty).
+export async function moveAsset(form: FormData) {
+  const { user } = await requireHr();
+  const id = str(form, "id"), holder = str(form, "holder_id"), back = safeNext(str(form, "back"), "/hr/assets");
+  if (!isId(id) || (holder && !isId(holder))) go(back, "Pick the asset.", "error");
+  const db = createAdminClient();
+  const { data: a } = await db.from("assets").update({ holder_id: holder || null, issued_on: holder ? todayIST() : null, recorded_by: user.id }).eq("id", id).select("kind, name, serial").maybeSingle();
+  if (!a) go(back, "That asset isn't on the list.", "error");
+  if (holder) await tellHolder(holder, a!);
+  revalidatePath("/hr", "layout"); go(back, holder ? "Handed over." : "Back in the office.");
+}
+async function tellHolder(holder: string, a: { kind: string; name: string; serial: string | null }) {
+  const { data: p } = await createAdminClient().from("profiles").select("id, email, role").eq("id", holder).maybeSingle();
+  if (p) await tell(p, `${a.name} is now with you`, [`HR has noted that you have the company's ${ASSET_KINDS[a.kind as AssetKind].toLowerCase()} "${a.name}"${a.serial ? ` (${a.serial})` : ""}. Please return it when you leave or are asked to.`], { label: "See it on My HR", url: `${siteUrl()}${meFor(p.role)}#assets` });
+}
+export async function deleteAsset(form: FormData) {
+  await requireHr();
+  const id = str(form, "id"), back = safeNext(str(form, "back"), "/hr/assets");
+  if (isId(id)) await createAdminClient().from("assets").delete().eq("id", id);
+  revalidatePath("/hr", "layout"); go(back, "Asset removed from the list.");
+}
+
+// A new joiner's checklist: the ticked steps are done (unticking takes a step back off).
+export async function saveJoining(form: FormData) {
+  const { user } = await requireHr();
+  const id = str(form, "user_id"), back = safeNext(str(form, "back"), `/hr/employees/${id}#joining`);
+  if (!isId(id)) go("/hr/employees", "Unknown person.", "error");
+  const ticked = form.getAll("step").map(String).filter((s) => s in JOINING_STEPS), db = createAdminClient();
+  const { data: had } = await db.from("onboarding_steps").select("step").eq("user_id", id);
+  const add = ticked.filter((s) => !had?.some((h) => h.step === s)), drop = (had ?? []).map((h) => h.step).filter((s) => !ticked.includes(s));
+  if (add.length) await db.from("onboarding_steps").insert(add.map((step) => ({ user_id: id, step, done_by: user.id })));
+  if (drop.length) await db.from("onboarding_steps").delete().eq("user_id", id).in("step", drop);
+  revalidatePath("/hr", "layout"); go(back, `Checklist saved: ${ticked.length} of ${Object.keys(JOINING_STEPS).length} done.`);
 }

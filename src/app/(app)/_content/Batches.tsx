@@ -3,7 +3,7 @@ import { saveCompletionRule } from "@/app/actions/completion";
 import type { Metadata } from "next";
 import { requireEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { deleteBatch, saveBatch } from "@/app/actions/admin";
+import { decideBatchRequest, deleteBatch, saveBatch } from "@/app/actions/admin";
 import { Flash, PageTitle, Status, day } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 import type { Area } from "./area";
@@ -48,6 +48,8 @@ export async function Batches({ searchParams, base }: { searchParams: Promise<{ 
     sb.from("profiles").select("id, full_name, email").or("role.eq.trainer,extra_roles.cs.{trainer}").neq("role", "student").order("full_name"),
     base === "/admin" ? completionRule() : Promise.resolve(null),
   ]);
+  // students asking to move batch (admins decide)
+  const { data: reqs } = base === "/admin" ? await sb.from("batch_requests").select("id, reason, created_at, student_id, profiles!batch_requests_student_id_fkey(full_name, email), from:batches!batch_requests_from_batch_fkey(name), to:batches!batch_requests_to_batch_fkey(id, name, seats, courses(title))").eq("status", "pending").order("created_at") : { data: [] };
   const taken = (id: string) => (enrol ?? []).filter((e) => e.batch_id === id).length;
   return (
     <>
@@ -62,6 +64,20 @@ export async function Batches({ searchParams, base }: { searchParams: Promise<{ 
           <label className="flex items-center gap-2 pb-2.5"><input type="checkbox" name="auto" defaultChecked={rule.auto} /> Issue automatically when a batch ends</label>
           <button className="btn">Save rule</button>
         </form>
+      ) : null}
+      {reqs?.length ? (
+        <section id="requests" className="card mb-6 scroll-mt-6"><h2 className="font-bold text-navy">Batch change requests ({reqs.length})</h2>
+          <p className="muted text-sm">Approving moves the student into the new batch and sends them its welcome, like Allocate on their page. Declining needs a note: they see it.</p>
+          <ul className="mt-3 divide-y divide-line">{reqs.map((r) => (
+            <li key={r.id} className="py-3 text-sm">
+              <p><a className="font-semibold text-navy underline" href={`/admin/students/${r.student_id}`}>{r.profiles?.full_name || r.profiles?.email}</a> · {r.to?.courses?.title} · {r.from?.name ?? "no batch"} → <b>{r.to?.name}</b>
+                {r.to?.seats ? <span className={`pill ml-2 ${taken(r.to.id) >= r.to.seats ? "bg-red-50 text-red-700" : "bg-mist text-slate-600"}`}>{taken(r.to.id)} / {r.to.seats} seats</span> : null}<span className="muted"> · {day(r.created_at)}</span></p>
+              <p className="mt-1 text-slate-600">{r.reason}</p>
+              <form action={decideBatchRequest} className="mt-2 flex flex-wrap items-center gap-2"><input type="hidden" name="id" value={r.id} />
+                <input className="input !h-9 min-w-60 flex-1" name="note" maxLength={500} placeholder="Note to the student (needed to decline)" />
+                <button className="btn !py-1.5" name="decision" value="approve">Approve</button><button className="btn-ghost !py-1.5" name="decision" value="decline">Decline</button></form>
+            </li>))}</ul>
+        </section>
       ) : null}
       {!showPast ? <div className="card mb-6"><p className="mb-3 font-semibold text-navy">Add a batch</p><BatchRow courses={courses ?? []} base={base} trainers={trainers ?? []} /></div> : null}
       <div className="space-y-3">

@@ -25,7 +25,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   const { date_of_birth, city, state_code, address, qualification, specialization, college, graduation_year, linkedin_url } = profile;
   return (
     <>
-      <PageTitle title="Profile" sub="Keep your details up to date so our team can reach you and help with placements." />
+      <PageTitle title="Profile" sub={<>Keep your details up to date so our team can reach you and help with placements.{profile.student_code ? <> Student number <b className="font-mono">{profile.student_code}</b>.</> : null}</>}><a className="btn-ghost" href="/id-card">Student ID card</a></PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
       {next?.startsWith("/checkout/") ? <p className="mb-4 rounded-lg bg-sky-50 px-4 py-3 text-sm text-navy">Add your phone / WhatsApp number, then we&apos;ll take you straight to payment.</p> : null}
       <ProfileForm name={profile.full_name} phone={profile.phone ?? ""} email={profile.email ?? ""} next={next?.startsWith("/checkout/") ? next : ""}

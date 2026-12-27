@@ -24,7 +24,7 @@ export default async function AdminHome() {
   const count = (q: PromiseLike<{ count: number | null }>) => q.then((r) => r.count ?? 0);
   const [fin, s, students, students30, leads, leadsWeek, leadsMonth, waiting24, noFollowUp, enrolments, stageCounts, leads90, dueLeads, fees, starting,
     activeBatches, classesWeek, courses, staff, att, usesCheckIn, away, holidayToday, leaveWaiting, discounts, cash, claims, refunds, openTasks, lateTasks,
-    meetingsToday, depts, placedFy, openOpenings, placeInterviews, broadcastsMonth, paidByCourse, recentEnq, recentPay, issues, ticketsOpen, postsWaiting] = await Promise.all([
+    meetingsToday, depts, placedFy, openOpenings, placeInterviews, broadcastsMonth, paidByCourse, recentEnq, recentPay, issues, ticketsOpen, postsWaiting, batchAsks] = await Promise.all([
     financeYear(fy),
     hrSettings(),
     count(db.from("profiles").select("id", head).eq("role", "student")),
@@ -68,6 +68,7 @@ export default async function AdminHome() {
     contentHealth("/admin"),
     count(db.from("tickets").select("id", head).eq("status", "open")),
     count(db.from("posts").select("id", head).not("review_at", "is", null)),
+    count(db.from("batch_requests").select("id", head).eq("status", "pending")),
   ]);
 
   // money (cash basis, same numbers as Accounts)
@@ -99,6 +100,7 @@ export default async function AdminHome() {
     { n: overdueFees.length, hot: true, href: "/admin/dues", text: `fee instalment${overdueFees.length === 1 ? "" : "s"} overdue (${paise(overdueAmt)})` },
     { n: lateTasks, hot: true, href: "/admin/work?tab=team", text: `task${lateTasks === 1 ? "" : "s"} overdue across the team` },
     { n: ticketsOpen, hot: true, href: "/admin/support", text: `student support request${ticketsOpen === 1 ? "" : "s"} waiting for a reply` },
+    { n: batchAsks, href: "/admin/batches#requests", text: `batch change request${batchAsks === 1 ? "" : "s"} waiting` },
     { n: waitingApprovals, href: "/admin/work", text: `approval${waitingApprovals === 1 ? "" : "s"} waiting: ${approvals.filter(([n]) => n).map(([n, w]) => plural(n, w)).join(" · ")}` },
     { n: noFollowUp, href: "/admin/enquiries?view=list&due=none", text: `contacted or interested lead${noFollowUp === 1 ? "" : "s"} with no follow-up date` },
     { n: probation.length, href: "/hr/employees", text: `probation${probation.length === 1 ? "" : "s"} ending within 30 days: ${probation.map((p) => `${nm(p)} (${niceDay(probationEnd(p.joined_on!, s.probation))})`).join(", ")}` },

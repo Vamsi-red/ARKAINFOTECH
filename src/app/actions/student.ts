@@ -276,3 +276,38 @@ export async function rateClass(form: FormData) {
   await db.from("class_feedback").upsert({ session_id: id, student_id: profile.id, rating, comment, created_at: new Date().toISOString() });
   toClasses("ok", "Thanks for rating the class.", id);
 }
+
+// Batch change: a student asks to move to another batch of their course (or to be put in one, when they have none).
+// One open request per course; an admin approves or declines it on Batches. Admins get a bell and an email.
+export async function askBatchChange(form: FormData) {
+  const { profile } = await requireStudent("/portal/courses");
+  const slug = String(form.get("slug") ?? ""), to = String(form.get("to_batch") ?? ""), reason = String(form.get("reason") ?? "").trim().slice(0, 500);
+  if (!/^[a-z0-9-]+$/.test(slug)) redirect("/portal/courses");
+  const here = `/portal/courses/${slug}`;
+  const fail = (m: string): never => { revalidatePath(here); redirect(`${here}?error=${encodeURIComponent(m)}#batch-change`); };
+  const db = createAdminClient(), today = todayIST();
+  const { data: e } = await db.from("enrolments").select("id, batch_id, course_id, access_until, courses!inner(slug, title)").eq("student_id", profile.id).eq("status", "active").eq("courses.slug", slug).maybeSingle();
+  if (!e || !accessOpen(e.access_until, today)) return fail("You can't change batch on this course.");
+  if (!/^[0-9a-f-]{36}$/.test(to) || to === e.batch_id) return fail("Pick the batch you'd like to move to.");
+  if (reason.length < 2) return fail("Please say why in a few words.");
+  const { data: b } = await db.from("batches").select("id, name, starts_on, ends_on, seats, published, course_id").eq("id", to).maybeSingle();
+  if (!b || b.course_id !== e.course_id || !b.published || (b.ends_on && b.ends_on < today)) return fail("That batch isn't open for this course.");
+  const { data: taken } = await db.rpc("seats_taken", { b: to });
+  if (b.seats && (taken ?? 0) >= b.seats) return fail("That batch is full. Pick another one.");
+  const { error } = await db.from("batch_requests").insert({ enrolment_id: e.id, student_id: profile.id, from_batch: e.batch_id, to_batch: to, reason });
+  if (error) return fail(error.code === "23505" ? "You already have a batch change waiting for this course." : "Could not send it. Please try again.");
+  const { data: admins } = await db.from("profiles").select("id, email").eq("role", "admin").eq("is_demo", false);
+  if (admins?.length) await tell(admins, `Batch change request: ${profile.full_name || profile.email}`,
+    [`${profile.full_name || profile.email} asks to move to ${b.name} (${e.courses.title}).`, `Reason: ${reason}`], { label: "Review it", url: `${siteUrl()}/admin/batches#requests` });
+  revalidatePath(here);
+  redirect(`${here}?ok=${encodeURIComponent("Sent. We'll let you know once the Arka team decides.")}#batch-change`);
+}
+
+export async function withdrawBatchChange(form: FormData) {
+  const { profile } = await requireStudent("/portal/courses");
+  const id = String(form.get("id") ?? ""), slug = String(form.get("slug") ?? "");
+  if (/^[0-9a-f-]{36}$/.test(id)) await createAdminClient().from("batch_requests").update({ status: "withdrawn" }).eq("id", id).eq("student_id", profile.id).eq("status", "pending");
+  const here = /^[a-z0-9-]+$/.test(slug) ? `/portal/courses/${slug}` : "/portal/courses";
+  revalidatePath(here);
+  redirect(`${here}?ok=${encodeURIComponent("Request withdrawn.")}#batch-change`);
+}

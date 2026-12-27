@@ -40,7 +40,7 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
       sb.from("documents").select("id, title, category, company_id, companies(name)").or(`title.ilike.${like},description.ilike.${like}`).limit(10),
       admin ? null : sb.from("profiles").select("id, full_name, email, phone, role, designation").in("role", [...STAFF_ROLES]).or(`full_name.ilike.${like},email.ilike.${like}${digits.length >= 4 ? `,phone.ilike.%${digits}%` : ""}`).limit(10),
       isRole("counsellor") ? sb.from("enquiries").select("id, name, phone, email, college, status, course_label, owner_id, lead_no").or(`name.ilike.${like},phone.ilike.%${digits || q}%,email.ilike.${like},college.ilike.${like}${/^L-?\d{1,9}$/i.test(q) ? `,lead_no.eq.${q.replace(/\D/g, "")}` : ""}`).order("created_at", { ascending: false }).limit(10) : null,
-      admin ? sb.from("profiles").select("id, full_name, email, phone, role").or(`full_name.ilike.${like},email.ilike.${like}${digits.length >= 4 ? `,phone.ilike.%${digits}%` : ""}`).limit(10) : null,
+      admin ? sb.from("profiles").select("id, full_name, email, phone, role").or(`full_name.ilike.${like},email.ilike.${like},student_code.ilike.${like}${digits.length >= 4 ? `,phone.ilike.%${digits}%` : ""}`).limit(10) : null,
       isRole("accounts") ? Promise.all([ // Accounts and admins only: by receipt no. or reference, and by the student's name
         db.from("payments").select("id, amount, status, receipt_no, reference, created_at, profiles!payments_student_id_fkey(full_name)")
           .or(`${receipt ? `receipt_no.eq.${receipt},` : ""}reference.ilike.${like},razorpay_payment_id.ilike.${like},razorpay_order_id.ilike.${like}`).order("created_at", { ascending: false }).limit(10),

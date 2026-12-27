@@ -639,14 +639,14 @@ isOneToOne: false
                   ]
                 },"class_sessions": {
                   Row: {
-                    "batch_id": string,"cancel_reason": string | null,"cancelled_at": string | null,"created_at": string,"id": string,"meet_url": string | null,"minutes": number,"notes": string | null,"recording_url": string | null,"started_at": string | null,"starts_at": string,"title": string,"zoom_id": string | null
+                    "batch_id": string,"cancel_reason": string | null,"cancelled_at": string | null,"created_at": string,"id": string,"meet_url": string | null,"minutes": number,"notes": string | null,"recording_url": string | null,"started_at": string | null,"starts_at": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id": string,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"id"?: string,"meet_url"?: string | null,"minutes"?: number,"notes"?: string | null,"recording_url"?: string | null,"started_at"?: string | null,"starts_at": string,"title"?: string,"zoom_id"?: string | null
+                    "batch_id": string,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"id"?: string,"meet_url"?: string | null,"minutes"?: number,"notes"?: string | null,"recording_url"?: string | null,"started_at"?: string | null,"starts_at": string,"title"?: string
                   }
                   Update: {
-                    "batch_id"?: string,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"id"?: string,"meet_url"?: string | null,"minutes"?: number,"notes"?: string | null,"recording_url"?: string | null,"started_at"?: string | null,"starts_at"?: string,"title"?: string,"zoom_id"?: string | null
+                    "batch_id"?: string,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"created_at"?: string,"id"?: string,"meet_url"?: string | null,"minutes"?: number,"notes"?: string | null,"recording_url"?: string | null,"started_at"?: string | null,"starts_at"?: string,"title"?: string
                   }
                   Relationships: [
                     {

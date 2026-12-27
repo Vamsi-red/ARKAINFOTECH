@@ -7,8 +7,8 @@ import { lessonsOf } from "@/lib/lessons";
 import { createAdminClient } from "@/lib/supabase/admin";
 import Tests from "./Tests";
 import { completeEnrolments, undoCompletion } from "@/app/actions/completion";
-import { addAssignment, addMaterial, addSessions, cancelClass, deleteAssignment, deleteBatchAnnouncement, deleteMaterial, deleteSession, postBatchAnnouncement, reviewSubmission, saveAttendance, saveGroupLink, startClass, updateSession, zoomForClass } from "@/app/actions/teaching";
-import { zoomOn } from "@/lib/zoom";
+import { addAssignment, addMaterial, addSessions, cancelClass, deleteAssignment, deleteBatchAnnouncement, deleteMaterial, deleteSession, postBatchAnnouncement, reviewSubmission, saveAttendance, saveGroupLink, startClass, updateSession, meetForClass } from "@/app/actions/teaching";
+import { meetOn } from "@/lib/meet";
 import { classMark, START_EARLY_MIN } from "@/lib/classes";
 import { TICKET_STATUS } from "@/lib/support";
 import { WORK_STATUS, classOn } from "@/lib/lms-core";
@@ -139,7 +139,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
     const upcoming = (sessions ?? []).filter((s) => s.starts_at > now), past = (sessions ?? []).filter((s) => s.starts_at <= now).reverse();
     const who = (id: string) => { const r = active.find((x) => x.student_id === id); return r?.profiles?.full_name || r?.profiles?.email || "A student"; };
     const chatted = new Set((said ?? []).map((m) => m.session_id));
-    const soon = new Date(Date.parse(now) + START_EARLY_MIN * 60000).toISOString(), zoom = zoomOn();
+    const soon = new Date(Date.parse(now) + START_EARLY_MIN * 60000).toISOString(), autoMeet = meetOn();
     const Row = ({ s, isPast }: { s: NonNullable<typeof sessions>[number]; isPast: boolean }) => {
       const marks = (att ?? []).filter((a) => a.session_id === s.id);
       const notes = (away ?? []).filter((a) => a.session_id === s.id), rates = (fb ?? []).filter((f) => f.session_id === s.id);
@@ -154,8 +154,8 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
             <div className="flex flex-wrap items-center gap-2 text-sm">
               {off ? <span className="pill bg-slate-100 text-slate-600">Cancelled{s.cancel_reason ? `: ${s.cancel_reason}` : ""}</span> : null}
               {live ? <form action={startClass}>{bid}<input type="hidden" name="id" value={s.id} /><button className="btn !py-1.5">Start class{s.meet_url ? " and open the link" : ""}</button></form>
-                : s.meet_url && !isPast && !off ? <a className="btn-ghost !py-1.5" href={s.meet_url} target="_blank" rel="noopener">{s.zoom_id ? "Zoom link" : "Join link"}</a> : null}
-              {zoom && !s.meet_url && !off && mark === "upcoming" ? <form action={zoomForClass}>{bid}<input type="hidden" name="id" value={s.id} /><button className="btn-ghost !py-1.5">Make a Zoom meeting</button></form> : null}
+                : s.meet_url && !isPast && !off ? <a className="btn-ghost !py-1.5" href={s.meet_url} target="_blank" rel="noopener">Join link</a> : null}
+              {autoMeet && !s.meet_url && !off && mark === "upcoming" ? <form action={meetForClass}>{bid}<input type="hidden" name="id" value={s.id} /><button className="btn-ghost !py-1.5">Make a Meet link</button></form> : null}
               {s.started_at ? <span className={`pill ${mark === "late" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"}`}>Started {ist(s.started_at, { hour: "numeric", minute: "2-digit" })}{mark === "late" ? ` · ${late} min late` : ""}</span>
                 : mark === "missed" ? <span className="pill bg-red-50 text-red-700">Not started</span> : null}
               {s.recording_url ? <a className="underline" href={s.recording_url} target="_blank" rel="noopener">Recording</a> : null}
@@ -215,7 +215,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
           </div>
           <label className="block"><span className="label">Topic (optional)</span><input className="input" name="title" placeholder="e.g. Docker basics" /></label>
           <label className="block"><span className="label">Zoom / Google Meet link (optional)</span><input className="input" type="url" name="meet_url" placeholder="https://meet.google.com/…" /></label>
-          {zoom ? <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="zoom" defaultChecked className="mt-0.5" /> No link? Make a Zoom meeting for each class (Start class then opens it with you as the host)</label> : null}
+          {autoMeet ? <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="auto_meet" defaultChecked className="mt-0.5" /> No link? Make a Google Meet link for each class</label> : null}
           <p className="muted text-xs">Repeating adds the same weekday and time each week, numbering the topic (Class 1, 2…). For two days a week, add each day separately.</p>
           <button className="btn">Add</button>
         </form>

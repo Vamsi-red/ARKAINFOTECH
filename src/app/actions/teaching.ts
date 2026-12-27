@@ -8,7 +8,7 @@ import { sendEmail, siteUrl } from "@/lib/email";
 import { notify } from "@/lib/notify";
 import { todayIST } from "@/lib/enquiry-query";
 import { START_EARLY_MIN } from "@/lib/classes";
-import { createMeeting, deleteMeeting, startUrl, zoomOn } from "@/lib/zoom";
+import { meetOn, newMeetLink } from "@/lib/meet";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -25,33 +25,31 @@ export async function addSessions(form: FormData) {
   const first = Date.parse(`${date}T${time}:00+05:30`);
   const minutes = Math.min(Math.max(Number(str(form, "minutes")) || 90, 15), 480), title = str(form, "title").slice(0, 160), meet = https(str(form, "meet_url"));
   if (str(form, "meet_url") && !meet) go(base, batch, "classes", "The class link must start with https://", "error");
-  const rows = Array.from({ length: repeat }, (_, i) => ({ batch_id: batch, starts_at: new Date(first + i * 7 * 864e5).toISOString(), minutes, title: repeat > 1 && title ? `${title} ${i + 1}` : title, meet_url: meet, zoom_id: null as string | null }));
-  // no link given and Zoom is set up: a meeting for each class
-  const db = createAdminClient(); let zoomNote = "";
-  if (!meet && zoomOn() && form.get("zoom") === "on") {
-    const { data: b } = await db.from("batches").select("name, courses(title)").eq("id", batch).maybeSingle();
-    try { for (const r of rows) { const m = await createMeeting(`${b?.courses?.title ?? b?.name}: ${r.title || "Class"}`, r.starts_at, minutes); r.meet_url = m.joinUrl; r.zoom_id = m.id; } }
-    catch (e) { zoomNote = ` Zoom meetings couldn't all be made (${(e as Error).message}): use Make a Zoom meeting on the rest.`; }
+  const rows = Array.from({ length: repeat }, (_, i) => ({ batch_id: batch, starts_at: new Date(first + i * 7 * 864e5).toISOString(), minutes, title: repeat > 1 && title ? `${title} ${i + 1}` : title, meet_url: meet }));
+  // no link given and Google Meet is set up: a Meet link for each class
+  let made = 0, note = "";
+  if (!meet && meetOn() && form.get("auto_meet") === "on") {
+    try { for (const r of rows) { r.meet_url = await newMeetLink(); made++; } }
+    catch (e) { note = ` Meet links couldn't all be made (${(e as Error).message}): use Make a Meet link on the rest.`; }
   }
-  const { error } = await db.from("class_sessions").insert(rows); // requireBatchWrite checked the batch
-  if (error) { for (const r of rows) if (r.zoom_id) await deleteMeeting(r.zoom_id); go(base, batch, "classes", error.message, "error"); }
+  const { error } = await (await createClient()).from("class_sessions").insert(rows);
+  if (error) go(base, batch, "classes", error.message, "error");
   revalidatePath(`${base}/batches/${batch}`);
-  go(base, batch, "classes", `${rows.length} class${rows.length === 1 ? "" : "es"} added${rows.every((r) => r.zoom_id) && rows[0].zoom_id ? " with Zoom meetings" : ""}.${zoomNote}`, zoomNote ? "error" : "ok");
+  go(base, batch, "classes", `${rows.length} class${rows.length === 1 ? "" : "es"} added${made === rows.length ? " with Google Meet links" : ""}.${note}`, note ? "error" : "ok");
 }
-// A Zoom meeting for a class that has no link yet.
-export async function zoomForClass(form: FormData) {
+// A Google Meet link for a class that has none yet.
+export async function meetForClass(form: FormData) {
   const batch = str(form, "batch_id"), id = str(form, "id");
   const { base } = await requireBatchWrite(batch);
-  if (!zoomOn()) go(base, batch, "classes", "Zoom isn't set up.", "error");
-  const db = createAdminClient();
-  const { data: s } = isId(id) ? await db.from("class_sessions").select("id, starts_at, minutes, title, meet_url, zoom_id, cancelled_at, batches(name, courses(title))").eq("id", id).eq("batch_id", batch).maybeSingle() : { data: null };
-  if (!s || s.cancelled_at || s.meet_url || s.zoom_id || Date.parse(s.starts_at) + s.minutes * 60000 < Date.now()) return go(base, batch, "classes", "Only an upcoming class with no link can get a Zoom meeting.", "error");
-  let m: { id: string; joinUrl: string };
-  try { m = await createMeeting(`${s.batches?.courses?.title ?? s.batches?.name}: ${s.title || "Class"}`, s.starts_at, s.minutes); } catch (e) { return go(base, batch, "classes", (e as Error).message, "error"); }
-  const { data: saved } = await db.from("class_sessions").update({ meet_url: m.joinUrl, zoom_id: m.id }).eq("id", id).is("meet_url", null).select("id");
-  if (!saved?.length) { await deleteMeeting(m.id); go(base, batch, "classes", "The class got a link meanwhile.", "error"); }
+  if (!meetOn()) go(base, batch, "classes", "Google Meet isn't set up.", "error");
+  const sb = await createClient();
+  const { data: s } = isId(id) ? await sb.from("class_sessions").select("id, starts_at, minutes, meet_url, cancelled_at").eq("id", id).eq("batch_id", batch).maybeSingle() : { data: null };
+  if (!s || s.cancelled_at || s.meet_url || Date.parse(s.starts_at) + s.minutes * 60000 < Date.now()) return go(base, batch, "classes", "Only an upcoming class with no link can get a Meet link.", "error");
+  let url: string;
+  try { url = await newMeetLink(); } catch (e) { return go(base, batch, "classes", (e as Error).message, "error"); }
+  await sb.from("class_sessions").update({ meet_url: url }).eq("id", id).is("meet_url", null);
   revalidatePath(`${base}/batches/${batch}`);
-  go(base, batch, "classes", "Zoom meeting made: students see Join class.");
+  go(base, batch, "classes", "Meet link made: students see Join class.");
 }
 export async function updateSession(form: FormData) {
   const batch = str(form, "batch_id"), id = str(form, "id");
@@ -59,23 +57,14 @@ export async function updateSession(form: FormData) {
   if (!isId(id)) go(base, batch, "classes", "Unknown class", "error");
   const meet = str(form, "meet_url"), rec = str(form, "recording_url");
   if ((meet && !https(meet)) || (rec && !https(rec))) go(base, batch, "classes", "Links must start with https://", "error");
-  const sb = await createClient();
-  const { data: was } = await sb.from("class_sessions").select("meet_url, zoom_id").eq("id", id).eq("batch_id", batch).maybeSingle();
-  const { error } = await sb.from("class_sessions").update({ title: str(form, "title").slice(0, 160), meet_url: https(meet), recording_url: https(rec), notes: str(form, "notes").slice(0, 2000) || null }).eq("id", id).eq("batch_id", batch);
+  const { error } = await (await createClient()).from("class_sessions").update({ title: str(form, "title").slice(0, 160), meet_url: https(meet), recording_url: https(rec), notes: str(form, "notes").slice(0, 2000) || null }).eq("id", id).eq("batch_id", batch);
   if (error) go(base, batch, "classes", error.message, "error");
-  if (was?.zoom_id && https(meet) !== was.meet_url) { // the Zoom link was replaced or removed: that meeting goes
-    await createAdminClient().from("class_sessions").update({ zoom_id: null }).eq("id", id);
-    await deleteMeeting(was.zoom_id);
-  }
   go(base, batch, "classes", "Class saved.");
 }
 export async function deleteSession(form: FormData) {
   const batch = str(form, "batch_id"), id = str(form, "id");
   const { base } = await requireBatchWrite(batch);
-  if (isId(id)) {
-    const { data: gone } = await (await createClient()).from("class_sessions").delete().eq("id", id).eq("batch_id", batch).select("zoom_id");
-    if (gone?.[0]?.zoom_id) await deleteMeeting(gone[0].zoom_id);
-  }
+  if (isId(id)) await (await createClient()).from("class_sessions").delete().eq("id", id).eq("batch_id", batch);
   go(base, batch, "classes", "Class removed.");
 }
 // Ticked boxes = present; every student on the roster gets a row so "absent" is recorded too.
@@ -99,7 +88,7 @@ export async function startClass(form: FormData) {
   const batch = str(form, "batch_id"), id = str(form, "id");
   const { base } = await requireBatchWrite(batch);
   const sb = await createClient();
-  const { data: s } = isId(id) ? await sb.from("class_sessions").select("id, starts_at, minutes, meet_url, zoom_id, started_at, cancelled_at").eq("id", id).eq("batch_id", batch).maybeSingle() : { data: null };
+  const { data: s } = isId(id) ? await sb.from("class_sessions").select("id, starts_at, minutes, meet_url, started_at, cancelled_at").eq("id", id).eq("batch_id", batch).maybeSingle() : { data: null };
   if (!s) go(base, batch, "classes", "Unknown class", "error");
   const now = Date.now(), start = Date.parse(s!.starts_at);
   if (s!.cancelled_at) go(base, batch, "classes", "This class was cancelled.", "error");
@@ -107,8 +96,6 @@ export async function startClass(form: FormData) {
   if (now > start + s!.minutes * 60000 && !s!.started_at) go(base, batch, "classes", "This class is over. Take attendance instead.", "error");
   if (!s!.started_at) await sb.from("class_sessions").update({ started_at: new Date(now).toISOString() }).eq("id", id).is("started_at", null);
   revalidatePath(`${base}/batches/${batch}`);
-  const host = s!.zoom_id ? await startUrl(s!.zoom_id) : null; // Zoom: open it as the host
-  if (host) redirect(host);
   if (s!.meet_url) redirect(s!.meet_url);
   go(base, batch, "classes", "Class started. Take attendance at the end.");
 }
@@ -119,13 +106,12 @@ export async function cancelClass(form: FormData) {
   const { base } = await requireBatchWrite(batch);
   if (!reason) go(base, batch, "classes", "Say why it's cancelled: students see it.", "error");
   const sb = await createClient();
-  const { data: s } = isId(id) ? await sb.from("class_sessions").select("id, starts_at, minutes, title, zoom_id, started_at, cancelled_at").eq("id", id).eq("batch_id", batch).maybeSingle() : { data: null };
+  const { data: s } = isId(id) ? await sb.from("class_sessions").select("id, starts_at, minutes, title, started_at, cancelled_at").eq("id", id).eq("batch_id", batch).maybeSingle() : { data: null };
   if (!s) go(base, batch, "classes", "Unknown class", "error");
   if (s!.cancelled_at || s!.started_at || Date.parse(s!.starts_at) + s!.minutes * 60000 < Date.now()) go(base, batch, "classes", "Only a class that hasn't started or ended can be cancelled.", "error");
   const { error } = await sb.from("class_sessions").update({ cancelled_at: new Date().toISOString(), cancel_reason: reason }).eq("id", id);
   if (error) go(base, batch, "classes", error.message, "error");
   const db = createAdminClient();
-  if (s!.zoom_id) { await db.from("class_sessions").update({ zoom_id: null }).eq("id", id); await deleteMeeting(s!.zoom_id); }
   const [{ data: b }, { data: kids }] = await Promise.all([
     db.from("batches").select("name, courses(title, slug)").eq("id", batch).single(),
     db.from("enrolments").select("student_id, profiles(full_name, email)").eq("batch_id", batch).eq("status", "active"),

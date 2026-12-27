@@ -17,7 +17,7 @@
     "check:attribution": "node --experimental-strip-types --no-warnings scripts/check-attribution.mts",
     "check:templates": "node --experimental-strip-types --no-warnings scripts/check-templates.mts",
     "check:video": "node --experimental-strip-types --no-warnings scripts/check-video.mts",
-    "check:zoom": "node --experimental-strip-types --no-warnings --conditions=react-server scripts/check-zoom.mts"
+    "check:meet": "node --experimental-strip-types --no-warnings --conditions=react-server scripts/check-meet.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

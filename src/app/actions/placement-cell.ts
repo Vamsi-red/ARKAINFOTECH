@@ -10,11 +10,12 @@ import { createClient } from "@/lib/supabase/server";
 import { todayIST } from "@/lib/enquiry-query";
 import { sendEmail, siteUrl } from "@/lib/email";
 import { notify, tell } from "@/lib/notify";
-import { isDay, niceDay } from "@/lib/hr";
+import { addDays, isDay, niceDay } from "@/lib/hr";
 import { meetingWhen } from "@/lib/work";
 import { APP_STATUS, canApply, forCourses, lpa, MODES, OPEN_APP, type AppStatus } from "@/lib/placements";
 import { studentPool } from "@/lib/placement-pool";
 import { has, roleOrAdmin } from "@/lib/roles";
+import { signId } from "@/lib/signed";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (f: FormData, k: string, max: number) => str(f, k).slice(0, max) || null;
@@ -323,4 +324,35 @@ export async function finishMock(form: FormData) {
   const s = await studentOf(m!.student_id);
   if (s) await tell(s, "Feedback on your mock interview", [`${m!.topic}: rated ${rating}/5.`, feedback!.slice(0, 600)], { label: "Read it", url: `${career}#mock` });
   refresh(); go(back, "Feedback saved. The student has been told.");
+}
+
+// Send chosen applicants' profiles to the company: an email with a signed link to a page with each student's details and
+// resume, working for 30 days. The students are told; the opening keeps a record (with the link, to paste elsewhere too).
+export async function shareProfiles(form: FormData) {
+  const { user, profile } = await requirePlacement();
+  const id = str(form, "opening_id"), back = `/placement-cell/openings/${id}#send`;
+  const ids = [...new Set(form.getAll("student_id").map(String))].filter(isId), message = opt(form, "message", 1000);
+  const to = [...new Set(str(form, "to").toLowerCase().split(/[,;\s]+/).filter(Boolean))];
+  if (!isId(id)) go("/placement-cell/openings", "Pick the opening.", "error");
+  if (!ids.length) go(back, "Tick the students whose profiles to send.", "error");
+  if (ids.length > 50) go(back, "Send up to 50 profiles at a time.", "error");
+  if (!to.length || to.length > 3 || to.some((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) || e.length > 120)) go(back, "Enter the company's email (up to 3, separated by commas).", "error");
+  const db = createAdminClient();
+  const [{ data: o }, { data: apps }] = await Promise.all([
+    db.from("openings").select("title, companies(name)").eq("id", id).maybeSingle(),
+    db.from("placement_applications").select("student_id").eq("opening_id", id).in("student_id", ids).not("status", "in", "(rejected,withdrawn)"),
+  ]);
+  if (!o) go("/placement-cell/openings", "That opening isn't there any more.", "error");
+  const pick = (apps ?? []).map((a) => a.student_id);
+  if (pick.length !== ids.length) go(back, "Some of those students aren't applicants for this opening any more. Reload and try again.", "error");
+  const { data: share, error } = await db.from("profile_shares").insert({ opening_id: id, student_ids: pick, sent_to: to.join(", "), message, expires_on: addDays(todayIST(), 30), sent_by: user.id }).select("id").single();
+  if (error || !share) go(back, error?.message ?? "Couldn't save it.", "error");
+  const link = `${siteUrl()}/profiles/${signId("profiles", share!.id)}`, co = o!.companies?.name ?? "your company";
+  const mailed = await sendEmail(to, `${pick.length} student profile${pick.length === 1 ? "" : "s"} for ${o!.title} · Arka Infotech`, [
+    "Hello,", ...(message ? [message] : []), `Here ${pick.length === 1 ? "is the profile" : `are the profiles of ${pick.length} students`} from Arka Infotech for ${o!.title} at ${co}, with ${pick.length === 1 ? "their resume" : "their resumes"}. The link works for 30 days.`,
+    `Reply to this email to set up interviews.${profile.full_name ? ` ${profile.full_name}, Placements, Arka Infotech` : ""}`,
+  ], { label: "See the profiles", url: link }, profile.email ?? undefined);
+  await notify(pick.map((s) => ({ user_id: s, title: `Your profile was sent to ${co}`, body: `For ${o!.title}. We'll tell you when they reply.`, url: "/portal/career", key: `share:${share!.id}:${s}` })));
+  refresh();
+  go(back, mailed ? `Sent ${pick.length} profile${pick.length === 1 ? "" : "s"} to ${to.join(", ")}.` : `Saved, but email isn't set up: copy the link below and send it yourself.`, mailed ? "ok" : "error");
 }

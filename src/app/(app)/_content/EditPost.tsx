@@ -10,6 +10,7 @@ import Confirm from "@/components/app/Confirm";
 import Uploader from "@/components/app/Uploader";
 import BodyEditor from "./BodyEditor";
 import type { Area } from "./area";
+import { meetingInput, meetingWhen } from "@/lib/work";
 
 export const metadata: Metadata = { title: "Edit post" };
 
@@ -24,6 +25,7 @@ export async function EditPost({ params, searchParams, base }: { params: Promise
   const isAdmin = profile.role === "admin";
   const by = isAdmin && post?.review_by ? (await sb.from("profiles").select("full_name").eq("id", post.review_by).maybeSingle()).data?.full_name : null;
   const F = "block";
+  const later = !!post?.published_at && post.published_at > new Date().toISOString();
   return (
     <>
       <PageTitle title={post ? post.title : "New post"} sub={<><a className="underline" href={`${base}/blog`}>← All posts</a>{post ? <> · <ReviewPill row={post} /></> : null}</>}>
@@ -42,6 +44,8 @@ export async function EditPost({ params, searchParams, base }: { params: Promise
           <div className="card space-y-3">
             {isAdmin || post?.published ? <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="published" className="h-4 w-4" defaultChecked={post?.published ?? false} /> Published (visible at /blog)</label>
               : <p className="muted text-sm">An admin puts posts on the website: save it, then send it for approval at the top of the page.</p>}
+            <label className={F}><span className="label">Go live on (IST, optional)</span><input className="input" type="datetime-local" name="publish_at" defaultValue={later ? meetingInput(post!.published_at!) : ""} /></label>
+            <p className="muted text-xs">{later ? `Scheduled: it goes live on ${meetingWhen(post!.published_at!)}. ` : ""}Leave empty to go live as soon as it&apos;s published; a later date keeps it off the website until then.</p>
             <button className="btn w-full">Save post</button>
           </div>
           <div className="card space-y-3">

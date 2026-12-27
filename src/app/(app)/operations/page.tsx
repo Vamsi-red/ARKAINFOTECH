@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { addDays, niceDay } from "@/lib/hr";
 import { teamToday } from "@/lib/ops-day";
+import { automation } from "@/lib/rules";
+import { dayLabel } from "@/lib/periods";
 import { PageTitle, Stat } from "@/components/app/ui";
 
 export const metadata: Metadata = { title: "Operations" };
@@ -13,21 +15,26 @@ const names = (xs: { name: string }[], n = 6) => xs.slice(0, n).map((x) => x.nam
 export default async function OpsDashboard() {
   const { profile } = await requireOps();
   const today = todayIST(), db = createAdminClient(); // role checked above
-  const [{ rows, depts, working, started }, { data: issues }, { data: buys }] = await Promise.all([
+  const rules = await automation();
+  const [{ rows, depts, working, started }, { data: issues }, { data: buys }, { data: renew }] = await Promise.all([
     teamToday(today),
     db.from("issues").select("id, raised_by, priority, status, assignee_id").neq("status", "resolved"),
     db.from("purchase_requests").select("id, status, decided_at, requested_by").or("status.eq.requested,and(status.eq.approved,expense_id.is.null)"),
+    db.from("renewals").select("name, due_on").lte("due_on", addDays(today, rules.renewals.n)).order("due_on"),
   ]);
   const inToday = rows.filter((r) => r.status === "in" || r.status === "wfh"), away = rows.filter((r) => r.status === "leave"), out = rows.filter((r) => r.status === "out");
   const stuck = rows.filter((r) => r.blockers), late = rows.filter((r) => r.overdue);
   const open = issues ?? [], unassigned = open.filter((i) => !i.assignee_id), urgent = open.filter((i) => i.priority === "high");
   const toApprove = (buys ?? []).filter((p) => p.status === "requested" && p.requested_by !== profile.id);
   const waitingAccounts = (buys ?? []).filter((p) => p.status === "approved" && p.decided_at && p.decided_at.slice(0, 10) <= addDays(today, -3));
+  const renLate = (renew ?? []).filter((r) => r.due_on < today), renSoon = (renew ?? []).filter((r) => r.due_on >= today);
   const attention: [number, string, string, string?][] = [
     [urgent.length, "urgent issue" + (urgent.length === 1 ? "" : "s") + " open", "/operations/issues"],
     [unassigned.length, `issue${unassigned.length === 1 ? "" : "s"} nobody is on yet`, "/operations/issues"],
     [toApprove.length, `purchase request${toApprove.length === 1 ? "" : "s"} to approve`, "/operations/purchases"],
     [waitingAccounts.length, `approved purchase${waitingAccounts.length === 1 ? "" : "s"} still not bought after 3 days`, "/operations/purchases?tab=to_buy", "Accounts has them"],
+    [renLate.length, `renewal${renLate.length === 1 ? "" : "s"} overdue`, "/operations/renewals", renLate.map((r) => r.name).slice(0, 4).join(", ")],
+    [renSoon.length, `renewal${renSoon.length === 1 ? "" : "s"} due in the next ${rules.renewals.n} days`, "/operations/renewals", renSoon.map((r) => `${r.name} (${dayLabel(r.due_on)})`).slice(0, 4).join(", ")],
     [stuck.length, `${stuck.length === 1 ? "person is" : "people are"} stuck in today's report`, "/operations/work?tab=team", names(stuck)],
     [late.length, `${late.length === 1 ? "person has" : "people have"} overdue tasks (${late.reduce((a, r) => a + r.overdue, 0)} in all)`, "/operations/work?tab=team", names(late.sort((a, b) => b.overdue - a.overdue))],
     [started ? out.length : 0, `not checked in yet`, "/operations/work?tab=team", names(out)],

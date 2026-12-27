@@ -1,4 +1,5 @@
 "use server";
+import { meetingWhen } from "@/lib/work";
 import { uniqueSlug } from "@/lib/slug";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -40,10 +41,14 @@ export async function savePost(form: FormData) {
   const sb = await createClient();
   const wanted = v.slug;
   v.slug = await uniqueSlug(sb, "posts", v.slug, id || undefined);
-  let publishedAt: string | null = null;
-  if (publish) {
+  // Go live on: a set date and time (IST) keeps a published post off the website until then; kept on a draft too, so an
+  // admin's approval publishes it on that date. Empty: live now, or a published post keeps its original date.
+  const at = str(form, "publish_at"), now = new Date().toISOString();
+  if (at && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at)) back(here, "Pick the go-live date and time, or leave it empty.", "error");
+  let publishedAt: string | null = at ? new Date(`${at}:00+05:30`).toISOString() : null;
+  if (!publishedAt && publish) {
     const { data: prev } = id ? await sb.from("posts").select("published_at").eq("id", id).maybeSingle() : { data: null };
-    publishedAt = prev?.published_at ?? new Date().toISOString();
+    publishedAt = prev?.published_at && prev.published_at <= now ? prev.published_at : now;
   }
   const row = { ...v, tags, published: publish, published_at: publishedAt, author_name: v.author_name || profile.full_name };
   const { data, error } = id
@@ -52,7 +57,8 @@ export async function savePost(form: FormData) {
   if (error || !data) back(here, error?.code === "23505" ? "Another post already uses this slug." : error?.message ?? "Could not save", "error");
   revalidatePath("/", "layout");
   const moved = v.slug !== wanted ? ` The address /blog/${wanted} was taken, so it's /blog/${v.slug}.` : "";
-  back(`${base}/blog/${data!.id}`, (publish ? "Saved and published." : "Saved as draft.") + moved);
+  const later = publishedAt && publishedAt > now ? meetingWhen(publishedAt) : null;
+  back(`${base}/blog/${data!.id}`, (publish ? (later ? `Saved. It goes live on ${later}.` : "Saved and published.") : later ? `Saved as draft, to go live on ${later} once it's published.` : "Saved as draft.") + moved);
 }
 
 export async function deletePost(form: FormData) {

@@ -7,7 +7,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { niceDay } from "@/lib/hr";
 import { meetingInput, meetingWhen } from "@/lib/work";
-import { addApplicants, interviewResult, removeInterview, removeOpening, scheduleInterview, setApplication } from "@/app/actions/placement-cell";
+import { addApplicants, interviewResult, removeInterview, removeOpening, scheduleInterview, setApplication, shareProfiles } from "@/app/actions/placement-cell";
+import { signId } from "@/lib/signed";
+import { siteUrl } from "@/lib/email";
 import { OpeningForm } from "@/app/(app)/_content/placements/Forms";
 import { studentPool } from "@/lib/placement-pool";
 import { APP_STATUS, canApply, forCourses, lpa, MODES, OPEN_APP, RESULTS, STANDING, type AppStatus } from "@/lib/placements";
@@ -22,12 +24,13 @@ export default async function Opening({ params, searchParams }: { params: Promis
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const sb = await createClient(), today = todayIST(), back = `/placement-cell/openings/${id}#applicants`;
-  const [{ data: o }, { data: apps }, { data: companies }, { data: courses }, pool] = await Promise.all([
-    sb.from("openings").select("*, companies(id, name)").eq("id", id).maybeSingle(),
+  const [{ data: o }, { data: apps }, { data: companies }, { data: courses }, pool, { data: shares }] = await Promise.all([
+    sb.from("openings").select("*, companies(id, name, contact_email)").eq("id", id).maybeSingle(),
     sb.from("placement_applications").select("*, placement_interviews(*)").eq("opening_id", id).order("created_at"),
     sb.from("companies").select("id, name").order("name"),
     sb.from("courses").select("id, title").order("sort_order"),
     studentPool(),
+    sb.from("profile_shares").select("id, student_ids, sent_to, expires_on, created_at").eq("opening_id", id).order("created_at", { ascending: false }),
   ]);
   if (!o) notFound();
   const list = apps ?? [], ids = list.map((a) => a.student_id);
@@ -99,6 +102,25 @@ export default async function Opening({ params, searchParams }: { params: Promis
             </div>
           </div>); })}</div>
       </section>
+
+      {list.some((a) => a.status !== "rejected" && a.status !== "withdrawn") || shares?.length ? <section id="send" className="card mb-6 scroll-mt-6">
+        <h2 className="font-bold text-navy">Send profiles to {o.companies?.name}</h2>
+        <p className="muted mt-1 text-sm">They get an email with a link to each student&apos;s details and resume, working for 30 days; replies come to you. The students are told.</p>
+        {list.some((a) => a.status !== "rejected" && a.status !== "withdrawn") ? <form action={shareProfiles} className="mt-3 space-y-3">
+          <input type="hidden" name="opening_id" value={o.id} />
+          <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{sorted.filter((a) => a.status !== "rejected" && a.status !== "withdrawn").map((a) => { const s = st(a.student_id); return (
+            <label key={a.id} className="flex items-start gap-2 text-sm"><input type="checkbox" name="student_id" value={a.student_id} defaultChecked={a.status === "shortlisted"} className="mt-1" />
+              <span>{s?.full_name || s?.email || "Student"} <span className="text-xs text-slate-500">{APP_STATUS[a.status as AppStatus][0]}{resume(a.student_id) ? "" : " · no resume yet"}</span></span></label>); })}</div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block"><span className="label">Company email</span><input className="input" name="to" required maxLength={300} defaultValue={o.companies?.contact_email ?? ""} placeholder="hr@company.com (up to 3, with commas)" /></label>
+            <label className="block"><span className="label">Message (optional)</span><input className="input" name="message" maxLength={1000} placeholder="As discussed on the call, here are our students…" /></label>
+          </div>
+          <button className="btn">Send profiles</button>
+        </form> : null}
+        {shares?.length ? <ul className="mt-4 space-y-2 border-t border-line pt-3 text-sm">{shares.map((x) => (
+          <li key={x.id}><p>{day(x.created_at)} · {x.student_ids.length} profile{x.student_ids.length === 1 ? "" : "s"} to {x.sent_to} · {x.expires_on < today ? "link expired" : `link works until ${niceDay(x.expires_on)}`}</p>
+            {x.expires_on >= today ? <input className="input !h-8 mt-1 font-mono text-xs" readOnly aria-label="Link to the profiles" value={`${siteUrl()}/profiles/${signId("profiles", x.id)}`} /> : null}</li>))}</ul> : null}
+      </section> : null}
 
       {o.status === "open" ? <section className="card mb-6">
         <h2 className="font-bold text-navy">Shortlist students ({more.length} eligible)</h2>

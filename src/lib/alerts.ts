@@ -16,7 +16,7 @@ export async function workAlerts(today: string, rules: Rules) {
   const { data } = await db.from("profiles").select("id, full_name, email, role, extra_roles, reports_to, employment_status, joined_on, email_alerts, daily_email").in("role", [...STAFF_ROLES]).eq("is_demo", false);
   const staff = data ?? [], byId = new Map(staff.map((p) => [p.id, p]));
   const nm = (id: string) => byId.get(id)?.full_name || byId.get(id)?.email || "someone";
-  const sent = { days: 0, absent: 0, reports: 0, probation: 0, reviews: 0, students: 0 };
+  const sent = { days: 0, absent: 0, reports: 0, probation: 0, reviews: 0, renewals: 0, students: 0 };
 
   // 1) Your day: overdue and due-today tasks, today's meetings. Bell for everyone with something; email when a task is overdue or there's a meeting.
   const [{ data: tasks }, { data: meetings }] = await Promise.all([
@@ -92,6 +92,20 @@ export async function workAlerts(today: string, rules: Rules) {
       if (!got.length) continue;
       sent.reviews++;
       for (const p of to.filter((x) => x.email_alerts && x.email)) await sendEmail(p.email!, title, [body], { label: "Open it", url: `${site}${url(p)}` });
+    }
+  }
+
+  // 4b) Renewals due in N days (14 unless Admin → Rules says otherwise) and on the day → whoever looks after it, else Operations (the admins if none).
+  if (rules.renewals.on) {
+    const { data: due } = await db.from("renewals").select("id, name, due_on, amount, owner_id").in("due_on", [today, addDays(today, rules.renewals.n)]);
+    const ops = staff.filter((p) => has(p, "operations")), opsTo = ops.length ? ops : staff.filter((p) => p.role === "admin");
+    for (const r of due ?? []) {
+      const to = r.owner_id && byId.has(r.owner_id) ? [byId.get(r.owner_id)!] : opsTo, on = r.due_on === today ? "today" : `on ${niceDay(r.due_on)}`;
+      const title = `Renewal due ${on}: ${r.name}`, body = `${r.amount ? `About ₹${(r.amount / 100).toLocaleString("en-IN")}. ` : ""}Renew it, then press Renewed on the Renewals page.`;
+      const got = await notify(to.map((p) => ({ user_id: p.id, title, body, url: "/operations/renewals", key: `renewal:${r.id}:${r.due_on}:${r.due_on === today ? 0 : rules.renewals.n}:${p.id}` })));
+      if (!got.length) continue;
+      sent.renewals++;
+      for (const p of to.filter((x) => x.email_alerts && x.email)) await sendEmail(p.email!, title, [body], { label: "Open Renewals", url: `${site}/operations/renewals` });
     }
   }
 

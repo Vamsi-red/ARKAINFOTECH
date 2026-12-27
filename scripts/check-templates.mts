@@ -123,7 +123,9 @@ eq(r.matched.map((x) => x.paymentId).sort().join(), "a,b,c", "by UTR, by amount 
 eq(r.unmatched.length, 1, "two ₹500 payments fit the ATM line: not guessed");
 console.log("classes and reconcile check ok");
 
-import { ownFile, purchaseState } from "../src/lib/ops.ts";
+import { addMonths, ownFile, purchaseState, renewalState } from "../src/lib/ops.ts";
+eq([addMonths("2027-01-31", 1), addMonths("2028-01-31", 1), addMonths("2027-11-15", 3), addMonths("2027-03-31", 12)].join(), "2027-02-28,2028-02-29,2028-02-15,2028-03-31", "add months keeps the day or the month's last");
+eq([renewalState("2027-01-09", "2027-01-10", 14), renewalState("2027-01-24", "2027-01-10", 14), renewalState("2027-01-25", "2027-01-10", 14)].join(), "overdue,soon,later", "renewal state");
 eq(purchaseState({ status: "requested", expense_id: null }), "requested", "waiting");
 eq(purchaseState({ status: "approved", expense_id: null }), "to_buy", "approved, not bought");
 eq(purchaseState({ status: "approved", expense_id: "e1" }), "bought", "bought once an expense is linked");

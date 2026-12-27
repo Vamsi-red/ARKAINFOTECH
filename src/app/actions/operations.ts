@@ -13,7 +13,8 @@ import { notify, tell } from "@/lib/notify";
 import { isDay, STAFF_ROLES } from "@/lib/hr";
 import { workFor } from "@/lib/work";
 import { EXPENSE_CATEGORIES, PAY_METHODS } from "@/lib/accounts";
-import { DOC_CATEGORY, ISSUE_AREA, ownFile } from "@/lib/ops";
+import { dayLabel } from "@/lib/periods";
+import { DOC_CATEGORY, ISSUE_AREA, ownFile, RENEWAL_KINDS, type RenewalKind } from "@/lib/ops";
 import { has, roleOrAdmin } from "@/lib/roles";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -234,4 +235,66 @@ export async function deleteDocument(form: FormData) {
   await db.storage.from("work-files").remove([d!.path]);
   revalidatePath(back.split("?")[0]);
   go(back, `“${d!.title}” removed.`);
+}
+
+/* ---------- renewals ---------- */
+const REN = "/operations/renewals";
+// What an Accounts bill for a renewal is filed under.
+const RENEWAL_CATEGORY: Record<RenewalKind, (typeof EXPENSE_CATEGORIES)[number]> = { domain: "Software & tools", software: "Software & tools", internet: "Utilities & internet",
+  insurance: "Other", rent: "Rent", licence: "Taxes & fees", maintenance: "Other", other: "Other" };
+// Who can look after a renewal: people who can open Operations (so the reminder's link works for them).
+async function canOwn(id: string) {
+  const p = await profileOf(id);
+  return !!p && (p.role === "admin" || has(p, "operations"));
+}
+
+export async function saveRenewal(form: FormData) {
+  const { user } = await requireOps();
+  const id = str(form, "id"), name = str(form, "name").slice(0, 120), kind = str(form, "kind"), due = str(form, "due_on"), every = str(form, "every_months");
+  const owner = str(form, "owner_id"), vendor = str(form, "vendor_id"), amount = str(form, "amount") ? rupees(str(form, "amount")) : null;
+  if (!name || !(kind in RENEWAL_KINDS)) go(REN, "Give it a name and a type.", "error");
+  if (!isDay(due)) go(REN, "Pick the date it's due.", "error");
+  if (Number.isNaN(amount)) go(REN, "Enter what it costs in rupees, or leave it empty.", "error");
+  if (every && !(/^\d+$/.test(every) && +every >= 1 && +every <= 60)) go(REN, "Repeats every 1 to 60 months, or leave it empty for a one-off.", "error");
+  if (owner && !(isId(owner) && (await canOwn(owner)))) go(REN, "Pick someone from Operations (or an admin) to look after it.", "error");
+  const row = { name, kind, due_on: due, amount, every_months: every ? +every : null, owner_id: owner || null, vendor_id: isId(vendor) ? vendor : null, note: opt(form, "note", 500), recorded_by: user.id };
+  const db = createAdminClient();
+  const { error } = isId(id) ? await db.from("renewals").update(row).eq("id", id) : await db.from("renewals").insert(row);
+  if (error) go(REN, error.message, "error");
+  revalidatePath("/operations", "layout"); go(REN, `Saved: ${name}.`);
+}
+
+// Renewed: the next due date moves on (or the item leaves the list when it won't come up again), and the bill can go to Accounts' "To pay".
+export async function markRenewed(form: FormData) {
+  const { user } = await requireOps();
+  const id = str(form, "id"), was = str(form, "was"), next = str(form, "next_due"), toAccounts = form.get("to_accounts") === "on";
+  const cost = str(form, "cost") ? rupees(str(form, "cost")) : null;
+  if (!isId(id) || !isDay(was)) go(REN, "Something went wrong: reload the page and try again.", "error");
+  if (next && (!isDay(next) || next <= was)) go(REN, "The next due date has to be after this one.", "error");
+  if (toAccounts && !cost) go(REN, "Enter what it cost, so Accounts knows what to pay.", "error");
+  const db = createAdminClient();
+  const { data: r } = await db.from("renewals").select("*, vendors(name)").eq("id", id).eq("due_on", was).maybeSingle();
+  if (!r) go(REN, "Someone marked it already.", "error");
+  const { data: done } = next
+    ? await db.from("renewals").update({ due_on: next, recorded_by: user.id }).eq("id", id).eq("due_on", was).select("id").maybeSingle()
+    : await db.from("renewals").delete().eq("id", id).eq("due_on", was).select("id").maybeSingle();
+  if (!done) go(REN, "Someone marked it already.", "error");
+  if (toAccounts && cost) {
+    const { error } = await db.from("expenses").insert({ spent_on: todayIST(), category: RENEWAL_CATEGORY[r!.kind as RenewalKind], payee: r!.vendors?.name ?? null, vendor_id: r!.vendor_id,
+      description: `Renewal: ${r!.name}`.slice(0, 300), amount: cost, status: "approved", created_by: user.id, decided_by: user.id, decided_at: nowIso() });
+    if (error) go(REN, `Marked as renewed, but the bill couldn't go to Accounts: ${error.message}`, "error");
+    const team = await people("accounts", user.id);
+    await notify(team.map((p) => ({ user_id: p.id, title: `Bill to pay: ${r!.name} (${rs(cost)})`, body: "A renewal Operations just made. It's under Expenses → To pay.", url: "/accounts/expenses#topay", key: `renewal-bill:${id}:${was}:${p.id}` })));
+    revalidatePath("/accounts", "layout");
+  }
+  revalidatePath("/operations", "layout");
+  go(REN, `${r!.name} renewed${next ? `; next due ${dayLabel(next)}` : " and taken off the list"}${toAccounts ? ". The bill is with Accounts to pay." : "."}`);
+}
+
+export async function deleteRenewal(form: FormData) {
+  await requireOps();
+  const id = str(form, "id");
+  if (!isId(id)) go(REN, "Nothing to remove.", "error");
+  await createAdminClient().from("renewals").delete().eq("id", id);
+  revalidatePath("/operations", "layout"); go(REN, "Removed. The history keeps a record.");
 }

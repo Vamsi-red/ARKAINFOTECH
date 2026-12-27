@@ -2001,6 +2001,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"profile_shares": {
+                  Row: {
+                    "created_at": string,"expires_on": string,"id": string,"message": string | null,"opening_id": string,"sent_by": string | null,"sent_to": string,"student_ids": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"expires_on": string,"id"?: string,"message"?: string | null,"opening_id": string,"sent_by"?: string | null,"sent_to": string,"student_ids": (string)[]
+                  }
+                  Update: {
+                    "created_at"?: string,"expires_on"?: string,"id"?: string,"message"?: string | null,"opening_id"?: string,"sent_by"?: string | null,"sent_to"?: string,"student_ids"?: (string)[]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profile_shares_opening_id_fkey"
+      columns: ["opening_id"]
+isOneToOne: false
+      referencedRelation: "openings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profile_shares_sent_by_fkey"
+      columns: ["sent_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "address": string | null,"city": string | null,"class_reminders": boolean,"college": string | null,"created_at": string,"daily_email": boolean,"date_of_birth": string | null,"department_id": string | null,"designation": string | null,"email": string | null,"email_alerts": boolean,"emergency_name": string | null,"emergency_phone": string | null,"emergency_relation": string | null,"employee_code": string | null,"employment_status": string,"employment_type": string,"extra_roles": (string)[],"full_name": string,"graduation_year": number | null,"hide_leaderboard": boolean,"id": string,"is_demo": boolean,"is_team_lead": boolean,"joined_on": string | null,"linkedin_url": string | null,"on_leave": boolean,"phone": string | null,"qualification": string | null,"reports_to": string | null,"role": Database["public"]['Enums']["app_role"],"sales_level": string,"signup_channel": string | null,"specialization": string | null,"state_code": string | null,"student_code": string | null,"updated_at": string,"work_location": string | null
@@ -2248,6 +2274,38 @@ isOneToOne: false
       columns: ["payment_id"]
 isOneToOne: false
       referencedRelation: "payments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"renewals": {
+                  Row: {
+                    "amount": number | null,"created_at": string,"due_on": string,"every_months": number | null,"id": string,"kind": string,"name": string,"note": string | null,"owner_id": string | null,"recorded_by": string | null,"vendor_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount"?: number | null,"created_at"?: string,"due_on": string,"every_months"?: number | null,"id"?: string,"kind"?: string,"name": string,"note"?: string | null,"owner_id"?: string | null,"recorded_by"?: string | null,"vendor_id"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number | null,"created_at"?: string,"due_on"?: string,"every_months"?: number | null,"id"?: string,"kind"?: string,"name"?: string,"note"?: string | null,"owner_id"?: string | null,"recorded_by"?: string | null,"vendor_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "renewals_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "renewals_recorded_by_fkey"
+      columns: ["recorded_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "renewals_vendor_id_fkey"
+      columns: ["vendor_id"]
+isOneToOne: false
+      referencedRelation: "vendors"
       referencedColumns: ["id"]
     }
                   ]

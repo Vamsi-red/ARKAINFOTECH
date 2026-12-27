@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireEditor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { todayIST } from "@/lib/enquiry-query";
 import { PageTitle, Stat, when } from "@/components/app/ui";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ReviewPill, reviewState } from "../_content/Review";
@@ -21,7 +22,7 @@ export default async function ManagerHome() {
     sb.from("posts").select("id, title, published, review_at, review_note, updated_at").order("updated_at", { ascending: false }),
     sb.from("trainers").select("id", { count: "exact", head: true }),
     sb.from("testimonials").select("id", { count: "exact", head: true }).eq("published", true),
-    sb.from("batches").select("id, course_id, starts_on").gte("starts_on", new Date().toISOString().slice(0, 10)),
+    sb.from("batches").select("id, course_id, starts_on").gte("starts_on", todayIST()),
   ]);
   // who changed what on the website lately (change_log is admin-only, so read it with the service client after the editor check above)
   const [issues, { data: log }] = await Promise.all([contentHealth("/manager"),

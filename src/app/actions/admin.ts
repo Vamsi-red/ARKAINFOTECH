@@ -1,4 +1,5 @@
 "use server";
+import { enrolIn } from "@/lib/enrol";
 // Admin mutations. Every action re-checks the admin role; writes go through the
 // signed-in admin's client, so Postgres RLS (is_admin()) is the second guard.
 import { AUTOMATION, LIMITS } from "@/lib/rules";
@@ -246,10 +247,10 @@ export async function enrolStudent(form: FormData) {
     if (b?.course_id !== course) back(here, "That batch belongs to a different course", "error");
   }
   const { data: before } = batch ? await sb.from("enrolments").select("batch_id").eq("student_id", student).eq("course_id", course).maybeSingle() : { data: null };
-  const { error } = await sb.from("enrolments").upsert({ student_id: student, course_id: course, batch_id: batch, source: "manual", status: "active" }, { onConflict: "student_id,course_id" });
-  if (!error) await markLeadsWon(student, course);
-  if (!error && batch && before?.batch_id !== batch) await welcomeToBatch([student], batch);
-  if (error) back(here, error.message, "error");
+  const error = await enrolIn(sb, student, [{ course_id: course, batch_id: batch }], "manual"); // already enrolled + no batch picked: keeps their batch
+  if (error) back(here, error, "error");
+  await markLeadsWon(student, course);
+  if (batch && before?.batch_id !== batch) await welcomeToBatch([student], batch);
   back(here, "Student enrolled.");
 }
 // Put enrolments into a batch (or take them out with an empty batch). Only enrolments of the batch's own course move.
@@ -727,6 +728,9 @@ export async function decideBatchRequest(form: FormData) {
   if (!r || r.status !== "pending") return back(here, "That request was already decided.", "error");
   if (!approve && !note) return back(here, "Say why it's declined: the student sees it.", "error");
   if (approve) {
+    // the batch may have filled up since the student asked
+    const [{ data: b }, { data: taken }] = await Promise.all([db.from("batches").select("seats").eq("id", r.to_batch).maybeSingle(), db.rpc("seats_taken", { b: r.to_batch })]);
+    if (b?.seats && (taken ?? 0) >= b.seats) return back(here, `${r.batches!.name} is full now (${taken} of ${b.seats} seats). Add seats to it under Batches first, or decline with a note.`, "error");
     const { data: moved } = await db.from("enrolments").update({ batch_id: r.to_batch }).eq("id", r.enrolment_id).eq("status", "active").eq("course_id", r.batches!.course_id).select("id");
     if (!moved?.length) return back(here, "The enrolment is no longer active, so it can't be moved.", "error");
     await welcomeToBatch([r.student_id], r.to_batch);

@@ -2,6 +2,7 @@ import { markLeadsWon } from "./hot-lead";
 import { creditReferral } from "./referrals";
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
+import { enrolIn } from "./enrol";
 import { adminInbox, sendEmail, siteUrl } from "./email";
 import { linkPaid, sendLoginDetails } from "./register";
 import { creditFor } from "./sales-team";
@@ -35,10 +36,7 @@ export async function markOrderPaid(orderId: string, paymentId: string, method?:
   const part = link && paid < link.fee ? { paid, fee: link.fee, balance: link.fee - paid, due: link.due_on, code: link.code } : null;
   if (link && firstTime) await syncBalance(pay.student_id, courses[0], link.code, part?.balance ?? 0, link.due_on, pay.id);
   if (!part) {
-    await db.from("enrolments").upsert(
-      courses.map((course_id) => ({ student_id: pay.student_id, course_id, payment_id: pay.id, batch_id: course_id === pay.course_id ? pay.batch_id : null, source: "payment", status: "active" })),
-      { onConflict: "student_id,course_id" },
-    );
+    await enrolIn(db, pay.student_id, courses.map((course_id) => ({ course_id, payment_id: pay.id, batch_id: course_id === pay.course_id ? pay.batch_id : null })), "payment");
     for (const c of courses) await markLeadsWon(pay.student_id, c);
     if (link && !link.payment_id) await db.from("registration_links").update({ payment_id: pay.id }).eq("code", link.code); // fully paid: link closes
   }
@@ -75,7 +73,7 @@ export async function settleManual(payId: string, studentId: string, courseId: s
   const left = Math.max(0, l.fee - (await linkPaid(linkCode)));
   await syncBalance(studentId, courseId, linkCode, left, l.due_on, payId);
   if (left) return;
-  await db.from("enrolments").upsert(l.course_ids.map((course_id) => ({ student_id: studentId, course_id, payment_id: payId, source: "payment", status: "active" })), { onConflict: "student_id,course_id" });
+  await enrolIn(db, studentId, l.course_ids.map((course_id) => ({ course_id, payment_id: payId })), "payment");
   for (const c of l.course_ids) await markLeadsWon(studentId, c);
   await db.from("registration_links").update({ payment_id: payId }).eq("code", linkCode).is("payment_id", null);
 }

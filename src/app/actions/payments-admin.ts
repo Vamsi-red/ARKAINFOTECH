@@ -1,4 +1,5 @@
 "use server";
+import { enrolIn } from "@/lib/enrol";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
@@ -88,7 +89,9 @@ export async function recordPayment(form: FormData) {
   await settleManual(pay!.id, v.student_id, v.course_id, v.instalment_id || null, linkCode);
   if (form.get("enrol") === "on") {
     const { data: was } = await db.from("enrolments").select("batch_id").eq("student_id", v.student_id).eq("course_id", v.course_id).maybeSingle();
-    await db.from("enrolments").upsert({ student_id: v.student_id, course_id: v.course_id, payment_id: pay!.id, batch_id: v.batch_id || null, source: "payment", status: "active" }, { onConflict: "student_id,course_id" });
+    // an instalment for someone already enrolled keeps their batch (no batch picked) and the payment that enrolled them
+    const failed = await enrolIn(db, v.student_id, [{ course_id: v.course_id, batch_id: v.batch_id || null, payment_id: pay!.id }], "payment");
+    if (failed) fail(here, `Payment recorded (receipt ARKA-${pay!.receipt_no}), but the enrolment didn't save: ${failed}`);
     await markLeadsWon(v.student_id, v.course_id);
     if (v.batch_id && was?.batch_id !== v.batch_id) await welcomeToBatch([v.student_id], v.batch_id);
   }

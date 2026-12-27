@@ -7,7 +7,7 @@ import { ROLE_LABEL } from "@/lib/org";
 import { STATUS_LABEL, teamToday } from "@/lib/ops-day";
 import { ISSUE_AREA, ISSUE_STATUS, PURCHASE_STATE, purchaseState, type IssueArea } from "@/lib/ops";
 import { DocForm, DocList } from "./Docs";
-import { PageTitle, Stat, paise } from "@/components/app/ui";
+import { PageTitle, Stat, day as dayOf, paise } from "@/components/app/ui";
 
 // One department's workspace: its people today and this month, projects they own, its documents, purchases and issues.
 // Operations and admins open any (Operations → Departments); a department head sees their own in My Work → My department.
@@ -60,13 +60,13 @@ export async function DeptWorkspace({ id, back, ops, work }: { id: string; back:
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card"><h2 className="font-bold text-navy">Purchase requests</h2>
           {buys?.length ? <ul className="mt-2 divide-y divide-line text-sm">{buys.map((p) => { const s = PURCHASE_STATE[purchaseState(p)]; return <li key={p.id} className="py-2">
-            <b>{p.quantity} × {p.item}</b> <span className={`pill ${s[1]}`}>{s[0]}</span><p className="muted text-xs">{nm(p.requested_by)} · {paise(p.estimate)} · {p.created_at.slice(0, 10)}</p></li>; })}</ul>
+            <b>{p.quantity} × {p.item}</b> <span className={`pill ${s[1]}`}>{s[0]}</span><p className="muted text-xs">{nm(p.requested_by)} · {paise(p.estimate)} · {dayOf(p.created_at)}</p></li>; })}</ul>
             : <p className="muted mt-2 text-sm">None yet.</p>}
           {ops && buys?.some((p) => p.status === "requested") ? <p className="mt-2 text-sm"><a className="underline" href="/operations/purchases">Approve them in Purchases</a></p> : null}
         </section>
         <section className="card"><h2 className="font-bold text-navy">Issues they reported</h2>
           {issues?.length ? <ul className="mt-2 divide-y divide-line text-sm">{issues.map((i) => { const s = ISSUE_STATUS[i.status as keyof typeof ISSUE_STATUS]; return <li key={i.id} className="py-2">
-            <b>{i.title}</b> <span className={`pill ${s[1]}`}>{s[0]}</span><p className="muted text-xs">{ISSUE_AREA[i.area as IssueArea]} · {nm(i.raised_by)} · {i.created_at.slice(0, 10)}</p></li>; })}</ul>
+            <b>{i.title}</b> <span className={`pill ${s[1]}`}>{s[0]}</span><p className="muted text-xs">{ISSUE_AREA[i.area as IssueArea]} · {nm(i.raised_by)} · {dayOf(i.created_at)}</p></li>; })}</ul>
             : <p className="muted mt-2 text-sm">None yet.</p>}
           {ops && issues?.some((i) => i.status !== "resolved") ? <p className="mt-2 text-sm"><a className="underline" href="/operations/issues">Work on them in Issues</a></p> : null}
         </section>

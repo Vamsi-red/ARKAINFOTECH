@@ -175,15 +175,26 @@ export async function payRefund(form: FormData) {
   const { data: r } = await db.from("refunds").update({ status: "paid", method, reference: ref, paid_on: on, decided_by: user.id, decided_at: new Date().toISOString() })
     .eq("id", id).eq("status", "pending").select("*").maybeSingle();
   if (!r) go(back, "Already handled.");
-  const { data: p } = await db.from("payments").select("id, amount, receipt_no, profiles!payments_student_id_fkey(full_name, email)").eq("id", r!.payment_id).single();
-  // everything on the payment has come back: mark the payment refunded
-  if (p && (await refundedOn(p.id)).paid >= p.amount) await db.from("payments").update({ status: "refunded" }).eq("id", p.id).eq("status", "paid");
+  const { data: p } = await db.from("payments").select("id, amount, receipt_no, student_id, course_id, course_ids, renewal, profiles!payments_student_id_fkey(full_name, email)").eq("id", r!.payment_id).single();
+  // everything on the payment has come back: mark the payment refunded, and (unless unticked) end the course access it paid
+  // for, where no other paid payment still covers that course (an instalment refunded on its own leaves access alone)
+  const ended: string[] = [];
+  if (p && (await refundedOn(p.id)).paid >= p.amount) {
+    await db.from("payments").update({ status: "refunded" }).eq("id", p.id).eq("status", "paid");
+    for (const c of form.get("end_access") === "on" && !p.renewal ? (p.course_ids?.length ? p.course_ids : [p.course_id]) : []) {
+      const { data: other } = await db.from("payments").select("id").eq("student_id", p.student_id).eq("status", "paid").neq("id", p.id).or(`course_id.eq.${c},course_ids.cs.{${c}}`).limit(1);
+      if (other?.length) continue;
+      const { data: gone } = await db.from("enrolments").update({ status: "revoked" }).eq("student_id", p.student_id).eq("course_id", c).eq("status", "active").select("courses(title)");
+      ended.push(...(gone ?? []).map((g) => g.courses?.title ?? "the course"));
+    }
+  }
   if (p?.profiles?.email) await sendEmail(p.profiles.email, `Refund of ${rs(r!.amount)} sent`, [
     `Hi ${p.profiles.full_name || "there"},`, `We've sent you a refund of ${rs(r!.amount)} against receipt ARKA-${p.receipt_no}, by ${REFUND_METHODS[method as keyof typeof REFUND_METHODS]} on ${on}.${ref ? ` Reference: ${ref}.` : ""}`,
+    ...(ended.length ? [`As the payment is fully refunded, your access to ${ended.join(", ")} has ended.`] : []),
     "Depending on your bank it can take a few working days to show up. Reply to this email if you have any questions.",
   ]);
-  refresh();
-  go(back, `Refund of ${rs(r!.amount)} marked as sent. The student has been emailed.`);
+  refresh(); revalidatePath("/admin", "layout");
+  go(back, `Refund of ${rs(r!.amount)} marked as sent. The student has been emailed.${ended.length ? ` Their access to ${ended.join(", ")} has ended (an admin can give it back on the student's page).` : ""}`);
 }
 
 export async function cancelRefund(form: FormData) {

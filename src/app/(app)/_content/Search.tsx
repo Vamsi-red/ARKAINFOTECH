@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PageTitle, Status, paise, when } from "@/components/app/ui";
+import { PageTitle, Status, day, paise, when } from "@/components/app/ui";
 import { workFor } from "@/lib/work";
 import { niceDay, STAFF_ROLES } from "@/lib/hr";
 import { leadNo, stageLabel } from "@/lib/stages";
@@ -101,7 +101,7 @@ export async function Search({ searchParams, base }: { searchParams: Promise<{ q
       ]);
       add("Departments", dp?.map((d) => ({ href: `/operations/departments/${d.id}`, title: d.name, sub: "" })));
       add("Purchase requests", pr?.map((p) => { const s = purchaseState(p); return { href: `/operations/purchases${s === "requested" ? "" : `?tab=${s === "rejected" || s === "cancelled" ? "closed" : s}`}#p-${p.id}`, title: `${p.quantity} × ${p.item}`, sub: p.created_at.slice(0, 10), tag: PURCHASE_STATE[s][0] }; }));
-      add("Issues", is?.map((i) => ({ href: `/operations/issues${i.status === "resolved" ? "?tab=resolved" : ""}#i-${i.id}`, title: i.title, sub: [i.place, i.created_at.slice(0, 10)].filter(Boolean).join(" · "), tag: ISSUE_STATUS[i.status as keyof typeof ISSUE_STATUS]?.[0] })));
+      add("Issues", is?.map((i) => ({ href: `/operations/issues${i.status === "resolved" ? "?tab=resolved" : ""}#i-${i.id}`, title: i.title, sub: [i.place, day(i.created_at)].filter(Boolean).join(" · "), tag: ISSUE_STATUS[i.status as keyof typeof ISSUE_STATUS]?.[0] })));
     }
     add("Tasks", tasks.data?.map((t) => ({ href: `${work}#task-${t.id}`, title: t.title, sub: [t.profiles?.full_name || t.profiles?.email, t.due_on ? `due ${niceDay(t.due_on)}` : ""].filter(Boolean).join(" · "), tag: t.status === "todo" ? "to do" : t.status.replace("_", " ") })));
     add("Projects", projects.data?.map((p) => ({ href: `${work}?project=${p.id}`, title: p.name, sub: "", tag: p.status === "done" ? "finished" : undefined })));

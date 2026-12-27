@@ -77,6 +77,7 @@ export default async function Refunds({ searchParams }: { searchParams: Promise<
                 <select className="input !w-auto !py-1.5 text-sm" name="method" aria-label="Sent by" defaultValue="razorpay">{Object.entries(REFUND_METHODS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                 <input className="input !w-32 !py-1.5 text-sm" name="reference" placeholder="Reference" aria-label="Reference" maxLength={120} />
                 <input className="input !w-auto !py-1.5 text-sm" type="date" name="paid_on" defaultValue={today} max={today} aria-label="Sent on" />
+                <label className="flex items-center gap-1 text-xs" title="Only when this completes a full refund of the payment, and no other payment covers the course"><input type="checkbox" name="end_access" defaultChecked /> End course access if fully refunded</label>
                 <button className="btn !py-2">Mark paid</button></form>}
               <form action={cancelRefund}><input type="hidden" name="id" value={r.id} /><Confirm message={`Cancel this refund of ${paise(r.amount)}?`} className="text-xs text-red-600 underline">Cancel</Confirm></form>
             </div></td></tr>)}</tbody></table> : <p className="muted px-5 pb-5 pt-2 text-sm">Nothing to pay out.</p>}

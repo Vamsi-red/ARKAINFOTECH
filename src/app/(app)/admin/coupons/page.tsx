@@ -22,7 +22,6 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
     const rows = (used ?? []).filter((u) => u.coupon_id === id);
     return { uses: rows.length, revenue: rows.reduce((a, r) => a + r.amount, 0), discount: rows.reduce((a, r) => a + ((r.list_amount ?? r.amount) - r.amount), 0) };
   };
-  const today = new Date().toISOString().slice(0, 10);
   return (
     <>
       <PageTitle title="Coupons & referral codes" sub="Discount codes students enter at checkout. Give each referrer their own code to track who brings students." />
@@ -31,7 +30,7 @@ export default async function Coupons({ searchParams }: { searchParams: Promise<
         {[null, ...(coupons ?? [])].map((c) => {
           const st = c ? stats(c.id) : null;
           const course = c?.course_id ? courses?.find((x) => x.id === c.course_id) : null;
-          const expired = !!c?.expires_at && c.expires_at.slice(0, 10) < today;
+          const expired = !!c?.expires_at && new Date(c.expires_at) < new Date(); // the same check as checkout
           return (
             <div key={c?.id ?? "new"} className="card">
               {c && st ? (

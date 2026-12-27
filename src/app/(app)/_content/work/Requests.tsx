@@ -3,7 +3,7 @@ import { ISSUE_AREA, ISSUE_STATUS, PURCHASE_STATE, purchaseState, type IssueArea
 import { DocForm, DocList } from "../Docs";
 import Uploader from "@/components/app/Uploader";
 import Confirm from "@/components/app/Confirm";
-import { paise, when } from "@/components/app/ui";
+import { day, paise, when } from "@/components/app/ui";
 import { meFor } from "@/lib/auth";
 import type { Ctx } from "./Ops";
 import { has } from "@/lib/roles";
@@ -60,7 +60,7 @@ export async function Requests({ c }: { c: Ctx }) {
 
       <section className="card mb-6 overflow-x-auto p-0"><h2 className={`${H} px-5 pt-5`}>My purchase requests</h2>
         {buys?.length ? <table className="table mt-2"><thead><tr><th>Asked</th><th>What</th><th>Rough cost</th><th>Status</th><th /></tr></thead>
-          <tbody>{buys.map((p) => { const s = purchaseState(p); return <tr key={p.id}><td className="whitespace-nowrap">{p.created_at.slice(0, 10)}</td>
+          <tbody>{buys.map((p) => { const s = purchaseState(p); return <tr key={p.id}><td className="whitespace-nowrap">{day(p.created_at)}</td>
             <td><p className="font-semibold">{p.quantity} × {p.item}</p>{p.needed_by ? <p className="muted text-xs">needed by {p.needed_by}</p> : null}</td><td>{paise(p.estimate)}</td>
             <td><Pill v={PURCHASE_STATE[s]} />{p.decision_note ? <p className="muted mt-1 text-xs">{p.decision_note}</p> : null}</td>
             <td>{s === "requested" ? <form action={cancelPurchase}><input type="hidden" name="id" value={p.id} /><Confirm message={`Cancel the request for ${p.item}?`} className="text-xs underline">Cancel</Confirm></form> : null}</td></tr>; })}</tbody></table>
@@ -68,7 +68,7 @@ export async function Requests({ c }: { c: Ctx }) {
       </section>
       <section className="card overflow-x-auto p-0"><h2 className={`${H} px-5 pt-5`}>Issues I reported</h2>
         {mine.length ? <table className="table mt-2"><thead><tr><th>Reported</th><th>What</th><th>Status</th><th /></tr></thead>
-          <tbody>{mine.map((i) => <tr key={i.id}><td className="whitespace-nowrap">{i.created_at.slice(0, 10)}</td>
+          <tbody>{mine.map((i) => <tr key={i.id}><td className="whitespace-nowrap">{day(i.created_at)}</td>
             <td><p className="font-semibold">{i.title}</p><p className="muted text-xs">{ISSUE_AREA[i.area as IssueArea]}{i.place ? ` · ${i.place}` : ""}{i.assignee_id ? ` · with ${name(i.assignee_id)}` : ""}</p></td>
             <td><Pill v={ISSUE_STATUS[i.status as keyof typeof ISSUE_STATUS]} />{i.resolution ? <p className="muted mt-1 text-xs">{i.resolution}</p> : null}</td>
             <td>{i.status === "resolved" ? <form action={reopenIssue}><input type="hidden" name="id" value={i.id} /><button className="text-xs underline">Still a problem</button></form> : null}</td></tr>)}</tbody></table>

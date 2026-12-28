@@ -7,20 +7,20 @@
   --color-brand-600: #1a73e0;
   --color-ink: #0b1640;
   --color-mist: #f4f7fc;
-  --color-line: #dde4f0;
+  --color-line: #e2e8f0;
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
 }
 
 body { @apply bg-mist text-ink antialiased; }
 
 @layer components {
-  .card { @apply rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(11,22,64,.06)] ring-1 ring-line; }
+  .card { @apply rounded-xl bg-white p-5 ring-1 ring-line; }
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand disabled:cursor-not-allowed disabled:opacity-60; }
   .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-navy ring-1 ring-navy/30 transition hover:bg-navy hover:text-white; }
   .btn-danger { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-50; }
   .input { @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/20; }
   .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
-  .h1 { @apply text-2xl font-bold tracking-tight text-navy sm:text-3xl; }
+  .h1 { @apply text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px]; }
   .muted { @apply text-sm text-slate-500; }
   .table { @apply w-full text-left text-sm; }
   .table th { @apply border-b border-line px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500; }
@@ -50,3 +50,6 @@ body { @apply bg-mist text-ink antialiased; }
    grid children may shrink below their content width */
 .card:has(> .table), .card:has(> div > .table), .card:has(> form > .table) { overflow-x: auto; }
 main .grid > * { min-width: 0; }
+
+/* account menu in the portal top bar (a native popover, so a click outside closes it): under the avatar, top right */
+.acct-menu { position: fixed; inset: 60px 16px auto auto; margin: 0; }

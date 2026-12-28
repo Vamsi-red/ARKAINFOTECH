@@ -15,13 +15,13 @@ export const Status = ({ s, label }: { s: string; label?: string }) => <span cla
 
 export const PageTitle = ({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) => (
   <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <div><h1 className="h1">{title}</h1>{sub ? <p className="muted mt-1">{sub}</p> : null}</div>
+    <div><h1 className="h1">{title}</h1>{sub ? <p className="mt-1.5 text-[15px] text-slate-500">{sub}</p> : null}</div>
     {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
   </div>
 );
 
 export const Stat = ({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) => (
-  <div className="card"><p className="label">{label}</p><p className="text-3xl font-bold tracking-tight text-navy">{value}</p>{hint ? <p className="muted mt-1">{hint}</p> : null}</div>
+  <div className="card !p-4 sm:!px-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-[26px] font-semibold leading-tight tracking-tight text-slate-900">{value}</p>{hint ? <p className="mt-1.5 text-[13px] text-slate-500">{hint}</p> : null}</div>
 );
 
 // What kind of material a course resource is, as a small label before its title.

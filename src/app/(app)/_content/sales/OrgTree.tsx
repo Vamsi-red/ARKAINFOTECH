@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { moveInOrg } from "@/app/actions/admin";
 
 type Level = "bda" | "tl" | "stl" | "sm";
 export type OrgNode = {
@@ -33,7 +34,8 @@ const Away = ({ n }: { n: OrgNode }) => <>
 
 // Org chart: a tree from the top down (grouped by department when `depts` is given), plus a name search that
 // shows anyone's reporting chain, details and the people under them. The server passes only what the viewer may see.
-export default function OrgTree({ nodes, month, depts, admins, vacancies = [] }: { nodes: OrgNode[]; month: string; depts?: OrgDept[]; admins?: string[]; vacancies?: OrgVacancy[] }) {
+// `admins` = the admin view, where each card has Move; `focus`: someone just moved, selected and shown in their new place.
+export default function OrgTree({ nodes, month, depts, admins, vacancies = [], focus }: { nodes: OrgNode[]; month: string; depts?: OrgDept[]; admins?: string[]; vacancies?: OrgVacancy[]; focus?: string }) {
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const team = useMemo(() => nodes.filter((n) => !n.outside), [nodes]);
   const kids = useMemo(() => {
@@ -56,9 +58,18 @@ export default function OrgTree({ nodes, month, depts, admins, vacancies = [] }:
   const topVacs = useMemo(() => vacancies.filter((v) => !v.reportsTo || !byId.has(v.reportsTo) || byId.get(v.reportsTo)!.outside), [vacancies, byId]);
 
   const [q, setQ] = useState("");
-  const [sel, setSel] = useState<string | null>(null);
-  // open at first: the top of the chart and the people right under it (their teams show), plus sales managers
-  const [open, setOpen] = useState<Set<string>>(() => new Set([TOP, ...roots.map((n) => n.id), ...team.filter((n) => n.level === "sm" || n.level === "stl").map((n) => n.id)]));
+  const moved = focus ? byId.get(focus) : undefined;
+  const [sel, setSel] = useState<string | null>(moved?.id ?? null);
+  // open at first: the top of the chart and the people right under it (their teams show), plus sales managers and the path to someone just moved
+  const [open, setOpen] = useState<Set<string>>(() => new Set([TOP, ...roots.map((n) => n.id), ...team.filter((n) => n.level === "sm" || n.level === "stl").map((n) => n.id), ...(moved ? chain(moved).map((c) => c.id) : [])]));
+  useEffect(() => { if (moved) document.getElementById(`org-${moved.id}`)?.scrollIntoView({ block: "center", inline: "center" }); }, [moved]);
+  // Move: who they can report to, by the same rules as the server (moveInOrg): not themselves or anyone under them;
+  // salespeople only to someone in Sales at a higher level (a Sales Manager only to Admin)
+  const [moving, setMoving] = useState<OrgNode | null>(null);
+  const dlg = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (moving) dlg.current?.showModal(); }, [moving]);
+  const bosses = (n: OrgNode) => { const out = new Set([n.id, ...below(n.id).map((x) => x.id)]);
+    return team.filter((c) => !out.has(c.id) && (!n.level || (c.level && RANK[c.level] > RANK[n.level]))).sort(order); };
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = words.length ? team.filter((n) => words.every((w) => `${n.name} ${n.email} ${n.phone} ${badge(n)[0]} ${n.title ?? ""} ${deptName(n.dept) ?? ""} ${n.code ?? ""}`.toLowerCase().includes(w))).slice(0, 8) : [];
   const pick = (id: string) => {
@@ -96,6 +107,7 @@ export default function OrgTree({ nodes, month, depts, admins, vacancies = [] }:
       {n.onLeave || n.wfh || n.noLeads ? <div className="mt-2 flex flex-wrap gap-1"><Away n={n} /></div> : null}
       {n.level ? <p className="mt-1.5 text-xs text-slate-500">{rs(n.collected)} collected this month</p> : null}
       {under(`people under ${n.name}`, n.id, below(n.id).length, vacs.get(n.id)?.length ?? 0)}
+      {admins ? <button type="button" onClick={() => setMoving(n)} aria-label={`Move ${n.name}`} className="mt-2 ml-1.5 inline-flex h-7 items-center rounded-md border border-line bg-white px-2 text-[12.5px] font-medium text-slate-700 hover:bg-slate-100">Move</button> : null}
     </div>
   );
   const branch = (list: OrgNode[], vlist: OrgVacancy[]): ReactNode => (
@@ -164,6 +176,23 @@ export default function OrgTree({ nodes, month, depts, admins, vacancies = [] }:
           {depts ? <p className="mt-5 text-sm"><Link href={`/admin/team/${s.id}`} className="text-brand-600 underline">Edit employee details</Link></p> : null}
         </>
       </aside> : null}
+      {admins ? <dialog ref={dlg} onClose={() => setMoving(null)} aria-labelledby="move-t" className="m-auto w-[min(440px,calc(100vw-24px))] rounded-[10px] bg-white text-ink shadow-2xl backdrop:bg-slate-900/40">
+        {moving ? <form action={moveInOrg}>
+          <header className="flex items-center justify-between border-b border-line px-[18px] py-3.5"><h2 id="move-t" className="text-[17px] font-semibold">Move {moving.name}</h2>
+            <button type="button" onClick={() => dlg.current?.close()} className="grid size-8 place-items-center rounded-md text-lg text-slate-500 hover:bg-slate-100" aria-label="Close">×</button></header>
+          <div className="px-[18px] py-4">
+            <input type="hidden" name="id" value={moving.id} />
+            <label className="label" htmlFor="move-to">Reports to</label>
+            <select id="move-to" name="reports_to" className="input" defaultValue={moving.reportsTo ?? ""}>
+              <option value="">Admin</option>
+              {bosses(moving).map((c) => <option key={c.id} value={c.id}>{c.name} · {c.title || badge(c)[0]}</option>)}
+            </select>
+            {moving.level || below(moving.id).length ? <p className="mt-2 text-xs text-slate-500">{[moving.level === "sm" ? "A Sales Manager reports to Admin." : moving.level ? `A ${LEVEL[moving.level][0]} reports to someone in Sales at a higher level.` : "",
+              below(moving.id).length === 1 ? "The person under them moves with them." : below(moving.id).length ? `The ${below(moving.id).length} people under them move with them.` : ""].filter(Boolean).join(" ")}</p> : null}
+          </div>
+          <footer className="flex justify-end gap-2 border-t border-line bg-slate-50 px-[18px] py-3 rounded-b-[10px]"><button type="button" className="btn-ghost" onClick={() => dlg.current?.close()}>Cancel</button><button className="btn">Move</button></footer>
+        </form> : null}
+      </dialog> : null}
     </div>
   );
 }

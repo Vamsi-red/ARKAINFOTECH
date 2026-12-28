@@ -20,6 +20,7 @@ import { branchOf } from "@/lib/branches";
 import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
 import { EMPLOYMENT_STATUS, EMPLOYMENT_TYPES, personalDetails } from "@/lib/org";
 import { STAFF_ROLES } from "@/lib/hr";
+import { LEVELS, levelOf, rank } from "@/lib/sales-team";
 import { tell, welcomeToBatch } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, siteUrl } from "@/lib/email";
@@ -613,6 +614,34 @@ export async function saveEmployee(form: FormData) {
   if (error) back(here, error.code === "23505" ? `Employee ID ${code} is already taken.` : error.message, "error");
   revalidatePath("/admin/team"); revalidatePath("/admin/org"); revalidatePath("/hr/employees");
   back(here, "Saved.");
+}
+
+// Org chart → Move: who someone reports to, nothing else (admins only); blank = Admin. Not to themselves or to someone
+// who works under them; salespeople follow the Sales hierarchy rules (someone in Sales at a higher level; a Sales Manager
+// reports to Admin). Their own team moves with them.
+export async function moveInOrg(form: FormData) {
+  await requireAdminWrite();
+  const id = str(form, "id"), boss = str(form, "reports_to"), here = `/admin/org?moved=${id}`;
+  if (!isUuid(id) || (boss && !isUuid(boss))) redirect("/admin/org");
+  const sb = await createClient(); // the admin's own client (RLS lets admins edit profiles), so Reporting changes shows who did it
+  const { data: staff } = await sb.from("profiles").select("id, full_name, email, role, reports_to, sales_level").in("role", [...STAFF]);
+  const all = staff ?? [], me = all.find((s) => s.id === id), to = boss ? all.find((s) => s.id === boss) : undefined;
+  const name = (p?: { full_name: string | null; email: string | null }) => (p ? p.full_name || p.email || "-" : "Admin");
+  if (!me || me.role === "admin") back("/admin/org", "Admins sit at the top of the chart.", "error");
+  if (boss && (!to || to.role === "admin")) back(here, "Pick who they report to.", "error");
+  const under = new Set([id]);
+  for (let grew = true; grew;) { grew = false; for (const s of all) if (s.reports_to && under.has(s.reports_to) && !under.has(s.id)) { under.add(s.id); grew = true; } }
+  if (boss && under.has(boss)) back(here, boss === id ? "They can't report to themselves." : `${name(to)} works under ${name(me)}, so ${name(me)} can't report to them.`, "error");
+  if (me!.role === "counsellor") {
+    const level = levelOf(me!.sales_level);
+    if (level === "sm" && boss) back(here, "A Sales Manager reports to Admin.", "error");
+    if (to && (to.role !== "counsellor" || rank(to.sales_level) <= rank(level))) back(here, `A ${LEVELS[level]} reports to someone in Sales at a higher level.`, "error");
+  }
+  if ((me!.reports_to ?? "") === boss) back(here, `${name(me)} already reports to ${name(to)}.`);
+  const { error } = await sb.from("profiles").update({ reports_to: boss || null }).eq("id", id);
+  if (error) back(here, error.message, "error");
+  revalidatePath("/admin/org"); revalidatePath("/admin/team"); revalidatePath("/admin/sales"); revalidatePath("/hr/employees");
+  back(here, `${name(me)} now reports to ${name(to)}.`);
 }
 
 export async function saveDepartment(form: FormData) {

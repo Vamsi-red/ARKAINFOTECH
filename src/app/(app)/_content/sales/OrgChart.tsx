@@ -49,7 +49,7 @@ const Changes = ({ rows, admin }: { rows: Awaited<ReturnType<typeof hierarchyCha
 // Org chart page body. Admin (tree = null): the whole company, grouped by department, with each salesperson's month.
 // A sales leader: their own tree, plus the managers above them as names only (for the "reports to" chain).
 // Callers check access first: this reads with the service client.
-export default async function OrgChart({ tree, viewer, sp }: { tree: string[] | null; viewer?: string; sp?: { ok?: string; error?: string } }) {
+export default async function OrgChart({ tree, viewer, sp }: { tree: string[] | null; viewer?: string; sp?: { ok?: string; error?: string; moved?: string } }) {
   const month = monthOf();
   const [rows, { away, wfh }, assign, changes, { data: vac0 }] = await Promise.all([monthStats(month), awayToday(), getAssignment(true), hierarchyChanges(tree),
     createAdminClient().from("vacancies").select("id, title, sales_level, department_id, reports_to, note").order("created_at")]);
@@ -85,7 +85,7 @@ export default async function OrgChart({ tree, viewer, sp }: { tree: string[] | 
       <>
         <PageTitle title="Org chart" sub={nodes.length ? [`${nodes.length} ${nodes.length === 1 ? "person" : "people"}`, ...counts.map(([d, n]) => `${n} in ${d}`), out ? `${out} on leave today` : "", vacancies.length ? `${vacancies.length} vacant` : ""].filter(Boolean).join(" · ") : "No one on the team yet"} />
         <Flash ok={sp?.ok} error={sp?.error} />
-        <OrgTree nodes={nodes} month={monthRange(month).label} depts={depts} vacancies={vacancies} admins={all.filter((s) => s.role === "admin").map((s) => s.full_name || s.email || "-")} />
+        <OrgTree key={sp?.moved ? `${sp.moved}:${sp.ok ?? sp.error}` : undefined} focus={sp?.moved} nodes={nodes} month={monthRange(month).label} depts={depts} vacancies={vacancies} admins={all.filter((s) => s.role === "admin").map((s) => s.full_name || s.email || "-")} />
         <section id="vacancies" className="card mt-6 scroll-mt-6 space-y-4">
           <h2 className="font-bold text-navy">Vacant positions</h2>
           {vacancies.length ? <ul className="divide-y divide-line text-sm">{vacancies.map((v) => (

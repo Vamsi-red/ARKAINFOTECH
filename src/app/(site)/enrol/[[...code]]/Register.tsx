@@ -3,7 +3,7 @@ import { useActionState, useMemo, useState } from "react";
 import Turnstile from "@/components/Turnstile";
 import { registerDetails, registerPay, registerConfirm, type DetailsResult, type Receipt } from "@/app/actions/register";
 import { trackEvent as track } from "@/lib/analytics";
-import { BRANCHES } from "@/lib/branches";
+import { BRANCHES, plainTitle as name } from "@/lib/branches";
 
 type Course = { id: string; slug: string; title: string; track: string; fee: number; mode: string };
 type RzpResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
@@ -21,8 +21,6 @@ const loadScript = () => new Promise<boolean>((resolve) => {
 const rs = (paise: number) => "₹" + (paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const gstOn = (p: number) => Math.round((p * 18) / 100); // same as lib/register (server decides the real amount)
 const STEPS = ["Details", "Course & Pay", "Receipt"];
-// course name without its "(Self-Paced)" / "(Mentor-Led)" part: students see only the name, counsellors say which card to tick
-const name = (t: string) => t.replace(/\s*[-–—]?\s*\(\s*(self|mentor)[^)]*\)/gi, "").trim() || t;
 
 export default function Register({ prefill, tracks, courses, link, enabled, testMode, whatsapp }: {
   prefill: { name: string; email: string; phone: string }; tracks: { slug: string; name: string; branch: string }[]; courses: Course[];
@@ -50,7 +48,11 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     if (!branch && !words.length) return []; // pick a branch first (or search everything)
     const inBranch = new Set(tracks.filter((t) => !branch || t.branch === branch).map((t) => t.slug));
-    return courses.filter((c) => inBranch.has(c.track) && (!domain || c.track === domain) && words.every((w) => `${c.title} ${c.mode}`.toLowerCase().includes(w)));
+    const hits = courses.filter((c) => inBranch.has(c.track) && (!domain || c.track === domain) && words.every((w) => `${c.title} ${c.mode}`.toLowerCase().includes(w)));
+    // one card per course name: the lowest-fee version (Self-Paced); the BDA moves them to Mentor-Led from the lead page after payment
+    const first = new Map<string, Course>();
+    for (const c of [...hits].sort((a, b) => a.fee - b.fee)) if (!first.has(name(c.title))) first.set(name(c.title), c);
+    return hits.filter((c) => first.get(name(c.title)) === c);
   }, [courses, tracks, branch, domain, q]);
   const domains = tracks.filter((t) => (!branch || t.branch === branch) && courses.some((c) => c.track === t.slug));
   const chosen = courses.filter((c) => picked.includes(c.id));

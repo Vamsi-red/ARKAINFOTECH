@@ -15,7 +15,8 @@ import { todayIST } from "@/lib/enquiry-query";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/email";
 import { createRegLink, cancelRegLink } from "@/app/actions/register";
-import { acceptPaidAsFull, decideLink, logCall, meetLead } from "@/app/actions/sales";
+import { acceptPaidAsFull, decideLink, logCall, meetLead, switchVersion } from "@/app/actions/sales";
+import { plainTitle } from "@/lib/branches";
 import { isOpen, leadNo, MEETING_KINDS, STAGES, stageLabel } from "@/lib/stages";
 import { meetingInput, meetingWhen, PRIORITY } from "@/lib/work";
 import { CALL_OUTCOMES, SCORE_TONE, SOURCES, leadScore } from "@/lib/sales-team";
@@ -54,6 +55,11 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
   const paidOn = (code: string) => (linkPays ?? []).filter((p) => p.link_code === code).reduce((a, p) => a + p.amount - p.gst_amount, 0);
   const titleOf = (id: string) => allCourses?.find((c) => c.id === id)?.title ?? "Course";
   const course = e.courses?.title ?? e.course_label;
+  // the student's courses that have another version (Self-Paced / Mentor-Led) to move them to
+  const canMove = isLead || e.owner_id === profile.id;
+  const { data: enrs } = e.student_id && canMove ? await createAdminClient().from("enrolments").select("id, course_id, courses(title)").eq("student_id", e.student_id).eq("status", "active") : { data: [] };
+  const versions = (enrs ?? []).map((x) => ({ id: x.id, title: x.courses?.title ?? "Course",
+    others: (allCourses ?? []).filter((c) => !enrs?.some((y) => y.course_id === c.id) && plainTitle(c.title) === plainTitle(x.courses?.title ?? "")) })).filter((v) => v.others.length);
   const log = (e.notes ?? "").split("\n").filter(Boolean);
   return (
     <>
@@ -88,6 +94,17 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
                 <p className="muted mb-3">Paid on WhatsApp or ready to join? Create their student account (they sign in with Google or “Forgot password” using {e.email}).</p>
                 <button className="btn">Create student account</button></form>
             ) : <p className="muted">Add an email for this lead to create a student account (ask them on WhatsApp).</p>}
+          </section> : null}
+          {versions.length ? <section className="card space-y-3 text-sm" id="versions">
+            <h2 className="font-bold text-navy">Course version</h2>
+            <p className="muted">The registration page shows each course once and enrols in its Self-Paced version where there is one. Move the student to the version they agreed; their payment moves with them.</p>
+            {versions.map((v) => (
+              <form key={v.id} action={switchVersion} className="flex flex-wrap items-center gap-2">
+                <input type="hidden" name="enquiry_id" value={e.id} /><input type="hidden" name="enrolment_id" value={v.id} />
+                <span className="font-semibold text-navy">{v.title}</span><span className="text-slate-400">to</span>
+                <select className="input !h-9 !w-auto" name="course_id" aria-label={`Move ${v.title} to`}>{v.others.map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</select>
+                <Confirm message={`Move ${e.name} from ${v.title} to the version you picked? They lose access to ${v.title}.`} className="btn-ghost !h-9">Move</Confirm>
+              </form>))}
           </section> : null}
         </div>
         <div className="space-y-6">

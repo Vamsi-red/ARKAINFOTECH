@@ -14,6 +14,8 @@ import { linkPaid } from "@/lib/register";
 import { istStamp } from "@/lib/hr";
 import { meetingWhen } from "@/lib/work";
 import { MEETING_KINDS, STAGE_LABEL } from "@/lib/stages";
+import { plainTitle } from "@/lib/branches";
+import { enrolIn } from "@/lib/enrol";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -283,4 +285,37 @@ export async function acceptPaidAsFull(form: FormData) {
     { label: "Open my courses", url: `${siteUrl()}/portal/courses` });
   revalidatePath(`${base}/enquiries/${id}`);
   go(back, `Accepted ₹${(paid / 100).toLocaleString("en-IN")} as the full fee. The course is unlocked and the student has been emailed.`);
+}
+
+// The registration page shows each course once (its Self-Paced version). After payment the lead's salesperson, a team lead
+// or an admin moves the student to the version they agreed, e.g. DevOps (Self-Paced) → DevOps (Mentor-Led). The new
+// enrolment keeps the payment; the payment, and a part payment's lock, now name the new course (so refunds and
+// balances follow it), and the lead's notes say who moved it.
+export async function switchVersion(form: FormData) {
+  const { profile, isLead, base } = await requireLeadsWrite();
+  const id = str(form, "enquiry_id"), enr = str(form, "enrolment_id"), to = str(form, "course_id"), back = `${base}/enquiries/${id}#versions`;
+  if (!isId(id) || !isId(enr) || !isId(to)) redirect(`${base}/enquiries`);
+  const { data: lead } = await (await createClient()).from("enquiries").select("owner_id, student_id, notes").eq("id", id).maybeSingle(); // RLS: leads they can see
+  if (!lead?.student_id || (!isLead && lead.owner_id !== profile.id)) go(back, "Only the lead's salesperson, a team lead or an admin can do this.", "error");
+  const sid = lead!.student_id!, db = createAdminClient();
+  const [{ data: e }, { data: c }] = await Promise.all([
+    db.from("enrolments").select("id, course_id, payment_id, source, courses(title)").eq("id", enr).eq("student_id", sid).eq("status", "active").maybeSingle(),
+    db.from("courses").select("id, title").eq("id", to).eq("published", true).maybeSingle()]);
+  const from = e?.courses?.title ?? "";
+  if (!e || !c || c.id === e.course_id || plainTitle(c.title) !== plainTitle(from)) go(back, "Pick another version of the same course.", "error");
+  const err = await enrolIn(db, sid, [{ course_id: c!.id, payment_id: e!.payment_id }], e!.source === "payment" ? "payment" : "manual");
+  if (err) go(back, err, "error");
+  await db.from("enrolments").update({ status: "revoked" }).eq("id", e!.id);
+  const swap = (ids: string[] | null) => (ids ?? []).map((x) => (x === e!.course_id ? c!.id : x));
+  if (e!.payment_id) {
+    const { data: p } = await db.from("payments").select("course_id, course_ids").eq("id", e!.payment_id).maybeSingle();
+    if (p) await db.from("payments").update({ course_id: p.course_id === e!.course_id ? c!.id : p.course_id, course_ids: p.course_ids && swap(p.course_ids) }).eq("id", e!.payment_id);
+  }
+  const { data: pays } = await db.from("payments").select("link_code").eq("student_id", sid).not("link_code", "is", null);
+  const codes = [...new Set((pays ?? []).map((p) => p.link_code!))];
+  const { data: links } = codes.length ? await db.from("registration_links").select("code, course_ids").in("code", codes).contains("course_ids", [e!.course_id]) : { data: [] };
+  for (const l of links ?? []) await db.from("registration_links").update({ course_ids: swap(l.course_ids) }).eq("code", l.code);
+  await db.from("enquiries").update({ notes: [stamp(profile.full_name || "Sales", `Moved the student from ${from} to ${c!.title}`), lead!.notes].filter(Boolean).join("\n").slice(0, 20000) }).eq("id", id);
+  revalidatePath(`${base}/enquiries/${id}`);
+  go(back, `Moved to ${c!.title}.${/mentor/i.test(c!.title) ? " Put them in a batch next (Admin → Batches)." : ""}`);
 }

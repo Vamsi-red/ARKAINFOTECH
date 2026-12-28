@@ -3,6 +3,8 @@
 export const BRANCHES = ["CSE / IT", "ECE", "EEE", "Mechanical", "Civil", "Medical", "BBA / MBA"] as const;
 export const DEFAULT_BRANCH = BRANCHES[0];
 export const branchOf = (b: string | null | undefined) => (BRANCHES as readonly string[]).includes(b ?? "") ? b! : DEFAULT_BRANCH;
+// A course title without its "(Self-Paced)" / "(Mentor-Led)" part: the registration page shows one card per name.
+export const plainTitle = (t: string) => t.replace(/\s*[-–—]?\s*\(\s*(self|mentor)[^)]*\)/gi, "").trim() || t;
 export const branchSlug = (b: string) => b.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 // Full name and a line icon (24×24 stroke path) for each branch.

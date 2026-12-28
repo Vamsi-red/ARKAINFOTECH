@@ -16,10 +16,8 @@ const loadScript = () => new Promise<boolean>((resolve) => {
   s.onload = () => resolve(true); s.onerror = () => resolve(false);
   document.body.appendChild(s);
 });
-const inr = (n: number) => "₹" + n.toLocaleString("en-IN");
-
-export default function CheckoutButton({ item, slug, fee, originalFee, enabled, title, email, batches, initialBatch, initialCode, whatsapp, initialApplied, initialCodeError }: { item: ReturnType<typeof courseItem>;
-  slug: string; fee: number; originalFee: number | null; enabled: boolean; title: string; email: string;
+export default function CheckoutButton({ item, slug, fee, enabled, title, email, batches, initialBatch, initialCode, whatsapp, initialApplied, initialCodeError }: { item: ReturnType<typeof courseItem>;
+  slug: string; fee: number; enabled: boolean; title: string; email: string;
   batches: BatchOpt[]; initialBatch?: string; initialCode?: string; whatsapp: string;
   initialApplied?: { code: string; final: number; discount: number; label: string } | null; initialCodeError?: string | null;
 }) {
@@ -97,12 +95,11 @@ export default function CheckoutButton({ item, slug, fee, originalFee, enabled, 
       </div>
 
       <div className="border-t border-line pt-4 text-sm">
-        <div className="flex justify-between"><span>{title}</span><span>{originalFee && originalFee > fee ? <s className="mr-2 text-slate-400">{inr(originalFee)}</s> : null}{inr(fee)}</span></div>
-        {applied ? <div className="mt-1 flex justify-between text-emerald-700"><span>Discount ({applied.code})</span><span>−{inr(applied.discount)}</span></div> : null}
-        <div className="mt-3 flex justify-between text-lg font-bold text-navy"><span>Total</span><span>{inr(total)}</span></div>
+        <p className="font-semibold text-navy">{title}</p>
+        <p className="mt-1 text-slate-500">You&apos;ll see the amount to pay in the secure Razorpay window before you confirm.</p>
       </div>
       <p className="muted">Signed in as {email}. Pay securely with UPI, cards, net banking or wallets.</p>
-      <button className="btn w-full py-3 text-base" onClick={pay} disabled={busy || !enabled}>{busy ? "Opening secure checkout…" : `Pay ${inr(total)}`}</button>
+      <button className="btn w-full py-3 text-base" onClick={pay} disabled={busy || !enabled}>{busy ? "Opening secure checkout…" : "Continue to payment"}</button>
       {!enabled ? <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">Online payments are being set up. You can enrol on WhatsApp right now.</p> : null}
       {msg ? <p role="status" className="text-sm text-slate-600">{msg}</p> : null}
       {whatsapp ? <a className="btn-ghost w-full" href={whatsapp} target="_blank" rel="noopener">Enrol via WhatsApp instead</a> : null}

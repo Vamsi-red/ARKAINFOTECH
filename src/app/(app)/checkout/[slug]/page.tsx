@@ -5,7 +5,6 @@ import { after } from "next/server";
 import { noteCheckout } from "@/lib/hot-lead";
 import { createClient } from "@/lib/supabase/server";
 import { paymentsOpenFor, razorpayTestMode } from "@/lib/razorpay";
-import { inr } from "@/components/app/ui";
 import CheckoutButton from "./CheckoutButton";
 import { batchLabel, upcomingBatches } from "@/lib/sales";
 import { previewCode } from "@/app/actions/checkout";
@@ -55,9 +54,9 @@ export default async function Checkout({ params, searchParams }: { params: Promi
             {sp.phone_error ? <p role="alert" className="text-sm text-red-700">Please enter a valid phone number (at least 6 digits).</p> : null}
             <button className="btn w-full">Save and continue to payment</button>
           </form>
-        ) : <CheckoutButton item={courseItem(course, trackName)} slug={course.slug} fee={course.fee} originalFee={course.original_fee} enabled={paymentsOpenFor()} title={course.title} email={profile.email ?? ""}
+        ) : <CheckoutButton item={courseItem(course, trackName)} slug={course.slug} fee={course.fee} enabled={paymentsOpenFor()} title={course.title} email={profile.email ?? ""}
           batches={batches} initialBatch={sp.batch} initialCode={sp.code} initialApplied={initialApplied} initialCodeError={pre && !pre.ok ? pre.error : null}
-          whatsapp={whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hi Arka Infotech, I would like to enrol in ${course.title} (${inr(course.fee)}).`)}` : ""} />}
+          whatsapp={whatsapp ? `https://wa.me/${whatsapp}?text=${encodeURIComponent(`Hi Arka Infotech, I would like to enrol in ${course.title}.`)}` : ""} />}
         <p className="mt-4 text-center text-xs text-slate-400">Payments processed by Razorpay. We never see your card or UPI details.</p>
       </div>
     </div>

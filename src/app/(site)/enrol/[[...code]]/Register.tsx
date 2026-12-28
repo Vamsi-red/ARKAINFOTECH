@@ -21,6 +21,8 @@ const loadScript = () => new Promise<boolean>((resolve) => {
 const rs = (paise: number) => "₹" + (paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const gstOn = (p: number) => Math.round((p * 18) / 100); // same as lib/register (server decides the real amount)
 const STEPS = ["Details", "Course & Pay", "Receipt"];
+// course name without its "(Self-Paced)" / "(Mentor-Led)" part: students see only the name, counsellors say which card to tick
+const name = (t: string) => t.replace(/\s*[-–—]?\s*\(\s*(self|mentor)[^)]*\)/gi, "").trim() || t;
 
 export default function Register({ prefill, tracks, courses, link, enabled, testMode, whatsapp }: {
   prefill: { name: string; email: string; phone: string }; tracks: { slug: string; name: string; branch: string }[]; courses: Course[];
@@ -121,7 +123,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
 
           {link ? (
             <div className="reg-full"><h2>2. Your course</h2><p className="muted">Fee agreed with your counsellor.</p>
-              <ul className="reg-locked">{link.courses.map((t) => <li key={t}>✓ {t}</li>)}</ul>
+              <ul className="reg-locked">{link.courses.map((t) => <li key={t}>✓ {name(t)}</li>)}</ul>
               <div className="reg-sum reg-part">
                 <p><span>Total course fee</span><span>{rs(link.fee)}</span></p>
                 {link.paid ? <p className="reg-good"><span>Paid so far</span><span>{rs(link.paid)}</span></p> : null}
@@ -145,7 +147,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
               </div>
               <div className="reg-list">{shown.length ? shown.map((c) => (
                 <label key={c.id} className={`reg-course${picked.includes(c.id) ? " on" : ""}`}>
-                  <span><b>{c.title}</b><small>{tracks.find((t) => t.slug === c.track)?.name ?? ""}</small></span>
+                  <span><b>{name(c.title)}</b><small>{tracks.find((t) => t.slug === c.track)?.name ?? ""}</small></span>
                   <input type="checkbox" checked={picked.includes(c.id)} onChange={() => toggle(c.id)} />
                 </label>
               )) : <p className="muted">{!branch && !q.trim() ? "Choose your branch to see its courses."
@@ -161,7 +163,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
 
           <div className="reg-full reg-sum">
             <h2>3. Fee summary</h2>
-            {!link && chosen.length ? chosen.map((c) => <p key={c.id}><span>{c.title}</span></p>) : null}
+            {!link && chosen.length ? chosen.map((c) => <p key={c.id}><span>{name(c.title)}</span></p>) : null}
             <p><span>{link ? "Paying now" : "Enrollment fee"}</span><span>{rs(base)}</span></p>
             <p><span>GST (18%)</span><span>{rs(gst)}</span></p>
             <p className="reg-total"><span>Total payable</span><span>{rs(total)}</span></p>
@@ -181,7 +183,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
           <div className="reg-full reg-sum">
             <p><span>Student</span><span>{receipt.name}</span></p>
             <p><span>Email / mobile</span><span>{receipt.email} · {receipt.phone}</span></p>
-            {receipt.courses.map((t) => <p key={t}><span>Course</span><span>{t}</span></p>)}
+            {receipt.courses.map((t) => <p key={t}><span>Course</span><span>{name(t)}</span></p>)}
             <p><span>Course fee</span><span>{rs(receipt.base)}</span></p>
             <p><span>GST (18%)</span><span>{rs(receipt.gst)}</span></p>
             <p className="reg-total"><span>{receipt.part ? "Paid now" : "Total paid"}</span><span>{rs(receipt.total)}</span></p>

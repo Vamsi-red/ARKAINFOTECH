@@ -145,7 +145,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
               </div>
               <div className="reg-list">{shown.length ? shown.map((c) => (
                 <label key={c.id} className={`reg-course${picked.includes(c.id) ? " on" : ""}`}>
-                  <span><b>{c.title}</b><small>{tracks.find((t) => t.slug === c.track)?.name ?? ""}{c.mode ? ` · ${c.mode}` : ""}</small></span>
+                  <span><b>{c.title}</b><small>{tracks.find((t) => t.slug === c.track)?.name ?? ""}</small></span>
                   <input type="checkbox" checked={picked.includes(c.id)} onChange={() => toggle(c.id)} />
                 </label>
               )) : <p className="muted">{!branch && !q.trim() ? "Choose your branch to see its courses."

@@ -145,7 +145,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
               </div>
               <div className="reg-list">{shown.length ? shown.map((c) => (
                 <label key={c.id} className={`reg-course${picked.includes(c.id) ? " on" : ""}`}>
-                  <span><b>{c.title}</b><small>{tracks.find((t) => t.slug === c.track)?.name ?? ""}{c.mode ? ` · ${c.mode}` : ""} · {rs(c.fee * 100)}</small></span>
+                  <span><b>{c.title}</b><small>{tracks.find((t) => t.slug === c.track)?.name ?? ""}{c.mode ? ` · ${c.mode}` : ""}</small></span>
                   <input type="checkbox" checked={picked.includes(c.id)} onChange={() => toggle(c.id)} />
                 </label>
               )) : <p className="muted">{!branch && !q.trim() ? "Choose your branch to see its courses."
@@ -153,15 +153,15 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
                 : "No courses match. Try another domain or search."}</p>}</div>
 <label className="reg-amount">Enrollment fee (INR) *
                 <span className="muted" style={{ fontWeight: 400 }}>Enter the fee agreed during counselling. 18% GST is added on top.</span>
-                <span className="reg-phone"><b>₹</b><input type="number" inputMode="decimal" min={1} step="1" required value={fee} onChange={(e) => setFee(e.target.value)} placeholder={list ? `e.g. ${(list / 100).toLocaleString("en-IN")}` : "Fee agreed with your counsellor"} aria-label="Enrollment fee in rupees" /></span>
-                {below ? <small className="muted">Full course fee: {rs(list)}. You can pay part now: you&apos;re enrolled and get your login straight away, and the course unlocks once the remaining {rs(list - typed)} is paid.</small> : null}
+                <span className="reg-phone"><b>₹</b><input type="number" inputMode="decimal" min={1} step="1" required value={fee} onChange={(e) => setFee(e.target.value)} placeholder="Fee agreed with your counsellor" aria-label="Enrollment fee in rupees" /></span>
+                {below ? <small className="muted">This is less than the full course fee, so it counts as a part payment: you&apos;re enrolled and get your login straight away, and the course unlocks once the rest is paid.</small> : null}
               </label>
             </div>
           )}
 
           <div className="reg-full reg-sum">
             <h2>3. Fee summary</h2>
-            {!link && chosen.length ? chosen.map((c) => <p key={c.id}><span>{c.title}</span><span>{rs(c.fee * 100)}</span></p>) : null}
+            {!link && chosen.length ? chosen.map((c) => <p key={c.id}><span>{c.title}</span></p>) : null}
             <p><span>{link ? "Paying now" : "Enrollment fee"}</span><span>{rs(base)}</span></p>
             <p><span>GST (18%)</span><span>{rs(gst)}</span></p>
             <p className="reg-total"><span>Total payable</span><span>{rs(total)}</span></p>

@@ -27,7 +27,7 @@ export default async function Students({ searchParams }: { searchParams: Promise
     <>
       <PageTitle title="Students" sub="Everyone enrolled with us. Students become eligible for placements when they complete a course; mark someone eligible early (or not eligible) on their page." />
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line" aria-label="Standing">{tabs.map(([k, l, n]) => (
-        <a key={k} href={qs(k)} aria-current={s === k ? "page" : undefined} className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${s === k ? "border-navy text-navy" : "border-transparent text-slate-500 hover:text-navy"}`}>{l} <span className="font-normal">{n}</span></a>))}</nav>
+        <a key={k} href={qs(k)} aria-current={s === k ? "page" : undefined} className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${s === k ? "border-brand text-brand-600" : "border-transparent text-slate-500 hover:text-navy"}`}>{l} <span className="font-normal">{n}</span></a>))}</nav>
       <form className="mb-3 flex flex-wrap gap-2"><input type="hidden" name="s" value={s} />
         <input className="input max-w-xs" name="q" defaultValue={sp.q} placeholder="Name, college, skill, phone" aria-label="Search students" />
         <select className="input max-w-xs" name="c" defaultValue={sp.c ?? ""} aria-label="Course"><option value="">All courses</option>{courses?.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>

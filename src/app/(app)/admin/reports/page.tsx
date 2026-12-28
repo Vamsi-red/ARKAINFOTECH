@@ -34,11 +34,11 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     <>
       <PageTitle title="Reports" sub="Sales, revenue, learning, each department, people and placements.">
         {!NO_RANGE.includes(tab) ? <nav className="flex rounded-lg bg-white p-1 ring-1 ring-line" aria-label="Period">{RANGES.map(([k, t]) => (
-          <a key={k} href={`/admin/reports?tab=${tab}&d=${k}`} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${k === d ? "bg-navy text-white" : "text-slate-600"}`}>{t}</a>))}</nav> : null}
+          <a key={k} href={`/admin/reports?tab=${tab}&d=${k}`} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${k === d ? "bg-brand text-white" : "text-slate-600"}`}>{t}</a>))}</nav> : null}
       </PageTitle>
       <nav className="mb-6 flex flex-wrap gap-1 border-b border-line" aria-label="Report">
         {TABS.map(([k, l]) => <a key={k} href={`/admin/reports?tab=${k}${!NO_RANGE.includes(k) ? `&d=${d}` : ""}`} aria-current={tab === k ? "page" : undefined}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${tab === k ? "border-navy text-navy" : "border-transparent text-slate-500 hover:text-navy"}`}>{l}</a>)}
+          className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${tab === k ? "border-brand text-brand-600" : "border-transparent text-slate-500 hover:text-navy"}`}>{l}</a>)}
       </nav>
     </>
   );
@@ -90,10 +90,10 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         <div className="flex h-48 items-end gap-1.5 sm:gap-3">{byMonth.map((x) => (
           <div key={x.m} className="flex h-full flex-1 flex-col justify-end text-center" title={`${x.m}: ${paise(x.online + x.manual)} (online ${paise(x.online)}, manual ${paise(x.manual)})`}>
             <div className="rounded-t bg-brand/70" style={{ height: `${(x.manual / maxM) * 100}%` }} />
-            <div className="bg-navy" style={{ height: `${(x.online / maxM) * 100}%` }} />
+            <div className="bg-brand" style={{ height: `${(x.online / maxM) * 100}%` }} />
             <span className="mt-1 text-[10px] text-slate-500">{new Date(x.m + "-01").toLocaleDateString("en-IN", { month: "short" })}</span>
           </div>))}</div>
-        <p className="mt-3 flex gap-4 text-xs text-slate-500"><span><span className="mr-1 inline-block h-2 w-3 bg-navy" />Online (Razorpay)</span><span><span className="mr-1 inline-block h-2 w-3 bg-brand/70" />Manual (UPI/cash/bank)</span></p>
+        <p className="mt-3 flex gap-4 text-xs text-slate-500"><span><span className="mr-1 inline-block h-2 w-3 bg-brand" />Online (Razorpay)</span><span><span className="mr-1 inline-block h-2 w-3 bg-brand/70" />Manual (UPI/cash/bank)</span></p>
       </section>
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="card"><h2 className="mb-4 font-bold text-navy">Lead funnel</h2>

@@ -20,7 +20,7 @@ export default async function Support({ searchParams }: { searchParams: Promise<
     <>
       <PageTitle title="Support" sub="Students' questions from their portal, including the ones sent to a trainer (the trainer answers those). Oldest waiting first." />
       <nav className="mb-4 flex flex-wrap gap-2 text-sm">{TABS.map(([k, v], i) => (
-        <a key={k} href={`?status=${k}`} className={`rounded-full px-3 py-1.5 font-semibold ${k === status ? "bg-navy text-white" : "bg-white text-navy ring-1 ring-line"}`}>{v} ({counts[i].count ?? 0})</a>))}</nav>
+        <a key={k} href={`?status=${k}`} className={`rounded-full px-3 py-1.5 font-semibold ${k === status ? "bg-brand text-white" : "bg-white text-navy ring-1 ring-line"}`}>{v} ({counts[i].count ?? 0})</a>))}</nav>
       {tickets?.length ? <div className="card overflow-x-auto p-0"><table className="table"><thead><tr><th>Subject</th><th>Student</th><th>About</th><th>Last update</th><th>Status</th></tr></thead>
         <tbody>{tickets.map((t) => { const [label, tone] = TICKET_STATUS[t.status] ?? [t.status, ""]; return (
           <tr key={t.id}><td><a className="font-semibold text-navy underline" href={`/admin/support/${t.id}`}>{t.subject}</a></td><td>{t.profiles?.full_name || t.profiles?.email}</td>

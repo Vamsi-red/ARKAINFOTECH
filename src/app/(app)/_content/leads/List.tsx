@@ -51,8 +51,8 @@ export default async function Leads({ searchParams, base }: { searchParams: Prom
     <>
       <PageTitle title="Leads" sub={<>{rows.length} lead{rows.length === 1 ? "" : "s"}{due ? <> · <a className="font-semibold text-red-600 underline" href={`${base}/enquiries?${new URLSearchParams([...filters.filter(([k]) => k !== "due"), ["due", "1"], ["view", board ? "board" : "list"]])}`}>{due} need follow-up now</a></> : null}</>}>
         <div className="flex rounded-lg bg-white p-1 ring-1 ring-line">
-          <a className={`rounded-md px-3 py-1.5 text-sm font-semibold ${board ? "bg-navy text-white" : "text-slate-600"}`} href={link("board")}>Board</a>
-          <a className={`rounded-md px-3 py-1.5 text-sm font-semibold ${!board ? "bg-navy text-white" : "text-slate-600"}`} href={link("list")}>List</a>
+          <a className={`rounded-md px-3 py-1.5 text-sm font-semibold ${board ? "bg-brand text-white" : "text-slate-600"}`} href={link("board")}>Board</a>
+          <a className={`rounded-md px-3 py-1.5 text-sm font-semibold ${!board ? "bg-brand text-white" : "text-slate-600"}`} href={link("list")}>List</a>
         </div>
         {isAdmin ? <><a className="btn-ghost" href="/admin/enquiries/import">Import CSV</a><Downloads href={`/admin/enquiries/export${qs ? `?${qs}` : ""}`} label="Export CSV" /></> : null}
       </PageTitle>

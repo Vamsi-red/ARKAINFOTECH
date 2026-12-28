@@ -26,7 +26,7 @@ export default async function Issues({ searchParams }: { searchParams: Promise<{
     <>
       <PageTitle title="Issues" sub="What the team reports from My Work → Requests. Give each to someone (they get a bell and email), and resolve it with what was done: whoever reported it is told." />
       <Flash ok={sp.ok} error={sp.error} />
-      <nav className="mb-4 flex flex-wrap gap-2 text-sm">{[["", `Open (${open.length})`], ["resolved", "Resolved"]].map(([k, l]) => <a key={k} href={k ? `?tab=${k}` : "?"} className={`rounded-full px-3 py-1.5 font-semibold ${(k === "resolved") === done ? "bg-navy text-white" : "bg-white text-navy ring-1 ring-line"}`}>{l}</a>)}</nav>
+      <nav className="mb-4 flex flex-wrap gap-2 text-sm">{[["", `Open (${open.length})`], ["resolved", "Resolved"]].map(([k, l]) => <a key={k} href={k ? `?tab=${k}` : "?"} className={`rounded-full px-3 py-1.5 font-semibold ${(k === "resolved") === done ? "bg-brand text-white" : "bg-white text-navy ring-1 ring-line"}`}>{l}</a>)}</nav>
       {list.length ? <div className="space-y-3">{list.map((i) => { const s = ISSUE_STATUS[i.status as keyof typeof ISSUE_STATUS], ph = i.photo_path ? signed.find((x) => x.path === i.photo_path)?.signedUrl : null; return (
         <section key={i.id} id={`i-${i.id}`} className="card scroll-mt-6 text-sm">
           <div className="flex flex-wrap items-center gap-2"><span className={`size-2.5 rounded-full ${PRIORITY[i.priority as Priority][1]}`} title={`${PRIORITY[i.priority as Priority][0]} priority`} />

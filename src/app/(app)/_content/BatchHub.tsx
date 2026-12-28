@@ -76,7 +76,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
                   <td>{p?.total ? `${p.approved}/${p.total} approved` : "-"}{p && p.submitted > p.approved ? <p className="muted text-xs">{p.submitted - p.approved} waiting</p> : null}</td>
                   <td className="whitespace-nowrap">{(() => { const x = tests.get(r.student_id); return x?.taken ? <>avg {x.avg}% <span className="muted text-xs">({x.passed}/{x.total} passed)</span></> : x?.total ? <span className="muted text-xs">0/{x.total} taken</span> : "-"; })()}</td>
                   {lessonKeys.length ? <td className="whitespace-nowrap">{watchedBy(r.student_id)}/{lessonKeys.length} <span className="muted text-xs">watched</span></td> : null}
-                  <td className="min-w-28"><div className="h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-navy" style={{ width: `${p?.completion ?? 0}%` }} /></div><span className="text-xs text-slate-500">{p?.completion ?? 0}%</span></td>
+                  <td className="min-w-28"><div className="h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-brand" style={{ width: `${p?.completion ?? 0}%` }} /></div><span className="text-xs text-slate-500">{p?.completion ?? 0}%</span></td>
                   {isAdmin ? <td className="whitespace-nowrap">{due(r.student_id) > 0 ? <span className="text-xs font-semibold text-amber-700">{paise(due(r.student_id))} due</span> : <span className="text-xs text-emerald-700">Paid</span>}</td> : null}
                   <td>{r.status === "active" ? (() => {
                     const rv = (reviewed ?? []).find((x) => x.student_id === r.student_id);
@@ -350,7 +350,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
       <PageTitle title={`${b.courses?.title} · ${b.name}`} sub={<><a className="underline" href={`${base}/batches`}>← {isAdmin ? "Batches" : "My batches"}</a> · starts {dayLabel(b.starts_on)}{b.ends_on ? ` · ends ${dayLabel(b.ends_on)}` : ""}{b.schedule ? ` · ${b.schedule}` : ""} · trainer: {b.trainer?.full_name || "not set"} · {active.length} student{active.length === 1 ? "" : "s"}</>} />
       <Flash ok={sp.ok} error={sp.error} />
       <nav className="mb-6 flex gap-1 overflow-x-auto rounded-xl bg-white p-1 ring-1 ring-line" aria-label="Batch sections">{TABS.map(([k, t]) => (
-        <a key={k} href={link(k)} aria-current={tab === k ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-navy text-white" : "text-slate-600 hover:bg-mist"}`}>{t}</a>))}</nav>
+        <a key={k} href={link(k)} aria-current={tab === k ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-brand text-white" : "text-slate-600 hover:bg-mist"}`}>{t}</a>))}</nav>
       {body}
     </>
   );

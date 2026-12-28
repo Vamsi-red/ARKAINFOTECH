@@ -27,7 +27,7 @@ export function MediaUpload() {
     router.refresh();
   }
   return (
-    <label className="card flex cursor-pointer flex-col items-center gap-2 border-2 border-dashed border-line py-8 text-center hover:border-navy">
+    <label className="card flex cursor-pointer flex-col items-center gap-2 border-2 border-dashed border-line py-8 text-center hover:border-brand">
       <span className="font-semibold text-navy">Upload images or PDFs</span>
       <span className="muted text-xs">JPG, PNG, WebP, SVG or PDF · photos are saved as WebP automatically · up to 10 MB each · pick several at once</span>
       <input type="file" multiple accept="image/png,image/jpeg,image/webp,image/svg+xml,application/pdf" className="sr-only" onChange={onFiles} />

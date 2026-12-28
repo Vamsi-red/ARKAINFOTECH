@@ -109,7 +109,7 @@ export default async function Leave({ searchParams }: { searchParams: Promise<{ 
           {cells.map((d, i) => {
             if (!d) return <div key={`x${i}`} />;
             const hol = hols?.find((h) => h.day === d), off = s.weekOff.includes(weekday(d)), out = hol || off ? [] : (cal ?? []).filter((l) => l.from_day <= d && l.to_day >= d);
-            return <div key={d} className={`min-h-20 rounded-lg p-1.5 ring-1 ring-line ${d === today ? "ring-2 ring-navy" : ""} ${hol || off ? "bg-slate-50" : "bg-white"}`}>
+            return <div key={d} className={`min-h-20 rounded-lg p-1.5 ring-1 ring-line ${d === today ? "ring-2 ring-brand" : ""} ${hol || off ? "bg-slate-50" : "bg-white"}`}>
               <p className="font-semibold text-slate-600">{Number(d.slice(8))}{hol ? <span className="ml-1 font-normal text-rose-700">{hol.name}</span> : off ? <span className="ml-1 font-normal text-slate-400">off</span> : null}</p>
               {out.map((l, j) => <p key={j} className={`truncate ${l.status === "approved" ? "text-violet-800" : "text-slate-400"}`} title={`${name(l.user_id)}: ${LEAVE_KINDS[l.kind as LeaveKind]}${l.half_day ? " (half day)" : ""}${l.status === "approved" ? "" : " (waiting for approval)"}`}>
                 {name(l.user_id)}{l.half_day ? " ½" : ""}{l.status === "approved" ? "" : " ?"}</p>)}

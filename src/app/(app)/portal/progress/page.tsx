@@ -70,7 +70,7 @@ export default async function MyProgress({ searchParams }: { searchParams: Promi
         <div className="flex h-32 items-end gap-2">{time.week.map((d) => (
           <div key={d.day} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
             <span className="text-xs text-slate-500">{d.seconds ? hm(d.seconds) : ""}</span>
-            <span className={`w-full rounded-t ${d.day === today ? "bg-navy" : "bg-brand/80"}`} style={{ height: `${Math.max(3, Math.round((d.seconds / top) * 80))}%`, opacity: d.seconds ? 1 : 0.25 }} />
+            <span className={`w-full rounded-t ${d.day === today ? "bg-brand-600" : "bg-brand/50"}`} style={{ height: `${Math.max(3, Math.round((d.seconds / top) * 80))}%`, opacity: d.seconds ? 1 : 0.25 }} />
             <span className={`text-xs ${d.day === today ? "font-semibold text-navy" : "text-slate-500"}`}>{d.day === today ? "Today" : weekday(d.day)}</span></div>))}</div>
         <p className="muted mt-2 text-xs">Counted while a lesson is open on your screen.</p>
       </section>
@@ -88,7 +88,7 @@ export default async function MyProgress({ searchParams }: { searchParams: Promi
         return (
           <section key={e.id} className="card mb-6">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-navy"><a className="hover:underline" href={here}>{e.courses?.title}</a></h2><span className={`pill ${state[1]}`}>{state[0]}</span></div>
-            <div className="mt-3 flex items-center gap-3"><div className="flex-1"><Bar value={p.completion} cls="bg-navy" /></div><b className="text-navy">{p.completion}%</b></div>
+            <div className="mt-3 flex items-center gap-3"><div className="flex-1"><Bar value={p.completion} cls="bg-brand" /></div><b className="text-navy">{p.completion}%</b></div>
             {p.taken || p.total || p.lessonsTotal ? <p className="muted mt-1 text-xs">Complete: the average of {[p.taken ? "attendance" : "", p.total ? "assignments approved" : "", p.lessonsTotal ? "lessons watched" : ""].filter(Boolean).join(", ")}.</p> : null}
             <p className="mt-3 rounded-lg bg-mist px-3 py-2 text-sm"><b>Next: </b>
               {nextLesson ? <a className="text-brand-600 underline" href={`${here}/watch?v=${nextLesson.key}`}>watch “{nextLesson.title}”</a>

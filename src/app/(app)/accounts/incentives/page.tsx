@@ -27,7 +27,7 @@ export default async function Incentives({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageTitle title="Sales incentives" sub="Each finished month's incentives, worked out by the sales rules. Pay them here (one expense each), or HR adds them to that month's salary in Payroll.">
-        <nav className="flex flex-wrap gap-2 text-sm">{[0, 1, 2, 3, 4, 5].map((n) => { const m = back(last, n); return <a key={m} href={`?m=${m}`} className={`rounded-full px-3 py-1.5 font-semibold ${m === ym ? "bg-navy text-white" : "bg-white text-navy ring-1 ring-line"}`}>{monthLabel(m)}</a>; })}</nav>
+        <nav className="flex flex-wrap gap-2 text-sm">{[0, 1, 2, 3, 4, 5].map((n) => { const m = back(last, n); return <a key={m} href={`?m=${m}`} className={`rounded-full px-3 py-1.5 font-semibold ${m === ym ? "bg-brand text-white" : "bg-white text-navy ring-1 ring-line"}`}>{monthLabel(m)}</a>; })}</nav>
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">

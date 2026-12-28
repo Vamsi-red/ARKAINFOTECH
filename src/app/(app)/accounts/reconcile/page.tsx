@@ -60,7 +60,7 @@ export default async function Reconcile({ searchParams }: { searchParams: Promis
       </details>
 
       <nav className="mb-4 flex flex-wrap gap-2 text-sm">{[["open", `Not matched (${open.length})`], ["matched", `Matched (${done.length})`]].map(([k, l]) => (
-        <a key={k} href={q(k === "open" ? "" : "&tab=matched")} className={`rounded-full px-3 py-1.5 font-semibold ${k === tab ? "bg-navy text-white" : "bg-white text-navy ring-1 ring-line"}`}>{l}</a>))}</nav>
+        <a key={k} href={q(k === "open" ? "" : "&tab=matched")} className={`rounded-full px-3 py-1.5 font-semibold ${k === tab ? "bg-brand text-white" : "bg-white text-navy ring-1 ring-line"}`}>{l}</a>))}</nav>
 
       {tab === "open" ? (open.length ? <form action={matchPayments} className="card overflow-x-auto p-0">{mon}
         <table className="table"><thead><tr><th><span className="sr-only">Pick</span></th><th>Received</th><th>From</th><th>Amount</th></tr></thead>

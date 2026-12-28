@@ -20,7 +20,9 @@ const RANK = { sm: 4, stl: 3, tl: 2, bda: 1 } as const;
 const order = (a: OrgNode, b: OrgNode) => (b.level ? RANK[b.level] : 0) - (a.level ? RANK[a.level] : 0) || a.name.localeCompare(b.name);
 const rs = (p: number) => "₹" + Math.round(p / 100).toLocaleString("en-IN");
 const Pill = ({ n }: { n: OrgNode }) => <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${badge(n)[1]}`}>{badge(n)[0]}</span>;
-const NO_DEPT = "none";
+const TOP = "top"; // the Admin card at the top of the chart
+const TONES = ["bg-violet-50 text-violet-700", "bg-rose-50 text-rose-700", "bg-emerald-50 text-emerald-700", "bg-amber-50 text-amber-800", "bg-sky-50 text-sky-700", "bg-indigo-50 text-indigo-700"];
+const initials = (name: string) => (name.includes("@") ? name[0] : name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("")).toUpperCase() || "?";
 const shortDay = (d: string) => new Date(`${d}T00:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 // availability pills: on leave (till when), working from home, not getting new leads
 const Away = ({ n }: { n: OrgNode }) => <>
@@ -42,69 +44,73 @@ export default function OrgTree({ nodes, month, depts, admins, vacancies = [] }:
   }, [team, byId]);
   const vacs = useMemo(() => {
     const m = new Map<string, OrgVacancy[]>();
-    for (const v of vacancies) { const k = v.reportsTo && byId.has(v.reportsTo) && !byId.get(v.reportsTo)!.outside ? v.reportsTo : `dept:${depts?.some((d) => d.id === v.dept) ? v.dept : NO_DEPT}`; m.set(k, [...(m.get(k) ?? []), v]); }
+    for (const v of vacancies) if (v.reportsTo && byId.has(v.reportsTo) && !byId.get(v.reportsTo)!.outside) m.set(v.reportsTo, [...(m.get(v.reportsTo) ?? []), v]);
     return m;
-  }, [vacancies, byId, depts]);
+  }, [vacancies, byId]);
   // roots: people whose manager isn't in the viewer's tree (Admin, or above the viewer)
   const roots = useMemo(() => team.filter((n) => !n.reportsTo || !byId.has(n.reportsTo) || byId.get(n.reportsTo)!.outside).sort(order), [team, byId]);
   const deptName = (id?: string | null) => depts?.find((d) => d.id === id)?.name;
-  const groups = useMemo(() => depts ? [...depts.map((d) => ({ ...d, roots: roots.filter((r) => r.dept === d.id) })), { id: NO_DEPT, name: "No department", head: null, roots: roots.filter((r) => !depts.some((d) => d.id === r.dept)) }]
-    .filter((g) => g.roots.length || vacs.has(`dept:${g.id}`) || g.id !== NO_DEPT) : null, [depts, roots, vacs]);
   const below = (id: string, seen = new Set<string>()): OrgNode[] => (kids.get(id) ?? []).filter((k) => !seen.has(k.id) && seen.add(k.id)).flatMap((k) => [k, ...below(k.id, seen)]);
   const chain = (n: OrgNode) => { const out: OrgNode[] = []; const seen = new Set([n.id]); let p = n.reportsTo ? byId.get(n.reportsTo) : undefined;
     while (p && !seen.has(p.id)) { out.push(p); seen.add(p.id); p = p.reportsTo ? byId.get(p.reportsTo) : undefined; } return out; };
-  const groupOf = (n: OrgNode) => { const top = [n, ...chain(n)].filter((c) => !c.outside).at(-1)!; return `dept:${depts?.some((d) => d.id === top.dept) ? top.dept : NO_DEPT}`; };
+  const topVacs = useMemo(() => vacancies.filter((v) => !v.reportsTo || !byId.has(v.reportsTo) || byId.get(v.reportsTo)!.outside), [vacancies, byId]);
 
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<string | null>(null);
-  const [open, setOpen] = useState<Set<string>>(() => new Set([...team.filter((n) => n.level === "sm" || n.level === "stl").map((n) => n.id), ...(depts ?? []).map((d) => `dept:${d.id}`), `dept:${NO_DEPT}`]));
+  // open at first: the top of the chart and the people right under it (their teams show), plus sales managers
+  const [open, setOpen] = useState<Set<string>>(() => new Set([TOP, ...roots.map((n) => n.id), ...team.filter((n) => n.level === "sm" || n.level === "stl").map((n) => n.id)]));
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = words.length ? team.filter((n) => words.every((w) => `${n.name} ${n.email} ${n.phone} ${badge(n)[0]} ${n.title ?? ""} ${deptName(n.dept) ?? ""} ${n.code ?? ""}`.toLowerCase().includes(w))).slice(0, 8) : [];
   const pick = (id: string) => {
     const n = byId.get(id); if (!n) return;
     setSel(id); setQ("");
-    setOpen((o) => new Set([...o, ...chain(n).map((c) => c.id), groupOf(n)])); // open the path to them
-    // wide screens: details sit beside the tree, so bring the person's row into view; narrow screens: the details card below
-    requestAnimationFrame(() => document.getElementById(innerWidth >= 1280 ? `org-${id}` : "org-details")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+    setOpen((o) => new Set([...o, TOP, ...chain(n).map((c) => c.id)])); // open the path to them
+    // wide screens: details sit beside the chart, so bring the person's card into view; narrow screens: the details card below
+    requestAnimationFrame(() => document.getElementById(innerWidth >= 1280 ? `org-${id}` : "org-details")?.scrollIntoView({ block: "nearest", inline: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   };
   const toggle = (id: string) => setOpen((o) => { const s = new Set(o); if (s.has(id)) s.delete(id); else s.add(id); return s; });
   const s = sel ? byId.get(sel) : undefined;
 
-  const branch = "relative pl-6 before:absolute before:left-0 before:top-0 before:h-full before:border-l before:border-line after:absolute after:left-0 after:top-6 after:w-5 after:border-t after:border-line last:before:h-6";
-  const caret = (id: string, label: string) => <button type="button" onClick={() => toggle(id)} aria-expanded={open.has(id)} aria-label={`${open.has(id) ? "Hide" : "Show"} ${label}`}
-    className="grid size-8 place-items-center rounded-md text-lg leading-none text-slate-600 hover:bg-mist">{open.has(id) ? "−" : "+"}</button>;
-  const vrow = (v: OrgVacancy): ReactNode => (
-    <li key={v.id} className={branch}>
-      <div className="my-1.5 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2">
-        <span className="size-8" /><span className="font-semibold text-slate-600">Vacant: {v.title}</span>
-        {v.level ? <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold opacity-70 ${LEVEL[v.level][1]}`}>{LEVEL[v.level][0]}</span> : null}
-        {v.note ? <span className="text-xs text-slate-500">{v.note}</span> : null}
-      </div>
-    </li>
+  // a team shows when it is open; a level whose people have no open team below them is stacked (app.css .org)
+  const shows = (id: string) => open.has(id) && ((kids.get(id)?.length ?? 0) + (vacs.get(id)?.length ?? 0)) > 0;
+  const under = (label: string, id: string, n: number, v = 0) => n || v ? <button type="button" onClick={() => toggle(id)} aria-expanded={open.has(id)} aria-label={`${open.has(id) ? "Hide" : "Show"} ${label}`}
+    className="mt-2 inline-flex h-7 items-center rounded-md border border-line bg-white px-2 text-[12.5px] font-medium text-slate-700 hover:bg-slate-100">{open.has(id) ? "−" : "+"} {[n ? `${n} under` : "", v ? `${v} vacant` : ""].filter(Boolean).join(" · ")}</button> : null;
+  const face = (key: string, name: string) => <span className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold ${TONES[[...key].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length]}`} aria-hidden="true">{initials(name)}</span>;
+  const vcard = (v: OrgVacancy): ReactNode => (
+    <div className="org-card vacant">
+      <p className="text-xs font-medium text-slate-500">Vacant</p>
+      <p className="font-semibold text-slate-700">{v.title}</p>
+      {v.level && LEVEL[v.level][0] !== v.title ? <p className="text-xs text-slate-500">{LEVEL[v.level][0]}</p> : null}
+      {v.note ? <p className="text-xs text-slate-500">{v.note}</p> : null}
+    </div>
   );
-  const row = (n: OrgNode): ReactNode => {
-    const k = kids.get(n.id) ?? [], v = vacs.get(n.id) ?? [], all = below(n.id).length;
-    return (
-      <li key={n.id} className={branch}>
-        <div id={`org-${n.id}`} className={`my-1.5 flex flex-wrap items-center gap-2 rounded-xl px-3 py-2 ring-1 ${sel === n.id ? "bg-mist ring-navy" : "bg-white ring-line"}`}>
-          {k.length || v.length ? caret(n.id, `people under ${n.name}`) : <span className="size-8" />}
-          <button type="button" onClick={() => pick(n.id)} className="min-w-0 text-left font-semibold text-navy hover:underline">{n.name}</button>
-          <Pill n={n} />
-          {n.title && n.title !== badge(n)[0] ? <span className="text-xs text-slate-600">{n.title}</span> : null}
-          {n.heads?.length ? <span className="rounded-full bg-mist px-2 py-0.5 text-xs font-semibold text-navy">Head of {n.heads.join(", ")}</span> : null}
-          <Away n={n} />
-          <span className="ml-auto text-xs text-slate-500">{[k.length ? `${k.length} direct · ${all} total` : "", v.length ? `${v.length} vacant` : "", n.level ? `${rs(n.collected)} this month` : ""].filter(Boolean).join(" · ")}</span>
-        </div>
-        {(k.length || v.length) && open.has(n.id) ? <ul>{k.map(row)}{v.map(vrow)}</ul> : null}
-      </li>
-    );
-  };
+  const card = (n: OrgNode) => (
+    <div id={`org-${n.id}`} className={`org-card scroll-m-6 ${sel === n.id ? "ring-2 ring-brand" : ""}`}>
+      <div className="flex items-start gap-2">{face(n.id, n.name)}
+        <div className="min-w-0">
+          <button type="button" onClick={() => pick(n.id)} className="text-left font-semibold leading-snug text-brand hover:underline">{n.name}</button>
+          <p className="text-xs text-slate-500">{n.title || badge(n)[0]}</p>
+          {deptName(n.dept) ? <p className="text-xs text-slate-500">{deptName(n.dept)}</p> : null}
+          {n.heads?.length ? <p className="text-xs font-semibold text-slate-700">Head of {n.heads.join(", ")}</p> : null}
+        </div></div>
+      {n.onLeave || n.wfh || n.noLeads ? <div className="mt-2 flex flex-wrap gap-1"><Away n={n} /></div> : null}
+      {n.level ? <p className="mt-1.5 text-xs text-slate-500">{rs(n.collected)} collected this month</p> : null}
+      {under(`people under ${n.name}`, n.id, below(n.id).length, vacs.get(n.id)?.length ?? 0)}
+    </div>
+  );
+  const branch = (list: OrgNode[], vlist: OrgVacancy[]): ReactNode => (
+    <ul className={list.some((c) => shows(c.id)) ? undefined : "stack"}>
+      {list.map((c) => <li key={c.id}>{card(c)}{shows(c.id) ? branch(kids.get(c.id) ?? [], vacs.get(c.id) ?? []) : null}</li>)}
+      {vlist.map((v) => <li key={v.id}>{vcard(v)}</li>)}
+    </ul>
+  );
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <section className="card">
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <div className="relative min-w-60 flex-1">
+    <div className={s ? "grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]" : ""}>
+      <section className="card min-w-0">
+        <div className="mb-4 flex flex-wrap items-start gap-2">
+          <div className="mr-auto"><h3 className="font-semibold text-slate-900">Organisation chart</h3><p className="muted mt-0.5">Who works under whom. Press + to open a team, or a name to see the person.</p></div>
+          <div className="relative w-full min-w-60 sm:w-80">
             <input id="org-q" className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={depts ? "Search a name, email, phone, ID or department…" : "Search a name, email or phone…"} aria-label="Search the team"
               onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) { e.preventDefault(); pick(hits[0].id); } }} />
             {hits.length ? <ul className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-line">{hits.map((h) => (
@@ -112,30 +118,25 @@ export default function OrgTree({ nodes, month, depts, admins, vacancies = [] }:
                 <span className="font-semibold text-navy">{h.name}</span><Pill n={h} /><span className="ml-auto truncate text-xs text-slate-500">under {chain(h)[0]?.name ?? "Admin"}</span></button></li>))}</ul>
               : words.length ? <p className="absolute inset-x-0 top-full z-10 mt-1 rounded-xl bg-white px-3 py-2.5 text-sm text-slate-500 shadow-lg ring-1 ring-line">No one matches “{q}”.</p> : null}
           </div>
-          <button type="button" className="btn-ghost" onClick={() => setOpen(new Set([...team.map((n) => n.id), ...(groups ?? []).map((g) => `dept:${g.id}`)]))}>Expand all</button>
-          <button type="button" className="btn-ghost" onClick={() => setOpen(new Set())}>Collapse all</button>
+          <button type="button" className="btn-ghost" onClick={() => setOpen(new Set([TOP, ...team.map((n) => n.id)]))}>Open all</button>
+          <button type="button" className="btn-ghost" onClick={() => setOpen(new Set())}>Close all</button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-500"><span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-white">Admin</span>
-          {admins?.length ? <span className="font-normal">{admins.join(", ")}</span> : null}
-          {roots.some((r) => r.reportsTo && byId.get(r.reportsTo)?.outside) ? <span>→ {chain(roots[0]).reverse().map((c) => c.name).join(" → ")}</span> : null}</div>
-        {groups ? <ul>{groups.map((g) => {
-          const id = `dept:${g.id}`, n = g.id === NO_DEPT ? g.roots.length : team.filter((x) => x.dept === g.id).length, gv = vacs.get(id) ?? [];
-          return <li key={id} className={branch}>
-            <div className="my-1.5 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-line">
-              {g.roots.length || gv.length ? caret(id, `the ${g.name} department`) : <span className="size-8" />}
-              <span className="font-bold text-slate-800">{g.name}</span>
-              <span className="text-xs text-slate-500">{g.head ? `Head: ${g.head}` : g.id === NO_DEPT ? "Set their department on the Team page" : "No head yet"}</span>
-              <span className="ml-auto text-xs text-slate-500">{n ? `${n} ${n === 1 ? "person" : "people"}${g.roots.length ? "" : ", reporting into another department"}` : "No one yet"}</span>
-            </div>
-            {(g.roots.length || gv.length) && open.has(id) ? <ul>{g.roots.map(row)}{gv.map(vrow)}</ul> : null}
-          </li>;
-        })}</ul>
-          : roots.length ? <ul>{roots.map(row)}</ul> : <p className="muted mt-4 text-sm">No salespeople yet.</p>}
+        {roots.some((r) => r.reportsTo && byId.get(r.reportsTo)?.outside) ? <p className="mb-3 text-sm text-slate-500">Admin → {chain(roots[0]).reverse().map((c) => c.name).join(" → ")}</p> : null}
+        <div className="org-scroll">
+          {admins ? <ul className="org">
+            <li><div className="org-card boss"><div className="flex items-start gap-2">{face("admin", admins[0] ?? "Admin")}
+              <div className="min-w-0"><p className="font-semibold leading-snug text-brand-600">{admins.length ? admins.join(", ") : "Admin"}</p><p className="text-xs text-slate-500">Admin</p></div></div>
+              {under("everyone under Admin", TOP, team.length, topVacs.length)}</div>
+              {open.has(TOP) && (roots.length || topVacs.length) ? branch(roots, topVacs) : null}</li>
+          </ul> : roots.length ? <ul className="org">{roots.map((n) => <li key={n.id}>{card(n)}{shows(n.id) ? branch(kids.get(n.id) ?? [], vacs.get(n.id) ?? []) : null}</li>)}</ul> : null}
+          {admins ? !team.length && !topVacs.length ? <p className="muted mt-4 text-center">No one on the team yet.</p> : null : !roots.length ? <p className="muted text-center">No salespeople yet.</p> : null}
+        </div>
       </section>
 
-      <aside id="org-details" className="card scroll-mt-6 self-start xl:sticky xl:top-6" aria-live="polite">
-        {s ? <>
-          <div className="flex flex-wrap items-start gap-2"><h2 className="text-xl font-bold text-navy">{s.name}</h2><Pill n={s} /><Away n={s} /></div>
+      {s ? <aside id="org-details" className="card mt-6 scroll-mt-20 self-start xl:sticky xl:top-20 xl:mt-0" aria-live="polite">
+        <>
+          <div className="flex flex-wrap items-start gap-2"><h2 className="text-xl font-bold text-navy">{s.name}</h2><Pill n={s} /><Away n={s} />
+            <button type="button" onClick={() => setSel(null)} className="ml-auto grid size-8 place-items-center rounded-md text-lg text-slate-500 hover:bg-slate-50" aria-label="Close details">×</button></div>
           {s.title || s.dept || s.code ? <p className="mt-1 text-sm font-semibold text-slate-700">{[s.title, deptName(s.dept), s.code].filter(Boolean).join(" · ")}</p> : null}
           {s.heads?.length ? <p className="mt-1 text-sm text-navy">Head of {s.heads.join(", ")}</p> : null}
           <p className="mt-1 text-sm text-slate-600">{s.email}{s.phone ? <> · <a className="underline" href={`tel:${s.phone.replace(/\s/g, "")}`}>{s.phone}</a></> : null}</p>
@@ -161,8 +162,8 @@ export default function OrgTree({ nodes, month, depts, admins, vacancies = [] }:
             : <p className="muted text-sm">{s.level === "bda" ? "A BDA works their own leads." : "No one reports to them yet."}</p>}
           {vacs.get(s.id)?.length ? <p className="mt-2 text-sm text-slate-600">Vacant under them: {vacs.get(s.id)!.map((v) => v.title).join(", ")}</p> : null}
           {depts ? <p className="mt-5 text-sm"><Link href={`/admin/team/${s.id}`} className="text-brand-600 underline">Edit employee details</Link></p> : null}
-        </> : <div className="py-6 text-center"><p className="font-semibold text-navy">Search or pick a name</p><p className="muted mt-1 text-sm">See who they report to, their details{depts ? "" : ", this month's numbers"} and everyone who works under them.</p></div>}
-      </aside>
+        </>
+      </aside> : null}
     </div>
   );
 }

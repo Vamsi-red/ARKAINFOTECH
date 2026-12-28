@@ -43,7 +43,7 @@ export default async function Community({ params, searchParams }: { params: Prom
       <PageTitle title="Community" sub="Ask questions, introduce yourself and share your projects with everyone on this course. Be kind and helpful." />
       <Flash ok={sp.ok} error={sp.error} />
       <nav className="mb-6 flex gap-2 overflow-x-auto" aria-label="Community sections">{(Object.keys(TABS) as Kind[]).map((k) => (
-        <a key={k} href={`?tab=${k}`} aria-current={k === kind ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold ${k === kind ? "bg-navy text-white" : "text-slate-600 ring-1 ring-line hover:bg-mist"}`}>{TABS[k][0]}</a>))}</nav>
+        <a key={k} href={`?tab=${k}`} aria-current={k === kind ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold ${k === kind ? "bg-brand text-white" : "text-slate-600 ring-1 ring-line hover:bg-mist"}`}>{TABS[k][0]}</a>))}</nav>
       <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <section className="space-y-4">
           {posts?.length ? posts.map((p) => (

@@ -47,7 +47,7 @@ export default function ClassChat({ id, live }: { id: string; live: boolean }) {
             <div key={m.id} className={m.mine ? "text-right" : ""}>
               <p className="text-xs text-slate-500">{m.mine ? "You" : m.name}{m.badge ? <span className="pill ml-1 bg-sky-50 !py-0 text-navy">{m.badge}</span> : null} · {time(m.at)}
                 {chat.mod || m.mine ? <button type="button" onClick={() => remove(m.id)} className="ml-2 text-red-600 underline">Remove</button> : null}</p>
-              <p className={`mt-0.5 inline-block max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-3 py-1.5 text-left ${m.mine ? "bg-navy text-white" : "bg-white ring-1 ring-line"}`}>{m.body}</p>
+              <p className={`mt-0.5 inline-block max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-3 py-1.5 text-left ${m.mine ? "bg-brand text-white" : "bg-white ring-1 ring-line"}`}>{m.body}</p>
             </div>)) : <p className="muted">{chat.on ? "No messages yet. Ask a question or say hello." : "No messages in this class."}</p>}
         </div>
         {chat?.on ? <form onSubmit={send} className="mt-2 flex gap-2">

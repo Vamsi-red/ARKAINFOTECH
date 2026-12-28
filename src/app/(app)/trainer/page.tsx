@@ -46,7 +46,7 @@ export default async function TrainerHome() {
       <div className="grid gap-4 lg:grid-cols-2">{(batches ?? []).map((b) => {
         const n = (next ?? []).find((s) => s.batch_id === b.id), r = toReview(b.id);
         return (
-          <a key={b.id} href={`/trainer/batches/${b.id}`} className="card block transition hover:ring-2 hover:ring-navy/20">
+          <a key={b.id} href={`/trainer/batches/${b.id}`} className="card block transition hover:ring-2 hover:ring-brand/20">
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">{b.courses?.title}</p>
             <p className="mt-1 text-lg font-bold text-navy">{b.name}</p>
             <p className="muted text-sm">{dayLabel(b.starts_on)}{b.ends_on ? ` to ${dayLabel(b.ends_on)}` : ""}{b.schedule ? ` · ${b.schedule}` : ""} · {count(b.id)} student{count(b.id) === 1 ? "" : "s"}</p>

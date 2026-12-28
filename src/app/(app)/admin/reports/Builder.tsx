@@ -26,7 +26,7 @@ export default async function Builder({ sp }: { sp: Record<string, string | stri
       <section className="card">
         <nav className="flex flex-wrap gap-1.5" aria-label="Report on">{(Object.keys(SOURCES) as SourceKey[]).map((k) => (
           <a key={k} href={`/admin/reports?tab=builder&src=${k}${spec.from ? `&from=${spec.from}` : ""}${spec.to ? `&to=${spec.to}` : ""}`} aria-current={k === spec.source ? "page" : undefined}
-            className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${k === spec.source ? "bg-navy text-white ring-navy" : "text-slate-600 ring-line hover:bg-mist"}`}>{SOURCES[k].label}</a>))}</nav>
+            className={`rounded-full px-3 py-1.5 text-sm font-semibold ring-1 ${k === spec.source ? "bg-brand text-white ring-brand" : "text-slate-600 ring-line hover:bg-mist"}`}>{SOURCES[k].label}</a>))}</nav>
         <form action="/admin/reports" className="mt-4 space-y-4">
           <input type="hidden" name="tab" value="builder" /><input type="hidden" name="src" value={spec.source} />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

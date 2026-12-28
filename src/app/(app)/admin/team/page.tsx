@@ -83,7 +83,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ o
       <form id="assign" action={saveAssignment} className="card scroll-mt-6 space-y-4">
         <div><h2 className="font-bold text-navy">Auto-assign new leads</h2><p className="muted text-sm">Applies to new enquiries, brochure downloads, checkout visits and CSV imports. Existing leads aren&apos;t changed.</p></div>
         <div className="grid gap-2 sm:grid-cols-3">{([["off", "Off", "Leads arrive unassigned; anyone can pick them up."], ["balanced", "Share evenly", "Each new lead goes to whoever has the fewest open leads."], ["by_course", "By course", "Pick a person per course; others are shared evenly."]] as const).map(([k, t, d]) => (
-          <label key={k} className="flex cursor-pointer gap-2 rounded-xl p-3 ring-1 ring-line has-[:checked]:bg-mist has-[:checked]:ring-navy"><input type="radio" name="mode" value={k} defaultChecked={assign.mode === k} className="mt-1" /><span><b className="text-navy">{t}</b><span className="block text-xs text-slate-500">{d}</span></span></label>
+          <label key={k} className="flex cursor-pointer gap-2 rounded-xl p-3 ring-1 ring-line has-[:checked]:bg-mist has-[:checked]:ring-brand"><input type="radio" name="mode" value={k} defaultChecked={assign.mode === k} className="mt-1" /><span><b className="text-navy">{t}</b><span className="block text-xs text-slate-500">{d}</span></span></label>
         ))}</div>
         <fieldset><legend className="label">Who receives leads</legend>
           {receivers.length ? <div className="flex flex-wrap gap-3">{receivers.map((r) => (

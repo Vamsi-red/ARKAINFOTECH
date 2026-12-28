@@ -25,7 +25,7 @@ export default async function Revise({ params, searchParams }: { params: Promise
   const here = `/portal/courses/${slug}/revise`, points = sp.tab === "points";
   const tabs = (
     <nav className="mb-5 flex gap-2 text-sm" aria-label="Revision">{[["Flashcards", here, !points], ["Key points", `${here}?tab=points`, points]].map(([l, h, on]) => (
-      <a key={l as string} href={h as string} aria-current={on ? "page" : undefined} className={`rounded-full px-4 py-1.5 font-semibold ${on ? "bg-navy text-white" : "bg-white text-navy ring-1 ring-line"}`}>{l}</a>))}</nav>);
+      <a key={l as string} href={h as string} aria-current={on ? "page" : undefined} className={`rounded-full px-4 py-1.5 font-semibold ${on ? "bg-brand text-white" : "bg-white text-navy ring-1 ring-line"}`}>{l}</a>))}</nav>);
   const head = <PageTitle title={`Revise: ${course.title}`} sub={<a className="underline" href={`/portal/courses/${slug}`}>← Back to the course</a>} />;
 
   if (points) {

@@ -38,13 +38,13 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<{
       <section className="card mb-6">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-navy">Open positions ({roles.length})</h2><Link href="/hr/jobs" className="text-sm text-brand-600 underline">Edit job postings</Link></div>
         {roles.length ? <ul className="mt-2 flex flex-wrap gap-2 text-sm">{roles.map((r) => (
-          <li key={r}><Link href={`/hr/hiring?stage=open&q=${encodeURIComponent(r)}`} className="pill bg-mist text-navy hover:bg-navy hover:text-white">{r} · {active(r)} in progress{jobs.some((j) => j.title === r) ? "" : " · org chart"}</Link></li>))}</ul>
+          <li key={r}><Link href={`/hr/hiring?stage=open&q=${encodeURIComponent(r)}`} className="pill bg-mist text-navy hover:bg-brand hover:text-white">{r} · {active(r)} in progress{jobs.some((j) => j.title === r) ? "" : " · org chart"}</Link></li>))}</ul>
           : <p className="muted mt-1 text-sm">No open roles. Post one under Job postings (it shows on the website&apos;s Careers page), or add a vacant position on the org chart.</p>}
       </section>
 
       <nav className="mb-3 flex flex-wrap gap-1" aria-label="Stages">{tabs.map(([k, l, n]) => (
         <Link key={k} href={`/hr/hiring?stage=${k}${q ? `&q=${encodeURIComponent(q)}` : ""}`} aria-current={filter === k ? "page" : undefined}
-          className={`rounded-full px-3 py-1.5 text-sm font-semibold ${filter === k ? "bg-navy text-white" : "bg-mist text-slate-600 hover:text-navy"}`}>{l} <span className="opacity-70">{n}</span></Link>))}</nav>
+          className={`rounded-full px-3 py-1.5 text-sm font-semibold ${filter === k ? "bg-brand text-white" : "bg-mist text-slate-600 hover:text-navy"}`}>{l} <span className="opacity-70">{n}</span></Link>))}</nav>
       <form className="mb-3 flex gap-2"><input type="hidden" name="stage" value={filter} /><input className="input !h-10 max-w-sm" name="q" defaultValue={sp.q ?? ""} placeholder="Search name, role, phone or email" aria-label="Search" /><button className="btn-ghost !h-10">Search</button></form>
       <div className="card mb-8 overflow-x-auto p-0">
         {shown.length ? <table className="table"><thead><tr><th>Candidate</th><th>Role</th><th>Stage</th><th>Interview</th><th>Source</th><th>Added</th></tr></thead>

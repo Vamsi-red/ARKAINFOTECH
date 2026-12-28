@@ -65,7 +65,7 @@ export default function LeadBoard({ leads, base }: { leads: BoardLead[]; base: s
         })}
       </div>
       {closing ? (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-navy/40 p-4" role="dialog" aria-modal="true" aria-label="Why was this lead lost?" onClick={(e) => { if (e.target === e.currentTarget) setClosing(null); }}>
+        <div className="fixed inset-0 z-40 grid place-items-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label="Why was this lead lost?" onClick={(e) => { if (e.target === e.currentTarget) setClosing(null); }}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
             <p className="font-bold text-navy">Why didn&apos;t {closing.name} join?</p>
             <p className="muted mb-3 text-sm">This feeds the “why leads were lost” report.</p>

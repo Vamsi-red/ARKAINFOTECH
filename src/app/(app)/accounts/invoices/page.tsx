@@ -55,7 +55,7 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
           <p className="muted text-xs">Numbered ARKA/YY-YY/0001 from 1 in each financial year. A made invoice can&apos;t be edited: cancel it (the number stays used) and make a new one.</p>
         </form>
       </details>
-      <nav className="mb-4 flex flex-wrap gap-2 text-sm">{TABS.map(([k, l]) => <a key={k} href={k ? `?tab=${k}` : "?"} className={`rounded-full px-3 py-1.5 font-semibold ${k === tab ? "bg-navy text-white" : "bg-white text-navy ring-1 ring-line"}`}>{l} ({k ? all.filter((i) => i.status === k).length : all.length})</a>)}</nav>
+      <nav className="mb-4 flex flex-wrap gap-2 text-sm">{TABS.map(([k, l]) => <a key={k} href={k ? `?tab=${k}` : "?"} className={`rounded-full px-3 py-1.5 font-semibold ${k === tab ? "bg-brand text-white" : "bg-white text-navy ring-1 ring-line"}`}>{l} ({k ? all.filter((i) => i.status === k).length : all.length})</a>)}</nav>
       <section className="card overflow-x-auto p-0">
         {list.length ? <table className="table"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th className="text-right">Total</th><th>Status</th></tr></thead>
           <tbody>{list.map((i) => { const s = INVOICE_STATUS[i.status]; const due = i.status === "issued" && i.due_date; return (

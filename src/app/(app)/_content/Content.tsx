@@ -37,7 +37,7 @@ export async function Content({ searchParams, base, only, page }: { searchParams
     <>
       <PageTitle title={page?.title ?? "Website content"} sub={page?.sub ?? "Edit text across the public website. Changes go live as soon as you save."} />
       <Flash ok={sp.ok} error={sp.error} />
-      <nav className="card mb-6 flex flex-wrap gap-2" aria-label="Sections">{SECTIONS.map((d) => <a key={d.key} href={`#${d.key}`} className="pill bg-mist text-navy hover:bg-navy hover:text-white">{d.label}</a>)}</nav>
+      <nav className="card mb-6 flex flex-wrap gap-2" aria-label="Sections">{SECTIONS.map((d) => <a key={d.key} href={`#${d.key}`} className="pill bg-mist text-navy hover:bg-brand hover:text-white">{d.label}</a>)}</nav>
       <div className="space-y-6">
         {SECTIONS.map((d) => {
           const v = value(d.key);

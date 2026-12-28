@@ -45,7 +45,7 @@ export default async function OpsReports({ searchParams }: { searchParams: Promi
     <>
       <PageTitle title="Reports" sub="Purchases and the issue desk, month by month.">
         <nav className="flex rounded-lg bg-white p-1 ring-1 ring-line" aria-label="Period">{RANGES.map(([k, t]) => (
-          <a key={k} href={`?m=${k}`} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${Number(k) === m ? "bg-navy text-white" : "text-slate-600"}`}>{t}</a>))}</nav>
+          <a key={k} href={`?m=${k}`} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${Number(k) === m ? "bg-brand text-white" : "text-slate-600"}`}>{t}</a>))}</nav>
       </PageTitle>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Purchase requests" value={buys.length} hint={`${buys.filter((p) => p.status === "approved").length} approved · ${buys.filter((p) => p.status === "rejected").length} turned down`} />

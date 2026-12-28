@@ -27,7 +27,7 @@ export default async function Openings({ searchParams }: { searchParams: Promise
         : <p className="card mb-6 text-sm">Add the company first, under <Link className="text-brand-600 underline" href="/placement-cell/companies">Companies</Link>.</p>}
       <nav className="mb-3 flex gap-1 border-b border-line" aria-label="Openings">{[["", "Open"], ["closed", "Closed"]].map(([k, l]) => (
         <a key={k} href={`/placement-cell/openings${k ? `?tab=${k}` : ""}`} aria-current={(k === "closed") === closed ? "page" : undefined}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${(k === "closed") === closed ? "border-navy text-navy" : "border-transparent text-slate-500 hover:text-navy"}`}>{l}</a>))}</nav>
+          className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${(k === "closed") === closed ? "border-brand text-brand-600" : "border-transparent text-slate-500 hover:text-navy"}`}>{l}</a>))}</nav>
       <section className="card overflow-x-auto p-0">
         <table className="table"><thead><tr><th>Role</th><th>Type · package</th><th>For</th><th>Apply by</th><th>Applied</th><th>Interviewing</th><th>Placed</th></tr></thead>
           <tbody>{all.map((o) => { const a = o.placement_applications, n = (s: string) => a.filter((x) => x.status === s).length; return (

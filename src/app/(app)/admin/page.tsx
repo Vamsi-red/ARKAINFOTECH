@@ -149,7 +149,7 @@ export default async function AdminHome() {
       <div className="mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{depts.map((d) => {
         const people = staff.filter((p) => p.department_id === d.id), lead = staff.find((p) => p.id === d.head_id), c = deptCard[d.name];
         return (
-          <a key={d.id} href={c?.href ?? "/admin/org"} className="card block hover:ring-2 hover:ring-navy/20">
+          <a key={d.id} href={c?.href ?? "/admin/org"} className="card block hover:ring-2 hover:ring-brand/20">
             <div className="flex items-baseline justify-between gap-2"><h3 className="font-bold text-navy">{d.name}</h3><span className="text-xs text-slate-500">{plural(people.length, "person", "people")}</span></div>
             <p className="text-xs text-slate-500">{lead ? `Head: ${nm(lead)}` : "No head set"}</p>
             {c ? <ul className="mt-3 space-y-1 text-sm text-slate-700">{c.lines.map((l) => <li key={l}>{l}</li>)}</ul> : null}

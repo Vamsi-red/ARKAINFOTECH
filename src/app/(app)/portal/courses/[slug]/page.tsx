@@ -130,7 +130,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
           </section>
           <section className="card">
             <h2 className="mb-3 text-lg font-bold text-navy">Your progress</h2>
-            <div className="mb-2 h-3 rounded-full bg-mist"><div className="h-3 rounded-full bg-navy" style={{ width: `${prog.completion}%` }} /></div>
+            <div className="mb-2 h-3 rounded-full bg-mist"><div className="h-3 rounded-full bg-brand" style={{ width: `${prog.completion}%` }} /></div>
             <p className="mb-4 text-sm text-slate-600">{prog.completion}% complete</p>
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-lg bg-mist p-3"><dt className="text-slate-500">Attendance</dt><dd className="text-xl font-bold text-navy">{prog.attendance === null ? "-" : `${prog.attendance}%`}</dd><dd className="text-xs text-slate-500">{prog.attended}/{prog.taken} classes</dd></div>

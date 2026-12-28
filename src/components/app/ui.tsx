@@ -14,14 +14,14 @@ const TONES: Record<string, string> = {
 export const Status = ({ s, label }: { s: string; label?: string }) => <span className={`pill ${TONES[s] ?? "bg-slate-100 text-slate-600"}`}>{label ?? (s === "created" ? "pending" : s)}</span>;
 
 export const PageTitle = ({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) => (
-  <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <div><h1 className="h1">{title}</h1>{sub ? <p className="mt-1.5 text-[15px] text-slate-500">{sub}</p> : null}</div>
-    {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
+  <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <div><h1 className="h1">{title}</h1>{sub ? <p className="mt-0.5 text-slate-500">{sub}</p> : null}</div>
+    {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
   </div>
 );
 
 export const Stat = ({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) => (
-  <div className="card !p-4 sm:!px-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-[26px] font-semibold leading-tight tracking-tight text-slate-900">{value}</p>{hint ? <p className="mt-1.5 text-[13px] text-slate-500">{hint}</p> : null}</div>
+  <div className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-white px-3.5 py-3 ring-1 ring-line"><p className="text-[12.5px] font-medium text-slate-500">{label}</p><p className="truncate text-lg font-semibold tracking-[-0.02em] text-slate-900 sm:text-[21px]">{value}</p>{hint ? <p className="text-xs text-slate-500">{hint}</p> : null}</div>
 );
 
 // What kind of material a course resource is, as a small label before its title.
@@ -30,8 +30,8 @@ export const KindTag = ({ kind }: { kind: string }) => <span className="mr-1.5 r
 export const Empty = ({ children }: { children: ReactNode }) => <div className="card text-center text-sm text-slate-500">{children}</div>;
 
 export const Flash = ({ ok, error }: { ok?: string; error?: string }) =>
-  ok ? <p role="status" className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{ok}</p>
-  : error ? <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null;
+  ok ? <p role="status" className="toast">{ok}</p>
+  : error ? <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">{error}</p> : null;
 
 // Download buttons for an export route: the CSV, and the same rows as an Excel workbook (?format=xlsx).
 export function Downloads({ href, label = "CSV", className = "btn-ghost" }: { href: string; label?: string; className?: string }) {

@@ -60,7 +60,7 @@ export default async function TakeTest({ params, searchParams }: { params: Promi
             <legend className="sr-only">Question {i + 1}</legend>
             <div className="flex justify-between gap-3"><p className="whitespace-pre-line font-semibold text-navy">{i + 1}. {q.prompt}</p><span className="shrink-0 text-xs text-slate-500">{q.marks} mark{q.marks === 1 ? "" : "s"}</span></div>
             <div className="mt-3 space-y-2">{q.options.map((o, j) => (
-              <label key={j} className="flex cursor-pointer items-start gap-3 rounded-lg p-2 text-sm ring-1 ring-line has-[:checked]:bg-mist has-[:checked]:ring-navy">
+              <label key={j} className="flex cursor-pointer items-start gap-3 rounded-lg p-2 text-sm ring-1 ring-line has-[:checked]:bg-mist has-[:checked]:ring-brand">
                 <input type="radio" name={`q_${q.id}`} value={j} className="mt-0.5" /><span>{o}</span></label>))}</div>
           </fieldset>))}
         <Confirm message="Submit your answers? You can't change them after this." className="btn">Submit answers</Confirm>

@@ -17,7 +17,7 @@ export default async function TrainerReports({ searchParams }: { searchParams: P
     <>
       <PageTitle title="Reports" sub="Your batches: how students are doing, and your classes.">
         <nav className="flex rounded-lg bg-white p-1 ring-1 ring-line" aria-label="Period">{RANGES.map(([k, t]) => (
-          <a key={k} href={`?d=${k}`} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${k === d ? "bg-navy text-white" : "text-slate-600"}`}>{t}</a>))}</nav>
+          <a key={k} href={`?d=${k}`} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${k === d ? "bg-brand text-white" : "text-slate-600"}`}>{t}</a>))}</nav>
       </PageTitle>
       <Academics sb={await createClient()} from={from} trainer={user.id} />
     </>

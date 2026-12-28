@@ -65,7 +65,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"}`} sub="Your learning at a glance." />
       <Flash ok={sp.welcome ? "Your account is ready. Pick a course to get started." : sp.ok} />
       {next ? (
-        <a href={nextCourse ? `/portal/courses/${nextCourse.slug}` : "/portal/courses"} className="card mb-6 flex flex-wrap items-center justify-between gap-3 bg-navy text-white">
+        <a href={nextCourse ? `/portal/courses/${nextCourse.slug}` : "/portal/courses"} className="card mb-6 flex flex-wrap items-center justify-between gap-3 bg-brand text-white">
           <div><p className="text-xs font-semibold uppercase tracking-wide text-white/70">Next class</p>
             <p className="text-lg font-bold">{new Date(next.starts_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</p>
             <p className="text-sm text-white/80">{nextCourse?.title}{next.title ? ` · ${next.title}` : ""} · {next.minutes} min</p></div>

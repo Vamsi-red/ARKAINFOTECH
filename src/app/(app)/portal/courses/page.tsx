@@ -29,7 +29,7 @@ export default async function MyCourses() {
               <p className="mt-1 font-semibold text-navy">{e.courses.title}</p><p className="muted mt-1">Enrolled {day(e.created_at)} · {e.source === "manual" ? "Added by Arka" : "Purchased online"}</p>
               {(() => { const p = prog.get(e.id); return p && !e.completed_at ? (
                 <div className="mt-3">
-                  <div className="h-2 rounded-full bg-mist" role="progressbar" aria-valuenow={p.completion} aria-valuemin={0} aria-valuemax={100} aria-label="Course progress"><div className="h-2 rounded-full bg-navy" style={{ width: `${p.completion}%` }} /></div>
+                  <div className="h-2 rounded-full bg-mist" role="progressbar" aria-valuenow={p.completion} aria-valuemin={0} aria-valuemax={100} aria-label="Course progress"><div className="h-2 rounded-full bg-brand" style={{ width: `${p.completion}%` }} /></div>
                   <p className="mt-1 text-xs text-slate-600">{p.completion}% complete · attendance {p.attendance === null ? "-" : `${p.attendance}%`} · assignments {p.approved}/{p.total}</p>
                 </div>) : null; })()}
               {e.completed_at ? <p className="pill mt-3 bg-emerald-50 text-emerald-700">Completed: open for your certificate</p> : null}

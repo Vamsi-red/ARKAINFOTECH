@@ -52,7 +52,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
     <details className="mt-1.5 text-sm" open={!r && id === rateable[0]}><summary className="cursor-pointer text-slate-500">{r ? <>You rated this class <b className="text-navy">{r.rating}/5</b> · Change</> : "How was this class? Rate it"}</summary>
       <form action={rateClass} className="mt-2 space-y-2">{sid(id)}
         <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Rating, 1 (poor) to 5 (excellent)">{[1, 2, 3, 4, 5].map((n) => (
-          <label key={n} className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg font-semibold ring-1 ring-line has-[:checked]:bg-navy has-[:checked]:text-white"><input type="radio" name="rating" value={n} required defaultChecked={r?.rating === n} className="sr-only" />{n}</label>))}
+          <label key={n} className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg font-semibold ring-1 ring-line has-[:checked]:bg-brand has-[:checked]:text-white"><input type="radio" name="rating" value={n} required defaultChecked={r?.rating === n} className="sr-only" />{n}</label>))}
           <span className="muted ml-1 text-xs">1 poor · 5 excellent</span></div>
         <input className="input !py-1.5" name="comment" maxLength={1000} defaultValue={r?.comment ?? ""} placeholder="What went well, or what could be better? (optional)" aria-label="Comment" />
         <p className="muted text-xs">Your trainer sees the average and comments, not your name.</p>

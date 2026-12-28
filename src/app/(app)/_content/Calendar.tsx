@@ -54,7 +54,7 @@ export async function Calendar({ searchParams, base }: { searchParams: Promise<{
           {fill.length ? <ul className="space-y-3 text-sm">{fill.map((b) => (
             <li key={b.id}><a href={batchLink(b.id)} className="font-semibold text-navy hover:underline">{b.courses?.title} · {b.name}</a>
               <p className="text-xs text-slate-500">starts in {daysTo(b.starts_on)} day{daysTo(b.starts_on) === 1 ? "" : "s"} ({dayLabel(b.starts_on)}){b.published ? "" : " · hidden"}</p>
-              {b.seats ? <><div className="mt-1 h-2 rounded-full bg-mist"><div className={`h-2 rounded-full ${b.taken / b.seats >= 0.8 ? "bg-emerald-600" : b.taken / b.seats < 0.3 && daysTo(b.starts_on) < 14 ? "bg-red-500" : "bg-navy"}`} style={{ width: `${Math.min(100, (b.taken / b.seats) * 100)}%` }} /></div>
+              {b.seats ? <><div className="mt-1 h-2 rounded-full bg-mist"><div className={`h-2 rounded-full ${b.taken / b.seats >= 0.8 ? "bg-emerald-600" : b.taken / b.seats < 0.3 && daysTo(b.starts_on) < 14 ? "bg-red-500" : "bg-brand"}`} style={{ width: `${Math.min(100, (b.taken / b.seats) * 100)}%` }} /></div>
                 <p className="text-xs text-slate-600">{b.taken}/{b.seats} seats filled{b.taken / b.seats < 0.3 && daysTo(b.starts_on) < 14 ? " · low: push marketing or merge" : ""}</p></> : <p className="text-xs text-slate-600">{b.taken} enrolled · no seat limit</p>}</li>
           ))}</ul> : <p className="muted text-sm">No upcoming batches.</p>}</section>
       </div>

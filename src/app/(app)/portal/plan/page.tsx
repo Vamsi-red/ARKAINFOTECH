@@ -11,7 +11,7 @@ import { setTarget } from "@/app/actions/student";
 export const metadata: Metadata = { title: "My plan" };
 type Kind = "class" | "test" | "task" | "mock" | "fee" | "access" | "goal";
 type Ev = { day: string; kind: Kind; text: string; href?: string };
-const KIND: Record<Kind, [string, string]> = { class: ["Class", "bg-sky-500"], test: ["Test due", "bg-violet-500"], task: ["Assignment due", "bg-amber-500"], mock: ["Mock interview", "bg-indigo-500"], fee: ["Fee due", "bg-rose-500"], access: ["Access ends", "bg-slate-400"], goal: ["Your goal", "bg-navy"] };
+const KIND: Record<Kind, [string, string]> = { class: ["Class", "bg-sky-500"], test: ["Test due", "bg-violet-500"], task: ["Assignment due", "bg-amber-500"], mock: ["Mock interview", "bg-indigo-500"], fee: ["Fee due", "bg-rose-500"], access: ["Access ends", "bg-slate-400"], goal: ["Your goal", "bg-brand"] };
 const Dot = ({ k }: { k: Kind }) => <span aria-hidden="true" className={`inline-block size-2 shrink-0 rounded-full ${KIND[k][1]}`} />;
 
 // The student's plan: for each course, a target finish date and the lessons to watch this week to get there,

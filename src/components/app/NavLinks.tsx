@@ -3,15 +3,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-// A plain string in `nav` is a group heading (shown on wide screens; phones get one scrolling row of links).
-// Links before the first heading sit under "Overview" ("Menu" when the list has no headings at all).
+// A plain string in `nav` is a group heading. Links before the first heading sit under "Overview" ("Menu" when the list has no headings at all).
 export type Nav = ([string, string] | string)[];
 
 // the most specific item that contains this page (so /trainer/batches/x highlights "My batches" at /trainer)
 const currentOf = (nav: Nav, path: string) =>
   nav.flatMap((x) => (typeof x === "string" ? [] : [x[0]])).filter((h) => path === h || path.startsWith(h + "/")).sort((a, b) => b.length - a.length)[0];
 
-// Heading icons (24px stroke paths); anything not listed gets a dot.
+// Heading icons (24px outlines, 1.8px line); anything not listed gets a dot.
 const ICONS: Record<string, string> = {
   Overview: "M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9",
   Menu: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
@@ -23,29 +22,53 @@ const ICONS: Record<string, string> = {
   People: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 20v-1a5 5 0 0 1 10 0v1M16 11a3 3 0 1 0 0-6M21 20v-1a5 5 0 0 0-4-4.9",
   Insights: "M4 20V10M10 20V4M16 20v-7M22 20H2",
 };
-const Icon = ({ d }: { d?: string }) => d
-  ? <svg viewBox="0 0 24 24" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-  : <span className="mx-1.5 size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />;
+const Line = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
 export default function NavLinks({ nav }: { nav: Nav }) {
   const path = usePathname(), current = currentOf(nav, path);
-  const items: Nav = typeof nav[0] === "string" ? nav : [nav.some((x) => typeof x === "string") ? "Overview" : "Menu", ...nav];
-  // the group holding the current page gets a blue heading
-  let group = "", currentGroup = "";
-  for (const x of items) { if (typeof x === "string") group = x; else if (x[0] === current) currentGroup = group; }
+  const groups: { title: string; links: [string, string][] }[] = [];
+  for (const x of nav) {
+    if (typeof x === "string") groups.push({ title: x, links: [] });
+    else (groups.at(-1) ?? groups[groups.push({ title: nav.some((y) => typeof y === "string") ? "Overview" : "Menu", links: [] }) - 1]).links.push(x);
+  }
   const on = useRef<HTMLAnchorElement>(null);
-  // phones: the menu is one scrolling row, so bring the current item into view
-  useEffect(() => { on.current?.scrollIntoView({ block: "nearest", inline: "center" }); }, [current]);
+  // a long menu scrolls: keep the current page in view
+  useEffect(() => { on.current?.scrollIntoView({ block: "nearest" }); }, [current]);
   return (
-    <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:gap-0.5 lg:pb-0" aria-label="Section navigation">
-      {items.map((x) => typeof x === "string"
-        ? <p key={x} className={`hidden items-center gap-2.5 px-3 pt-5 pb-2 text-xs font-semibold uppercase tracking-[.12em] first:pt-2 lg:flex ${x === currentGroup ? "text-brand-600" : "text-slate-500"}`}><Icon d={ICONS[x]} />{x}</p>
-        : <Link key={x[0]} href={x[0]} ref={x[0] === current ? on : undefined} aria-current={x[0] === current ? "page" : undefined}
-            className={`flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-sm transition lg:rounded-l-none lg:border-l-[3px] lg:text-[15px] ${x[0] === current ? "bg-blue-50 font-semibold text-brand-600 lg:border-brand-600" : "text-slate-700 hover:bg-slate-50 hover:text-navy lg:border-transparent"}`}>
-            <svg viewBox="0 0 24 24" className="hidden size-3.5 shrink-0 text-slate-400 lg:block" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-            {x[1]}</Link>)}
+    <nav className="nav" aria-label="Section navigation">
+      {groups.map((g) => (
+        <div key={g.title} className="nav-g">
+          <p className={`nav-gt${g.links.some((l) => l[0] === current) ? " on" : ""}`}>{ICONS[g.title] ? <Line d={ICONS[g.title]} /> : <i className="mx-[5px] size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />}<span>{g.title}</span></p>
+          <div className="sub"><span className="fly-t">{g.title}</span>
+            {g.links.map(([href, label]) => (
+              <Link key={href} href={href} ref={href === current ? on : undefined} aria-current={href === current ? "page" : undefined} className={href === current ? "on" : undefined}>
+                <Line d="M9 6l6 6-6 6" /><span>{label}</span></Link>))}
+          </div>
+        </div>
+      ))}
     </nav>
   );
+}
+
+// Top-bar menu button: closes the side menu to icons on wide screens (remembered on this device), slides it in on phones.
+// The phone menu closes on a page change, on Escape and on a tap on the shade.
+export function MenuButton() {
+  const path = usePathname();
+  const app = () => document.querySelector(".app");
+  useEffect(() => { if (localStorage.getItem("side") === "closed" && innerWidth > 860) app()?.classList.add("collapsed"); }, []);
+  useEffect(() => { app()?.classList.remove("open"); }, [path]);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") app()?.classList.remove("open"); };
+    addEventListener("keydown", esc); return () => removeEventListener("keydown", esc);
+  }, []);
+  const toggle = () => {
+    if (innerWidth <= 860) { app()?.classList.toggle("open"); return; }
+    localStorage.setItem("side", app()?.classList.toggle("collapsed") ? "closed" : "open");
+  };
+  return <>
+    <button type="button" className="icon-btn" onClick={toggle} aria-label="Open or close the menu"><Line d="M4 7h16M4 12h16M4 17h16" /></button>
+    <div className="shade" onClick={() => app()?.classList.remove("open")} aria-hidden="true" />
+  </>;
 }
 
 // "Area / Page" above the page title, from the same menu.
@@ -54,7 +77,7 @@ export function Crumb({ area, nav }: { area: string; nav: Nav }) {
   const label = nav.find((x): x is [string, string] => typeof x !== "string" && x[0] === current)?.[1];
   const home = nav.find((x): x is [string, string] => typeof x !== "string")?.[0];
   return (
-    <p className="mb-2 text-sm text-slate-500">
+    <p className="mb-1.5 text-[12.5px] text-slate-500">
       {home && label && current !== home ? <><Link href={home} className="hover:text-navy">{area}</Link> / <span>{label}</span></> : <span>{area}{label ? ` / ${label}` : ""}</span>}
     </p>
   );

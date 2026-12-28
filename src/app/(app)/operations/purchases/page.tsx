@@ -31,7 +31,7 @@ export default async function Purchases({ searchParams }: { searchParams: Promis
     <>
       <PageTitle title="Purchases" sub="What the team asks to buy. Approve it and Accounts buys it and records the expense; turn it down with a note." />
       <Flash ok={sp.ok} error={sp.error} />
-      <nav className="mb-4 flex flex-wrap gap-2 text-sm">{TABS.map(([k, l]) => <a key={k} href={k === "requested" ? "?" : `?tab=${k}`} className={`rounded-full px-3 py-1.5 font-semibold ${k === tab ? "bg-navy text-white" : "bg-white text-navy ring-1 ring-line"}`}>{l} ({all.filter((p) => state(p) === k).length})</a>)}</nav>
+      <nav className="mb-4 flex flex-wrap gap-2 text-sm">{TABS.map(([k, l]) => <a key={k} href={k === "requested" ? "?" : `?tab=${k}`} className={`rounded-full px-3 py-1.5 font-semibold ${k === tab ? "bg-brand text-white" : "bg-white text-navy ring-1 ring-line"}`}>{l} ({all.filter((p) => state(p) === k).length})</a>)}</nav>
       {list.length ? <>
         <p className="muted mb-3 text-sm">{list.length} request{list.length === 1 ? "" : "s"} · about {paise(sum)} in all</p>
         <div className="space-y-3">{list.map((p) => { const s = PURCHASE_STATE[purchaseState(p)], q = p.quote_path ? signed.find((x) => x.path === p.quote_path)?.signedUrl : null; return (

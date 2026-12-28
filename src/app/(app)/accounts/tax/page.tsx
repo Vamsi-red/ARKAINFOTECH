@@ -19,7 +19,7 @@ export default async function Tax({ searchParams }: { searchParams: Promise<{ fy
   return (
     <>
       <PageTitle title="Tax records" sub={`${fyLabel(fy)}: GST on fees and invoices, GST on what we bought, and what payroll held back. For your accountant's returns; it files nothing.`}>
-        <div className="flex flex-wrap items-center gap-2">{[current, current - 1, current - 2].map((y) => <a key={y} href={`?fy=${y}`} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${y === fy ? "bg-navy text-white" : "bg-white text-navy ring-1 ring-line"}`}>{fyLabel(y)}</a>)}
+        <div className="flex flex-wrap items-center gap-2">{[current, current - 1, current - 2].map((y) => <a key={y} href={`?fy=${y}`} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${y === fy ? "bg-brand text-white" : "bg-white text-navy ring-1 ring-line"}`}>{fyLabel(y)}</a>)}
           <Downloads href={`/accounts/export?kind=tax&fy=${fy}`} /></div>
       </PageTitle>
       {!acc.gstin ? <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">No GSTIN is set on the Accounts dashboard, so receipts and invoices carry no GST.</p> : null}

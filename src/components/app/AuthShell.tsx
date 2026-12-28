@@ -14,7 +14,7 @@ export default function AuthShell({ title, sub, children, foot }: { title: strin
       <div className="flex flex-col justify-center px-6 py-12 sm:px-12">
         <div className="mx-auto w-full max-w-sm">
           <a href="/" className="mb-10 flex items-center gap-2" aria-label="Arka Infotech home">
-            <img src="/assets/arka-logo.png" alt="ARKA" className="h-7 w-auto" /><span className="font-bold text-navy">Infotech</span></a>
+            <img src="/assets/arka-logo.png" alt="Arka Infotech" className="h-6 w-auto" /></a>
           <h1 className="h1">{title}</h1>
           {sub ? <p className="muted mt-2 mb-8">{sub}</p> : <div className="mb-8" />}
           {children}

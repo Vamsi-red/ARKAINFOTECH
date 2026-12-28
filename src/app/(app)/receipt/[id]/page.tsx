@@ -40,7 +40,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
       <div className="mb-4 flex justify-between print:hidden"><BackButton /><PrintButton /></div>
       <article className="card p-8 print:shadow-none print:ring-0">
         <header className="flex items-start justify-between border-b border-line pb-6">
-          <div><img src="/assets/arka-logo.png" alt="ARKA" className="h-8 w-auto" /><p className="mt-2 text-sm font-semibold">{brand.legal_name}</p>
+          <div><img src="/assets/arka-logo.png" alt="Arka Infotech" className="h-6 w-auto" /><p className="mt-2 text-sm font-semibold">{brand.legal_name}</p>
             <p className="text-xs text-slate-500">{contact.email} · {contact.phone} · {contact.location}</p>{acc.gstin ? <p className="text-xs font-semibold text-slate-600">GSTIN {acc.gstin}{state ? ` · ${state}` : ""}</p> : null}</div>
           <div className="text-right"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{invoice ? "Tax invoice & receipt" : "Payment receipt"}</p>
             <p className="text-lg font-bold text-navy">ARKA-{p.receipt_no}</p><p className="text-sm text-slate-500">{date}</p></div>

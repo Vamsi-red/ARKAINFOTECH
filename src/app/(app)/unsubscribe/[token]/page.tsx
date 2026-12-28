@@ -13,7 +13,7 @@ export default async function Unsubscribe({ params, searchParams }: { params: Pr
   const done = (await searchParams).done;
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center">
-      <img src="/assets/arka-logo.png" alt="ARKA" className="mx-auto mb-8 h-8 w-auto" />
+      <img src="/assets/arka-logo.png" alt="Arka Infotech" className="mx-auto mb-8 h-8 w-auto" />
       {done ? <div className="card"><h1 className="h1">You&apos;re unsubscribed</h1><p className="muted mt-2">{email} won&apos;t get Arka updates any more. You&apos;ll still get receipts and messages about courses you&apos;re enrolled in.</p></div>
         : <form action={unsubscribe} className="card space-y-4"><input type="hidden" name="token" value={token} /><h1 className="h1">Unsubscribe?</h1><p className="muted">Stop Arka Infotech updates to {email}.</p><button className="btn w-full">Unsubscribe</button></form>}
     </div>

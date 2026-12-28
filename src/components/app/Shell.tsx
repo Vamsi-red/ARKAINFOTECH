@@ -11,7 +11,7 @@ export default function Shell({ area, nav, name, children, search, bell, theme }
       <aside className="border-b border-line bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between gap-3 px-5 py-4">
           <a href="/" className="flex min-w-0 items-center gap-2 lg:flex-col lg:items-start lg:gap-1.5" aria-label="Arka Infotech website">
-            <img src="/assets/arka-logo.png" alt="ARKA" className="h-6 w-auto" /><span className="text-sm font-bold text-navy">{area}</span></a>
+            <img src="/assets/arka-logo.png" alt="Arka Infotech" className="h-4 w-auto lg:h-5" /><span className="text-sm font-bold text-navy">{area}</span></a>
           <div className="flex items-center gap-3">{bell ? <Suspense><Bell href={bell} /></Suspense> : null}
             <form action="/auth/signout" method="post" className="lg:hidden"><button className="whitespace-nowrap text-sm font-semibold text-slate-500" data-track="logout">Sign out</button></form></div>
         </div>

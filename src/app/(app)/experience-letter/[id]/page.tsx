@@ -25,7 +25,7 @@ export default async function Letter({ params }: { params: Promise<{ id: string 
       <div className="mb-4 flex justify-between print:hidden"><BackButton /><PrintButton /></div>
       <article className="card space-y-5 p-10 text-[15px] leading-relaxed print:shadow-none print:ring-0">
         <header className="flex items-start justify-between border-b border-line pb-5">
-          <div><img src="/assets/arka-logo.png" alt="ARKA" className="h-8 w-auto" /><p className="mt-2 text-sm font-semibold">{brand.legal_name}</p>
+          <div><img src="/assets/arka-logo.png" alt="Arka Infotech" className="h-6 w-auto" /><p className="mt-2 text-sm font-semibold">{brand.legal_name}</p>
             <p className="text-xs text-slate-500">{[contact.email, contact.phone, contact.location].filter(Boolean).join(" · ")}</p></div>
           <p className="text-sm text-slate-600">{long(todayIST())}</p>
         </header>

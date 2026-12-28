@@ -41,7 +41,7 @@ export default async function Payslip({ params }: { params: Promise<{ id: string
       <article className="card relative p-8 print:shadow-none print:ring-0">
         {run?.status === "draft" ? <p className="absolute right-8 top-24 rotate-[-8deg] rounded-lg border-2 border-amber-500 px-3 py-1 text-sm font-bold uppercase tracking-widest text-amber-600">Draft</p> : null}
         <header className="flex items-start justify-between border-b border-line pb-6">
-          <div><img src="/assets/arka-logo.png" alt="ARKA" className="h-8 w-auto" /><p className="mt-2 text-sm font-semibold">{brand.legal_name}</p>
+          <div><img src="/assets/arka-logo.png" alt="Arka Infotech" className="h-6 w-auto" /><p className="mt-2 text-sm font-semibold">{brand.legal_name}</p>
             <p className="text-xs text-slate-500">{[contact.email, contact.phone, contact.location].filter(Boolean).join(" · ")}</p></div>
           <div className="text-right"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Payslip</p><p className="text-lg font-bold text-navy">{monthLabel(s.month.slice(0, 7))}</p>
             {run?.paid_on ? <p className="text-sm text-slate-500">Paid on {niceDay(run.paid_on)}</p> : null}</div>

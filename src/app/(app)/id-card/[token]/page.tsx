@@ -16,7 +16,7 @@ export default async function VerifyIdCard({ params }: { params: Promise<{ token
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       <div className="card text-center">
-        <img src="/assets/arka-logo.png" alt="ARKA" className="mx-auto h-9 w-auto" />
+        <img src="/assets/arka-logo.png" alt="Arka Infotech" className="mx-auto h-9 w-auto" />
         <p className={`pill mt-5 ${ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{ok ? `✓ Current student of ${brand.legal_name}` : "Not enrolled at the moment"}</p>
         {card.photo ? <img src={card.photo} alt="" className="mx-auto mt-5 h-32 w-24 rounded-lg object-cover ring-1 ring-line" /> : null}
         <h1 className="mt-4 text-2xl font-bold text-navy">{card.name}</h1>

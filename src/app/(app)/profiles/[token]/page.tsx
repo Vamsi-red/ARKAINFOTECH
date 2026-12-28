@@ -18,7 +18,7 @@ export default async function SharedProfiles({ params }: { params: Promise<{ tok
   const o = share.openings;
   if (share.expires_on < todayIST()) return (
     <div className="mx-auto max-w-md px-4 py-16"><div className="card text-center">
-      <img src="/assets/arka-logo.png" alt="ARKA" className="mx-auto h-9 w-auto" />
+      <img src="/assets/arka-logo.png" alt="Arka Infotech" className="mx-auto h-9 w-auto" />
       <h1 className="mt-5 text-xl font-bold text-navy">This link has expired</h1>
       <p className="muted mt-2 text-sm">It worked until {niceDay(share.expires_on)}. Reply to the email it came in and Arka Infotech&apos;s placement team will send a new one.</p>
     </div></div>
@@ -36,7 +36,7 @@ export default async function SharedProfiles({ params }: { params: Promise<{ tok
   const list = ids.map((s) => people?.find((p) => p.id === s)).filter((p): p is NonNullable<typeof p> => !!p);
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
-      <img src="/assets/arka-logo.png" alt="ARKA" className="h-9 w-auto" />
+      <img src="/assets/arka-logo.png" alt="Arka Infotech" className="h-9 w-auto" />
       <h1 className="mt-5 text-2xl font-bold text-navy">{list.length} student profile{list.length === 1 ? "" : "s"} for {o?.title}{o?.companies?.name ? ` · ${o.companies.name}` : ""}</h1>
       <p className="muted mt-1 text-sm">From Arka Infotech&apos;s placement team, {niceDay(share.created_at.slice(0, 10))}. This link works until {niceDay(share.expires_on)}; resume links open for an hour after loading the page.</p>
       {share.message ? <p className="card mt-5 whitespace-pre-line text-sm">{share.message}</p> : null}

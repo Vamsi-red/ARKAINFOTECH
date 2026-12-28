@@ -44,7 +44,7 @@ export default async function Certificate({ params }: P) {
           <a className="btn-ghost" href={share} target="_blank" rel="noopener noreferrer">Share on LinkedIn</a><PrintButton label="Download PDF" /></div>
       </div>
       <article className="relative overflow-hidden rounded-2xl border-[10px] border-double border-navy bg-white px-8 py-12 text-center shadow-sm sm:px-16 print:shadow-none">
-        <img src="/assets/arka-logo.png" alt="ARKA" className="mx-auto h-10 w-auto" />
+        <img src="/assets/arka-logo.png" alt="Arka Infotech" className="mx-auto h-10 w-auto" />
         <p className="mt-8 text-xs font-semibold uppercase tracking-[.3em] text-slate-500">Certificate of completion</p>
         <p className="mt-6 text-slate-600">This is to certify that</p>
         <h1 className="mt-2 font-serif text-4xl font-bold text-navy sm:text-5xl">{c.profiles?.full_name}</h1>

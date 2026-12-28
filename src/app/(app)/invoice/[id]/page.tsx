@@ -31,7 +31,7 @@ export default async function Invoice({ params, searchParams }: { params: Promis
       <article className="card relative p-8 print:shadow-none print:ring-0">
         {i.status === "cancelled" ? <p className="absolute right-8 top-48 rotate-[-8deg] rounded-lg border-2 border-red-600 px-3 py-1 text-lg font-bold uppercase tracking-widest text-red-600">Cancelled</p> : null}
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-6">
-          <div><img src="/assets/arka-logo.png" alt="ARKA" className="h-8 w-auto" /><p className="mt-2 text-sm font-semibold">{brand.legal_name}</p>
+          <div><img src="/assets/arka-logo.png" alt="Arka Infotech" className="h-6 w-auto" /><p className="mt-2 text-sm font-semibold">{brand.legal_name}</p>
             <p className="text-xs text-slate-500">{contact.email} · {contact.phone} · {contact.location}</p>{acc.gstin ? <p className="text-xs font-semibold text-slate-600">GSTIN {acc.gstin}{ours ? ` · ${ours}` : ""}</p> : null}</div>
           <div className="text-right"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{i.gst_rate ? "Tax invoice" : "Invoice"}</p>
             <p className="text-lg font-bold text-navy">{invoiceNo(i.fy, i.number)}</p><p className="text-sm text-slate-500">{niceDay(i.invoice_date)}</p>

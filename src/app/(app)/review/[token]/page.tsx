@@ -21,7 +21,7 @@ export default async function Review({ params, searchParams }: { params: Promise
   const done = Number(sp.done);
   return (
     <div className="mx-auto max-w-xl px-4 py-12">
-      <img src="/assets/arka-logo.png" alt="ARKA" className="mb-6 h-8 w-auto" />
+      <img src="/assets/arka-logo.png" alt="Arka Infotech" className="mb-6 h-8 w-auto" />
       {done ? (
         <div className="card text-center">
           <h1 className="h1">Thank you!</h1>

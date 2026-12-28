@@ -25,11 +25,8 @@ export const Symbols = () => (
   </svg>
 );
 
-export const Logo = ({ big }: { big?: boolean }) => (
-  <a href="/" className="logo" aria-label="Arka Infotech home">
-    <img className="mark-img" src="/assets/arka-logo.png" alt="ARKA" style={big ? { height: 40 } : undefined} />
-    <span className="txt" style={big ? { maxWidth: "none", opacity: 1 } : undefined}><b>Infotech</b><small>LEARN · GROW · SHINE</small></span>
-  </a>
+export const Logo = () => (
+  <a href="/" className="logo" aria-label="Arka Infotech home"><img className="mark-img" src="/assets/arka-logo.png" alt="Arka Infotech" /></a>
 );
 
 function Panel({ id, title, sub, cols, featured, cta }: { id: string; title: string; sub: string; cols: [string, [string, string][]][]; featured?: [string, string][]; cta: [string, string] }) {
@@ -132,7 +129,7 @@ export async function Footer() {
       <div className="foot-wrap">
         <a href="#" className="totop" aria-label="Back to top"><svg width="16" height="16" style={{ rotate: "-90deg", color: "#000" }}><use href="#arr" /></svg></a>
         <footer className="site"><div className="fgrid">
-          <div><Logo big />
+          <div><Logo />
             <p className="muted" style={{ maxWidth: 380, marginTop: 22, lineHeight: 1.6 }}>{brand.footer_blurb}</p>
             <div className="social">
               {contact.linkedin ? <a href={contact.linkedin} target="_blank" rel="noopener" aria-label="LinkedIn"><svg viewBox="0 0 24 24"><rect width="24" height="24" rx="3" /><path fill="#fff" d="M5 9h3v10H5zM6.5 4.5a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4M10 9h3v1.4c.5-.9 1.6-1.6 3.2-1.6 3 0 3.8 2 3.8 4.6V19h-3v-5c0-1.3-.3-2.4-1.7-2.4S13 12.7 13 14v5h-3z" /></svg></a> : null}

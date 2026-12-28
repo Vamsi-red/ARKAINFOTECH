@@ -28,7 +28,7 @@ export default async function IdCard() {
       <style>{"@page{size:A4;margin:15mm}@media print{html,body{background:#fff}}@media screen{.idc{zoom:1.6}}.idc{-webkit-print-color-adjust:exact;print-color-adjust:exact}"}</style>
       <div className="mb-6 flex justify-between print:hidden"><BackButton /><PrintButton label="Print or save PDF" /></div>
       <article className="idc mx-auto flex h-[54mm] w-[85.6mm] flex-col overflow-hidden rounded-[3mm] bg-white text-navy ring-1 ring-slate-300">
-        <header className="flex items-center justify-between px-[3.5mm] pt-[2.5mm]"><img src="/assets/arka-logo.png" alt="ARKA" className="h-[5mm] w-auto" />
+        <header className="flex items-center justify-between px-[3.5mm] pt-[2.5mm]"><img src="/assets/arka-logo.png" alt="Arka Infotech" className="h-[3.5mm] w-auto" />
           <span className="text-[2.2mm] font-bold uppercase tracking-[.2em] text-slate-500">Student ID</span></header>
         <div className="flex flex-1 gap-[3mm] px-[3.5mm] pt-[2mm]">
           {card.photo ? <img src={card.photo} alt="" className="h-[26mm] w-[20mm] shrink-0 rounded-[1mm] object-cover ring-1 ring-slate-200" />

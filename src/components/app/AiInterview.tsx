@@ -211,7 +211,7 @@ function Lobby({ setup, back }: { setup: Setup; back: () => void }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [micOn]);
-  const noMic = "We couldn't use your microphone. Allow it from the icon in the address bar, or type your answers instead.";
+  const noMic = "We couldn't use your microphone. Allow it from the icon at the left of the address bar and reload the page, or type your answers instead.";
   const testMic = async () => { setError(""); try { await openMic(); await audio().resume(); setMicOn(true); } catch { setError(noMic); } };
   const join = () => start(async () => {
     setError("");
@@ -318,7 +318,7 @@ function InterviewRoom({ room, name }: { room: Room; name: string }) {
     if (rec.current || typed) return;
     setError("");
     let stream: MediaStream;
-    try { stream = await openMic(); } catch { setError("We couldn't use your microphone. Allow it from the icon in the address bar, then press Start answer."); return; }
+    try { stream = await openMic(); } catch { setError("We couldn't use your microphone. Allow it from the icon at the left of the address bar, then press Start answer (reload the page if it still won't start)."); return; }
     hush();
     const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
     const r = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 24000 }), parts: Blob[] = [];
@@ -425,7 +425,7 @@ function ReportCard({ room, report }: { room: Room; report: Report }) {
   const again = () => start(async () => {
     setError("");
     void audio().resume();
-    if (!room.typed) { try { await openMic(); } catch { setError("We couldn't use your microphone. Allow it from the icon in the address bar."); return; } }
+    if (!room.typed) { try { await openMic(); } catch { setError("We couldn't use your microphone. Allow it from the icon at the left of the address bar and reload the page."); return; } }
     setError(await begin(room.setup, !!room.typed));
   });
   return (

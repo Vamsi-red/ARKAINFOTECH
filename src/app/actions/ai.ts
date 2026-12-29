@@ -3,8 +3,8 @@ import { z } from "zod";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { askGemini } from "@/lib/gemini";
-import { INTERVIEWER, QUESTIONS, readReport, type Report } from "@/lib/interview";
+import { askGemini, geminiVoice } from "@/lib/gemini";
+import { INTERVIEWER, QUESTIONS, fillerCounts, readReport, type Report } from "@/lib/interview";
 
 const turns = z.array(z.object({ role: z.enum(["user", "model"]), text: z.string().trim().min(1).max(6000) })).min(1).max(40)
   .refine((t) => t[0].role === "user" && t.at(-1)!.role === "user" && t.every((x, i) => i === 0 || x.role !== t[i - 1].role), "Bad conversation");
@@ -29,13 +29,8 @@ async function interview(s: unknown, history: unknown) {
   return p.success && t.success ? { profile, name: profile.full_name?.split(" ")[0] || "the candidate", s: p.data, t: t.data } : null;
 }
 
-// Kiran's next line: a short reaction to the last answer and one question, spoken aloud in the browser.
-export async function interviewTurn(s: unknown, history: unknown): Promise<{ text: string } | { error: string }> {
-  const x = await interview(s, history);
-  if (!x) return { error: "Something went wrong. Start a new interview." };
-  const k = x.t.filter((m) => m.role === "model").length + 1;
-  if (k > QUESTIONS) return { error: "This interview is over." };
-  const r = await askGemini(x.profile.id, "interview", `You are ${INTERVIEWER.name}, a senior engineer at an Indian IT company, taking a live job interview with ${x.name} for the role: ${x.s.role}. This is a real interview, not a chat: everything you write is spoken aloud to the candidate.
+type Interview = NonNullable<Awaited<ReturnType<typeof interview>>>;
+const interviewer = (x: Interview, k: number) => `You are ${INTERVIEWER.name}, a senior engineer at an Indian IT company, taking a live job interview with ${x.name} for the role: ${x.s.role}. This is a real interview, not a chat: everything you write is spoken aloud to the candidate.
 
 JOB DESCRIPTION:
 ${x.s.job}
@@ -51,8 +46,40 @@ How you run it:
 - Order: greet ${x.name} by name, introduce yourself in one line and ask them to introduce themselves; then questions on the projects and skills in their resume; then technical questions for this role and job description, easier to harder; one practical scenario or problem-solving question; one behavioural or HR question near the end.
 - Pitch everything at a fresher or junior candidate for this role. If they go off topic, steer back politely. Never ask for passwords, OTPs or payment details.
 
-This is question ${k} of ${QUESTIONS}.${k === QUESTIONS ? ' It is the last one: say so naturally, for example "One last question."' : ""}`, x.t);
-  return "text" in r ? { text: r.text.replace(/[*#`]/g, "").trim() } : r;
+This is question ${k} of ${QUESTIONS}.${k === QUESTIONS ? ' It is the last one: say so naturally, for example "One last question."' : ""}`;
+// A spoken answer: written down word for word (fillers kept, so the report can show how the student sounds), plus Kiran's reply.
+const HEARD = `The candidate's latest answer is the attached audio recording. heard: a word-for-word transcript of the recording in English, exactly as spoken. Keep every filler and hesitation (um, uh, hmm, ah, yeah, like, you know, I mean, so, basically), repeated words, false starts and unfinished sentences. Never correct grammar, never tidy it up, never summarise and never add words. Write [unclear] for words you can't make out, and [no answer] if nobody speaks.`;
+const AUDIO = /^audio\/(webm|ogg|m4a|mpeg|wav|aac)$/;
+type TurnReply = { text?: string; heard?: string; audio?: string; voice?: number } | { error: string };
+const clean = (t: string) => t.replace(/[*#`]/g, "").trim();
+const voiced = async (text: string) => { const v = await geminiVoice(text); return "audio" in v ? { text, audio: v.audio } : { text, voice: v.error }; };
+
+// Kiran's next line (a short reaction and one question) with its voice. With a recording (voice.audio), the student's answer is
+// written down first; after the last question only the transcript comes back, and the page asks for the report.
+export async function interviewTurn(s: unknown, history: unknown, voice?: FormData | null): Promise<TurnReply> {
+  const rec = voice?.get("audio"), audio = rec instanceof File ? rec : null;
+  const x = await interview(s, audio && Array.isArray(history) ? [...history, { role: "user", text: "(spoken answer, attached)" }] : history);
+  if (!x) return { error: "Something went wrong. Start a new interview." };
+  const k = x.t.filter((m) => m.role === "model").length + 1;
+  if (k > QUESTIONS + (audio ? 1 : 0)) return { error: "This interview is over." };
+  if (!audio) {
+    const r = await askGemini(x.profile.id, "interview", interviewer(x, k), x.t);
+    return "text" in r ? voiced(clean(r.text)) : r;
+  }
+  const type = audio.type.split(";")[0].replace("audio/mp4", "audio/m4a");
+  if (audio.size > 2_500_000 || !AUDIO.test(type)) return { error: "That recording didn't work. Please answer again, a little shorter." };
+  const file = { mimeType: type, data: Buffer.from(await audio.arrayBuffer()).toString("base64") };
+  const last = k > QUESTIONS;
+  const r = await askGemini(x.profile.id, "interview", last
+    ? `You write down answers from a job interview. ${HEARD} Reply with JSON only: {"heard": "..."}`
+    : `${interviewer(x, k)}\n\n${HEARD} reply: your next line in the interview, reacting to the answer as heard and following the rules above. Reply with JSON only: {"heard": "...", "reply": "..."}`, x.t, { json: true, file });
+  if (!("text" in r)) return r;
+  let j: { heard?: unknown; reply?: unknown };
+  try { j = JSON.parse(r.text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { return { error: "We couldn't make out that answer. Please answer again." }; }
+  const heard = String(j.heard ?? "").trim().slice(0, 6000) || "[no answer]";
+  if (last) return { heard };
+  const text = clean(String(j.reply ?? ""));
+  return text ? { heard, ...(await voiced(text)) } : { error: "Kiran didn't reply. Please answer again." };
 }
 
 // The report at the end (or when the student ends early, after two answers or more).
@@ -62,13 +89,14 @@ export async function interviewReport(s: unknown, history: unknown): Promise<{ r
   const answered = x.t.filter((m) => m.role === "user").length - 1; // the first turn only joins the call
   if (answered < 2) return { error: "Answer at least two questions to get a report." };
   const transcript = x.t.slice(1).map((m) => `${m.role === "model" ? "Interviewer" : "Candidate"}: ${m.text}`).join("\n\n");
+  const fillers = fillerCounts(x.t.slice(1).filter((m) => m.role === "user").map((m) => m.text));
   const r = await askGemini(x.profile.id, "interview", `You were the interviewer in this mock interview with ${x.name}, a fresher or junior candidate, for the role: ${x.s.role}. It has ended${answered < QUESTIONS ? `, early, after ${answered} answers` : ""}. Judge it honestly and fairly, as a real interviewer would: short, vague or wrong answers score low. Reply with JSON only, in exactly this shape:
-{"rating": 1-5, "areas": {"technical": 1-5, "communication": 1-5, "problemSolving": 1-5, "confidence": 1-5}, "summary": "...", "strengths": ["..."], "improve": ["..."], "answers": [{"question": "...", "rating": 1-5, "note": "..."}]}
-Ratings are whole numbers. summary: 5 or 6 sentences to ${x.name} ("You ...") on how the interview went overall. strengths: 2 to 4 specific things they did well, from their answers. improve: 3 to 5 specific, practical things to work on next (topics to study, how to structure answers, for example the STAR method for behavioural questions). answers: one item per question asked, the question shortened to under 15 words and a one-sentence note on the answer. No Markdown and no emojis.`,
+{"rating": 1-5, "areas": {"technical": 1-5, "communication": 1-5, "problemSolving": 1-5, "confidence": 1-5, "fluency": 1-5}, "summary": "...", "strengths": ["..."], "improve": ["..."], "answers": [{"question": "...", "rating": 1-5, "note": "..."}]}
+Ratings are whole numbers. Spoken answers were written down word for word, so filler words and hesitations are real: fluency rates how smoothly and clearly they spoke (filler words counted: ${fillers.map(([w, n]) => `${w} ${n}`).join(", ") || "none"}), and if fillers are frequent, one improve point should say which ones and how to cut them. summary: 5 or 6 sentences to ${x.name} ("You ...") on how the interview went overall. strengths: 2 to 4 specific things they did well, from their answers. improve: 3 to 5 specific, practical things to work on next (topics to study, how to structure answers, for example the STAR method for behavioural questions). answers: one item per question asked, the question shortened to under 15 words and a one-sentence note on the answer. No Markdown and no emojis.`,
     [{ role: "user", text: `ROLE: ${x.s.role}\n\nJOB DESCRIPTION:\n${x.s.job}\n\nTRANSCRIPT:\n${transcript}` }], { json: true });
   if (!("text" in r)) return r;
   const report = readReport(r.text);
-  return report ? { report } : { error: "The report didn't come through. Please try again." };
+  return report ? { report: { ...report, fillers } } : { error: "The report didn't come through. Please try again." };
 }
 
 // AI feedback on a resume against a job description (the ATS checker's free score is worked out in the browser).

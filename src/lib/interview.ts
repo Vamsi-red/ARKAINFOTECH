@@ -10,9 +10,10 @@ export type Report = {
   strengths: string[];
   improve: string[];
   answers: { question: string; rating: number; note: string }[];
+  fillers: [string, number][]; // filler words in the answers, counted on the server (not by the AI)
 };
 
-const AREAS = [["technical", "Technical knowledge"], ["communication", "Communication"], ["problemSolving", "Problem solving"], ["confidence", "Confidence"]] as const;
+const AREAS = [["technical", "Technical knowledge"], ["communication", "Communication"], ["problemSolving", "Problem solving"], ["confidence", "Confidence"], ["fluency", "Fluency"]] as const;
 const rate = (n: unknown) => Math.min(5, Math.max(1, Math.round(Number(n) || 1)));
 const str = (s: unknown, max: number) => (typeof s === "string" ? s.trim().slice(0, max) : "");
 const list = (a: unknown, n: number, max: number) => (Array.isArray(a) ? a : []).map((x) => str(x, max)).filter(Boolean).slice(0, n);
@@ -32,5 +33,16 @@ export function readReport(raw: string): Report | null {
     improve: list(j.improve, 5, 300),
     answers: (Array.isArray(j.answers) ? j.answers : []).slice(0, QUESTIONS + 4)
       .map((a: Record<string, unknown>) => ({ question: str(a?.question, 200), rating: rate(a?.rating), note: str(a?.note, 300) })).filter((a) => a.question),
+    fillers: [],
   };
+}
+
+// Filler words and hesitations in the student's answers (spoken answers are written down word for word), most used first.
+// ponytail: "like" only counts before a comma ("like, ..."), since "I like Docker" is not a filler; a fuller check would need the audio
+const FILLERS: [string, RegExp][] = [["um", /\bu+m+\b/gi], ["uh", /\bu+h+\b/gi], ["er", /\ber+m?\b/gi], ["ah", /\ba+h+\b/gi], ["hmm", /\bh+m+\b/gi],
+  ["yeah", /\byeah\b/gi], ["yo", /\byo\b/gi], ["you know", /\byou know\b/gi], ["I mean", /\bi mean\b/gi], ["basically", /\bbasically\b/gi],
+  ["actually", /\bactually\b/gi], ["like", /\blike,/gi], ["kind of", /\b(kind|sort) of\b/gi]];
+export function fillerCounts(answers: string[]): [string, number][] {
+  const all = answers.join(" \n ");
+  return FILLERS.map(([w, re]): [string, number] => [w, all.match(re)?.length ?? 0]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
 }

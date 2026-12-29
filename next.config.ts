@@ -27,7 +27,7 @@ const labCsp = `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-in
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  experimental: { globalNotFound: true },
+  experimental: { globalNotFound: true, serverActions: { bodySizeLimit: "3mb" } }, // 3mb: a spoken mock-interview answer (up to 3 minutes)
   turbopack: {
     rules: {
       "*.css": {

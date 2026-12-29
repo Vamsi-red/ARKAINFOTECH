@@ -4,6 +4,8 @@ import { peekSession } from "@/lib/auth";
 import { Arr, SearchIcon, U, acc } from "./ui";
 import { byBranch } from "@/lib/branches";
 import { todayIST } from "@/lib/enquiry-query";
+import { isNewYear } from "./NewYear";
+import NewYearCountdown from "./NewYearCountdown";
 
 // The strip across the top of every page (Website content → Website announcement), until its end date. Links only to our pages or https.
 export async function Announcement() {
@@ -62,16 +64,30 @@ function BranchPanel({ b, wa }: { b: ReturnType<typeof byBranch<Track>>[number];
   );
 }
 
+// The Offers link in the top bar: five price tags, O F F E R, hanging on threads from the top of the bar and swinging.
+// [thread length px, seconds per swing, start offset]
+const TAGS: [number, number, number][] = [[14, 2.1, -0.3], [7, 1.7, -1.1], [15, 2.4, -0.7], [6, 1.9, -1.6], [13, 2.2, -0.2]];
+const OfferTags = () => (
+  <a href="/courses" className="offer-tags" data-offer-open aria-label="Offers">
+    {[..."OFFER"].map((c, i) => <span key={i} className="otag" aria-hidden="true" style={{ "--len": `${TAGS[i][0]}px`, "--t": `${TAGS[i][1]}s`, "--w": `${TAGS[i][2]}s` } as React.CSSProperties}><b>{c}</b></span>)}
+  </a>
+);
+
 export async function Header() {
-  const [{ contact }, tracks, courses, { user, profile }, placed, trainers] = await Promise.all([getContent(), getTracks(), getCourses(), peekSession(), getPlacements(), getTrainers()]);
+  const [{ contact, offer_popup: offer }, tracks, courses, { user, profile }, placed, trainers] = await Promise.all([getContent(), getTracks(), getCourses(), peekSession(), getPlacements(), getTrainers()]);
   const modes = [...new Set(courses.map((c) => c.mode))];
   const branches = byBranch(tracks, courses);
   const account = user ? (profile?.role === "admin" ? ["/admin", "Admin"] : profile?.role === "manager" ? ["/manager", "Manager"] : profile?.role === "counsellor" ? ["/sales", "Sales"] : profile?.role === "trainer" ? ["/trainer", "Trainer"] : profile?.role === "hr" ? ["/hr", "HR"] : profile?.role === "accounts" ? ["/accounts", "Accounts"] : profile?.role === "placement" ? ["/placement-cell", "Placements"] : profile?.role === "operations" ? ["/operations", "Operations"] : ["/portal", "My account"]) : ["/login", "Login"];
+  // The red Offers badge opens the offer popup (OfferPopup listens for [data-offer-open]) while it's on and not past its end date;
+  // without JavaScript it goes to the courses. Shown with the New Year countdown: in the bar on wide screens, in a strip above it on narrower ones.
+  const offerOn = !!offer?.title && offer.enabled.trim().toLowerCase() === "yes" && !(offer.ends_at?.trim() && offer.ends_at.trim() < todayIST());
+  const extra = isNewYear() || offerOn ? <>{isNewYear() ? <NewYearCountdown /> : null}{offerOn ? <OfferTags /> : null}</> : null;
   return (
     <>
       <a className="skip" href="#main">Skip to main content</a>
+      {extra ? <div className="hdr-strip">{extra}</div> : null}
       <header className="hdr">
-        <div className="left"><button className="burger" aria-label="Toggle menu" aria-expanded="false" data-tip="Main menu"><i><span /></i><span className="l">Menu</span></button></div>
+        <div className="left"><button className="burger" aria-label="Toggle menu" aria-expanded="false" data-tip="Main menu"><i><span /></i><span className="l">Menu</span></button>{extra ? <div className="hdr-x">{extra}</div> : null}</div>
         <Logo />
         <div className="right">
           <div className="tools">

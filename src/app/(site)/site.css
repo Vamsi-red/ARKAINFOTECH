@@ -983,3 +983,62 @@ html.a11y-motion .recog-card{translate:none;rotate:none;scale:none}
 body:not(.scrolled) .annc~.hdr{top:58px}
 @media (max-width:560px){.annc{height:54px;font-size:13px;line-height:1.35;justify-content:space-between}.annc p{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}body:not(.scrolled) .annc~.hdr{top:70px}}
 @media print{.annc{display:none}}
+
+/* ---- top bar extras (Chrome Header): the red Offers badge (any time the offer popup is on) and the New Year countdown.
+   In the bar on wide screens (.hdr-x); in a dark strip above the bar on narrower ones (.hdr-strip), which scrolls away like the announcement. ---- */
+.hdr-x{display:flex;align-items:center;gap:14px}
+.hdr-strip{display:none}
+/* hanging OFFER tags: each tag swings on its thread from the top of the bar (or the strip); --len is the thread, --k shrinks it */
+.hdr .left:has(.hdr-x),.hdr-x,.offer-tags{align-self:stretch}
+.offer-tags{position:relative;display:flex;align-items:flex-start;gap:3px;padding:0 3px;color:#fff}
+.offer-tags:focus-visible{outline:2px solid #dc2626;outline-offset:2px;border-radius:4px}
+.otag{--l:calc(var(--len) * var(--k,1));position:relative;margin-top:var(--l);transform-origin:50% calc(var(--l) * -1);
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.28));animation:otag var(--t) ease-in-out var(--w) infinite alternate}
+.otag::before{content:"";position:absolute;left:50%;bottom:calc(100% - 4px);width:1px;height:calc(var(--l) + 4px);margin-left:-.5px;background:rgba(51,65,85,.6)}
+.otag b{position:relative;display:grid;place-items:center;width:21px;height:28px;padding-top:6px;font-size:14px;font-weight:800;line-height:1;
+  clip-path:polygon(24% 0,76% 0,100% 22%,100% 100%,0 100%,0 22%);
+  background:radial-gradient(circle at 50% 4px,#f1f5f9 0 1.5px,rgba(0,0,0,.35) 2px,transparent 2.6px),linear-gradient(165deg,#f0482c,#c62d1a)}
+.otag b::after{content:"";position:absolute;inset:2px;border:1px dashed rgba(255,255,255,.55);clip-path:inherit}
+.offer-tags:hover .otag{--a:15deg}
+@keyframes otag{from{rotate:calc(var(--a,6deg) * -1)}to{rotate:var(--a,6deg)}}
+.hdr-strip .otag{--k:.55}
+.hdr-strip .otag::before{background:rgba(255,255,255,.55)}
+.hdr-strip .otag b{width:17px;height:23px;font-size:12px}
+@media (prefers-reduced-motion:reduce){.otag{animation:none}}
+html.a11y-motion .otag{animation:none}
+@media (max-width:1360px){
+  .hdr-x{display:none}
+  .hdr-strip{position:relative;z-index:51;display:flex;align-items:center;justify-content:center;gap:12px;height:44px;padding:0 12px;background:#060b1f;color:#fff}
+  body:not(.scrolled) .hdr-strip~.hdr{top:60px}
+  body:not(.scrolled) .annc~.hdr-strip~.hdr{top:102px}
+}
+@media (max-width:560px){body:not(.scrolled) .annc~.hdr-strip~.hdr{top:114px}}
+@media (max-width:420px){.hdr-strip{gap:8px;padding:0 8px}.hdr-strip .ny-chip{gap:6px;font-size:12px}.hdr-strip .ny-cards{gap:4px}
+  .hdr-strip .ny-t{width:12px;height:19px}.hdr-strip .ny-t b{font-size:12px}}
+
+/* ---- New Year, 26 Dec 2026 to 7 Jan 2027 (components/site/NewYear.tsx, NewYearCountdown.tsx, Fireworks.tsx): the countdown cards,
+   fireworks over the home hero and on the offer popup. Delete with those files after 7 Jan 2027. ---- */
+.fw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* a dusk shade where the fireworks go, so they show on bright photos */
+.hero>.fw{z-index:2;background:radial-gradient(ellipse 45% 55% at 72% 28%,rgba(4,8,28,.42),transparent 70%)}
+@media (max-width:700px){.hero>.fw{background:radial-gradient(ellipse 70% 30% at 50% 58%,rgba(4,8,28,.4),transparent 70%)}}
+.ny-chip{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--navy);white-space:nowrap}
+.hdr-strip .ny-chip{color:#fff}
+.ny-cards{display:inline-flex;align-items:center;gap:6px}
+.ny-u{display:inline-flex;align-items:center;gap:2px}
+.ny-u i{margin-left:1px;font-size:11px;font-style:normal;font-weight:600;color:#64748b}
+.hdr-strip .ny-u i{color:#94a3b8}
+.ny-t{position:relative;display:inline-grid;width:14px;height:21px;border-radius:3px;perspective:60px;
+  background:linear-gradient(#323845 0 50%,#20242d 50%);box-shadow:0 1px 2px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.ny-t::after{content:"";position:absolute;inset:50% 0 auto;height:1px;background:rgba(0,0,0,.6)}
+.ny-t b{display:grid;place-items:center;font-size:13px;font-weight:700;color:#f5f5f5;transform-origin:50% 0;animation:ny-flip .4s ease-out}
+@keyframes ny-flip{from{transform:rotateX(90deg)}}
+.offer.ny .offer-top{position:relative;overflow:hidden;background:radial-gradient(130% 100% at 50% 120%,#1d3fa8 0,#0c1846 45%,#050a1c 100%)}
+.offer.ny .offer-top>:not(.fw){position:relative;z-index:1}
+.ny-gold{display:block;margin-bottom:4px;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;
+  background:linear-gradient(100deg,#a8741a,#f6d77a 22%,#c8962b 40%,#fff1bd 55%,#b8862b 75%,#f3cf6c) 0 0/200% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:ny-shine 5s linear infinite}
+@keyframes ny-shine{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.fw{display:none}.ny-t b,.ny-gold{animation:none}}
+html.a11y-motion .fw{display:none}
+html.a11y-motion .ny-t b,html.a11y-motion .ny-gold{animation:none}

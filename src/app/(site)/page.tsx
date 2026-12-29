@@ -7,12 +7,16 @@ import { Features, Tiles, U, WaBtn, acc } from "@/components/site/ui";
 import { Placed, Cta, Enquiry, Partners, Recognitions, Stats, Testimonials, Trainers, UpcomingBatches } from "@/components/site/sections";
 import { getPosts } from "@/lib/blog";
 import PostCard from "@/components/site/PostCard";
+import { isNewYear } from "@/components/site/NewYear";
+import Fireworks from "@/components/site/Fireworks";
 
 // the layout's title and description, unless Website content → Google titles has the home page's
 export async function generateMetadata(): Promise<Metadata> {
   return pageMeta("home");
 }
 
+// New Year fireworks: to the right of the slide text on wide screens, under it on phones
+const SKY_WIDE: [number, number, number, number] = [0.5, 0.94, 0.12, 0.48], SKY_PHONE: [number, number, number, number] = [0.15, 0.85, 0.5, 0.66];
 const ACCENTS = ["var(--plt)", "var(--cpd)", "var(--psc)", "var(--yellow)"];
 
 export default async function Home() {
@@ -44,6 +48,7 @@ export default async function Home() {
             </div>
           </div>
         ))}
+        {isNewYear() ? <Fireworks area={SKY_WIDE} narrow={SKY_PHONE} /> : null}
         <div className="tabs" role="radiogroup" aria-label="Hero slides">
           {branches.map((b, i) => (
             <button className="tab" role="radio" aria-checked={false} key={b.slug} style={acc(ACCENTS[i % 4])}>
@@ -56,6 +61,8 @@ export default async function Home() {
       <Recognitions />
 
       <Features eyebrow="Why Arka" title="Practical skills, built for work." items={why} />
+
+      <Partners />
 
       <section className="pad wrap branches">
         <div className="sec-head"><p className="eyebrow">Programs</p><h2 className="h-sec reveal">Choose your branch</h2>
@@ -83,7 +90,6 @@ export default async function Home() {
           <div className="art-grid">{posts.map((p) => <PostCard key={p.id} p={p} />)}</div>
           <div className="btn-row" style={{ marginTop: 40, justifyContent: "center" }}><a className="btn ghost" href="/blog">All articles</a></div></section>
       ) : null}
-      <Partners />
       <Enquiry />
       <Cta />
     </>

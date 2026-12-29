@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { submitEnquiry, type EnquiryState } from "@/app/actions/enquiry";
 import { trackEvent as track } from "@/lib/analytics";
 import type { OfferPopup as Offer } from "@/lib/content";
+import Fireworks from "./Fireworks";
 
 const KEY = "arka-offer-seen";
 const endOf = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? Date.parse(`${d}T23:59:59+05:30`) : 0);
@@ -14,7 +15,8 @@ const left = (ms: number) => {
 
 // Lead-capture offer popup. Opens on scroll depth, exit intent (desktop) or after a delay, whichever is first;
 // or when anything with [data-offer-open] is clicked. Each visitor sees it once every `show_again_days`.
-export default function OfferPopup({ offer, courses, whatsapp }: { offer: Offer; courses: { id: string; label: string }[]; whatsapp: string }) {
+// `festive`: the New Year look (NewYear.tsx), a night sky with fireworks on the top of the card
+export default function OfferPopup({ offer, courses, whatsapp, festive }: { offer: Offer; courses: { id: string; label: string }[]; whatsapp: string; festive?: boolean }) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -62,9 +64,10 @@ export default function OfferPopup({ offer, courses, whatsapp }: { offer: Offer;
   const code = offer.code.trim().toUpperCase();
   return (
     <div className="offer-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="offer" role="dialog" aria-modal="true" aria-labelledby="offer-title">
+      <div className={`offer${festive ? " ny" : ""}`} role="dialog" aria-modal="true" aria-labelledby="offer-title">
         <button type="button" className="offer-x" aria-label="Close offer" onClick={close}>✕</button>
         <div className="offer-top">
+          {festive ? <><Fireworks /><span className="ny-gold">Happy New Year 2027</span></> : null}
           {offer.eyebrow ? <p className="offer-eyebrow">{offer.eyebrow}</p> : null}
           <h2 id="offer-title">{offer.title}</h2>
           {offer.subtitle ? <p className="offer-sub">{offer.subtitle}</p> : null}

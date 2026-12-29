@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Console lab runner</title></head>
+<body>
+<script>
+// Console lab runner. The student portal loads this page in a hidden iframe and sends it code to run.
+// next.config.ts serves it with its own CSP, which includes "sandbox allow-scripts": the page gets no access to the site's
+// cookies, storage or session, even when opened directly. Code runs in a Worker, so an endless loop can be stopped.
+// Python (and SQL, through Python's sqlite3) is Pyodide from jsDelivr; JavaScript runs as is.
+var PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+var SITE = new URL(location.href).origin, LIMIT = 15000;
+
+var WORKER = function () {
+  var py = null, post = function (type, text) { self.postMessage({ type: type, text: text }); };
+  var show = function (v) { if (typeof v === "string") return v; try { return JSON.stringify(v, null, 2); } catch (e) { return String(v); } };
+  var SQL = [
+    "import sqlite3",
+    "try: _db",
+    "except NameError: _db = sqlite3.connect(':memory:')",
+    "def _table(cur):",
+    "    cols = [d[0] for d in cur.description]; rows = [['NULL' if v is None else str(v) for v in r] for r in cur.fetchmany(200)]",
+    "    w = [max([len(c)] + [len(r[i]) for r in rows]) for i, c in enumerate(cols)]",
+    "    line = '+' + '+'.join('-' * (x + 2) for x in w) + '+'",
+    "    print(line); print('| ' + ' | '.join(c.ljust(w[i]) for i, c in enumerate(cols)) + ' |'); print(line)",
+    "    for r in rows: print('| ' + ' | '.join(v.ljust(w[i]) for i, v in enumerate(r)) + ' |')",
+    "    print(line); print(f'{len(rows)} row' + ('' if len(rows) == 1 else 's')); print()",
+    "_buf = ''",
+    "for _line in (_SQL + '\\n').splitlines(True):",
+    "    _buf += _line",
+    "    if sqlite3.complete_statement(_buf):",
+    "        _cur = _db.execute(_buf); _buf = ''",
+    "        if _cur.description: _table(_cur)",
+    "        elif _cur.rowcount >= 0: print(f'OK, {_cur.rowcount} row' + ('' if _cur.rowcount == 1 else 's') + ' changed'); print()",
+    "if _buf.strip(): _cur = _db.execute(_buf); _table(_cur) if _cur.description else print('OK')",
+    "_db.commit()",
+  ].join("\n");
+  self.onmessage = async function (e) {
+    var m = e.data;
+    if (m.lang === "javascript") {
+      console.log = console.info = function () { post("out", [].map.call(arguments, show).join(" ")); };
+      console.error = console.warn = function () { post("err", [].map.call(arguments, show).join(" ")); };
+      post("start");
+      try { await (0, eval)("(async () => {\n" + m.code + "\n})()"); } catch (err) {
+        var at = String(err && err.stack || "").match(/<anonymous>:(\d+):\d+/); // the wrapper above adds one line
+        post("err", (err && err.name ? err.name + ": " + err.message : String(err)) + (at ? " (line " + (at[1] - 1) + ")" : ""));
+      }
+      return post("done");
+    }
+    try {
+      if (!py) {
+        post("status", "Loading Python (first run only, about 10 MB)...");
+        importScripts(m.base + "pyodide.js");
+        py = await loadPyodide({ indexURL: m.base });
+        py.setStdout({ batched: function (s) { post("out", s); } });
+        py.setStderr({ batched: function (s) { post("err", s); } });
+      }
+      var lines = String(m.stdin || "").split("\n"), i = 0;
+      py.setStdin({ stdin: function () { return i < lines.length && (i < lines.length - 1 || lines[i]) ? lines[i++] : null; } });
+      var code = m.lang === "sql" ? SQL : m.code;
+      if (m.lang === "sql") py.globals.set("_SQL", m.code);
+      await py.loadPackagesFromImports(code, { messageCallback: function () {} });
+      post("start");
+      await py.runPythonAsync(code);
+    } catch (err) {
+      var t = String(err && err.message || err), at = t.lastIndexOf('File "<exec>"');
+      post("err", at > 0 ? "Traceback (most recent call last):\n  " + t.slice(at) : t);
+    }
+    post("done");
+  };
+};
+
+// one worker, kept between runs (Python stays loaded, the SQL database keeps its tables); replaced when stopped or still busy
+var worker = null, timer = null, current = null, busy = false;
+var reply = function (msg) { msg.id = current; parent.postMessage(msg, SITE); };
+var stop = function () { if (worker) worker.terminate(); worker = null; busy = false; clearTimeout(timer); };
+addEventListener("message", function (e) {
+  if (e.source !== parent || e.origin !== SITE || !e.data) return;
+  if (e.data.ping) return parent.postMessage({ type: "ready" }, SITE); // the page may have missed the first "ready"
+  if (typeof e.data.code !== "string") return;
+  if (busy) stop();
+  current = e.data.id; busy = true;
+  if (!worker) {
+    worker = new Worker(URL.createObjectURL(new Blob(["(" + WORKER.toString() + ")()"], { type: "text/javascript" })));
+    worker.onmessage = function (w) {
+      if (w.data.type === "start") timer = setTimeout(function () { stop(); reply({ type: "err", text: "Stopped after " + LIMIT / 1000 + " seconds. Is there an endless loop?" }); reply({ type: "done" }); }, LIMIT);
+      if (w.data.type === "done") { clearTimeout(timer); busy = false; }
+      reply(w.data);
+    };
+    worker.onerror = function (err) { reply({ type: "err", text: err.message || "Could not run" }); reply({ type: "done" }); stop(); };
+  }
+  worker.postMessage({ lang: e.data.lang, code: e.data.code.slice(0, 100000), stdin: String(e.data.stdin || "").slice(0, 20000), base: PYODIDE });
+});
+parent.postMessage({ type: "ready" }, SITE);
+</script>
+</body>
+</html>

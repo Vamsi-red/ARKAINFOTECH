@@ -6,28 +6,26 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
 import { niceDay } from "@/lib/hr";
 import { meetingWhen } from "@/lib/work";
-import { apply, cancelMock, requestMock, saveCareer, solveChallenge, withdraw } from "@/app/actions/placement-cell";
+import { apply, saveCareer, solveChallenge, withdraw } from "@/app/actions/placement-cell";
 import { studentPool } from "@/lib/placement-pool";
-import { APP_STATUS, canApply, forCourses, lpa, MOCK_STATUS, MODES, OPEN_APP, PREP_KINDS, RESULTS, STANDING, type AppStatus } from "@/lib/placements";
+import { APP_STATUS, canApply, forCourses, lpa, MODES, OPEN_APP, PREP_KINDS, RESULTS, STANDING, type AppStatus } from "@/lib/placements";
 import { Flash, PageTitle, Status, day } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
 
-export const metadata: Metadata = { title: "Career" };
+export const metadata: Metadata = { title: "Jobs" };
 
 // Career: where I stand for placements, openings I can apply to, my applications with interview times and offers, my resume and skills.
 export default async function Career({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { user } = await requireStudent("/portal/career");
   const sp = await searchParams, today = todayIST(), sb = await createClient();
-  const [[me], { data: mine }, { data: resume }, { data: extra }, { data: prep }, { data: solved }, { data: mocks }] = await Promise.all([
+  const [[me], { data: mine }, { data: resume }, { data: extra }, { data: prep }, { data: solved }] = await Promise.all([
     studentPool(user.id),
     sb.from("placement_applications").select("*, placement_interviews(*)").eq("student_id", user.id).order("created_at", { ascending: false }),
     sb.from("student_documents").select("id, created_at").eq("student_id", user.id).eq("kind", "resume").order("created_at", { ascending: false }).limit(1),
     sb.from("placement_students").select("skills, status").eq("student_id", user.id).maybeSingle(),
     sb.from("career_resources").select("id, kind, title, url, body").order("created_at", { ascending: false }), // RLS: for all students, or their courses
     sb.from("challenge_solves").select("resource_id, url").eq("student_id", user.id),
-    sb.from("mock_interviews").select("id, topic, note, status, at, place, feedback, rating, created_at").eq("student_id", user.id).order("created_at", { ascending: false }),
   ]);
-  const openMock = (mocks ?? []).find((m) => m.status === "requested" || m.status === "scheduled");
   // openings and company names: only the columns a student may see, read with the service key
   const db = createAdminClient();
   const appIds = (mine ?? []).map((a) => a.opening_id);
@@ -40,7 +38,7 @@ export default async function Career({ searchParams }: { searchParams: Promise<{
   const placed = (mine ?? []).find((a) => a.status === "placed");
   return (
     <>
-      <PageTitle title="Career" sub="Placement openings for your courses, your applications and interviews, and what companies see about you." />
+      <PageTitle title="Jobs" sub="Placement openings for your courses, your applications and interviews, and what companies see about you." />
       <Flash ok={sp.ok} error={sp.error} />
       <section className="card mb-6">
         <p className="text-sm text-slate-500">Your placement status</p>
@@ -105,21 +103,6 @@ export default async function Career({ searchParams }: { searchParams: Promise<{
           : <p className="muted mt-2 text-sm">The Placements team will add resources and challenges here.</p>}
       </section>
 
-      <section id="mock" className="card mb-6 scroll-mt-6">
-        <h2 className="font-bold text-navy">Mock interviews</h2>
-        <p className="muted text-sm">Practise with someone from our team before the real thing. You get feedback and a rating after.</p>
-        {(mocks ?? []).length ? <ul className="mt-3 divide-y divide-line text-sm">{mocks!.map((m) => (
-          <li key={m.id} className="py-3"><p><b className="text-navy">{m.topic}</b> <span className={`pill ${MOCK_STATUS[m.status][1]}`}>{MOCK_STATUS[m.status][0]}</span></p>
-            {m.status === "requested" ? <p className="muted text-xs">Asked {day(m.created_at)}. The Placements team will pick a time and let you know.</p> : null}
-            {m.at && m.status !== "cancelled" ? <p className="mt-1">{meetingWhen(m.at)} (IST){m.place ? <> · {/^https?:\/\//.test(m.place) ? <a className="text-brand-600 underline" href={m.place} target="_blank" rel="noopener noreferrer">Join link</a> : m.place}</> : null}</p> : null}
-            {m.status === "done" ? <div className="mt-2 rounded-lg bg-mist p-3"><p className="font-semibold">Rating: {m.rating}/5</p>{m.feedback ? <p className="mt-1 whitespace-pre-line text-slate-700">{m.feedback}</p> : null}</div> : null}
-            {m.status === "requested" || m.status === "scheduled" ? <form action={cancelMock} className="mt-1"><input type="hidden" name="id" value={m.id} /><Confirm message="Cancel this mock interview?" className="text-xs text-red-600 underline">Cancel</Confirm></form> : null}
-          </li>))}</ul> : null}
-        {!openMock ? <form action={requestMock} className="mt-3 grid gap-2 border-t border-line pt-3 sm:grid-cols-2">
-          <label className="block"><span className="label">What to practise</span><input className="input" name="topic" required minLength={3} maxLength={200} placeholder="e.g. DevOps fresher interview: Linux, Docker, CI/CD" /></label>
-          <label className="block"><span className="label">Times that suit you (optional)</span><input className="input" name="note" maxLength={1000} placeholder="e.g. weekday evenings after 6, or Saturday morning" /></label>
-          <div><button className="btn">Ask for a mock interview</button></div></form> : null}
-      </section>
 
       <section id="profile" className="card mb-6 scroll-mt-6">
         <h2 className="font-bold text-navy">What companies see</h2>

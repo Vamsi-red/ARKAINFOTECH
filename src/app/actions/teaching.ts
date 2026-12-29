@@ -182,9 +182,9 @@ export async function addAssignment(form: FormData) {
   const { base } = await requireBatchWrite(batch);
   const title = str(form, "title").slice(0, 160), due = str(form, "due_on");
   if (!title) go(base, batch, "assignments", "Give the assignment a title.", "error");
-  const { error } = await (await createClient()).from("assignments").insert({ batch_id: batch, title, instructions: str(form, "instructions").slice(0, 4000), due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null });
+  const { error } = await (await createClient()).from("assignments").insert({ batch_id: batch, kind: str(form, "kind") === "project" ? "project" : "assignment", title, instructions: str(form, "instructions").slice(0, 4000), due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null });
   if (error) go(base, batch, "assignments", error.message, "error");
-  go(base, batch, "assignments", "Assignment added. Students see it in their course page.");
+  go(base, batch, "assignments", "Added. Students see it in their course page and under Assignments or Projects.");
 }
 export async function deleteAssignment(form: FormData) {
   const batch = str(form, "batch_id"), id = str(form, "id");

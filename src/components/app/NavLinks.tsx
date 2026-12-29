@@ -21,6 +21,10 @@ const ICONS: Record<string, string> = {
   Website: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18",
   People: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 20v-1a5 5 0 0 1 10 0v1M16 11a3 3 0 1 0 0-6M21 20v-1a5 5 0 0 0-4-4.9",
   Insights: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  Career: "M4 8h16v11H4zM9 8V5h6v3M4 13h16",
+  Practice: "M8 9l-4 3 4 3M16 9l4 3-4 3M13 6l-2 12",
+  Learning: "M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z",
+  Account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
 };
 const Line = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
@@ -40,7 +44,8 @@ export default function NavLinks({ nav }: { nav: Nav }) {
         <div key={g.title} className="nav-g">
           <p className={`nav-gt${g.links.some((l) => l[0] === current) ? " on" : ""}`}>{ICONS[g.title] ? <Line d={ICONS[g.title]} /> : <i className="mx-[5px] size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />}<span>{g.title}</span></p>
           <div className="sub"><span className="fly-t">{g.title}</span>
-            {g.links.map(([href, label]) => (
+            {g.links.map(([href, label]) => href === "/auth/signout" ? ( // signing out is a POST, so it's a button in a form
+              <form key={href} action={href} method="post"><button className="nav-btn" data-track="logout"><Line d="M9 6l6 6-6 6" /><span>{label}</span></button></form>) : (
               <Link key={href} href={href} ref={href === current ? on : undefined} aria-current={href === current ? "page" : undefined} className={href === current ? "on" : undefined}>
                 <Line d="M9 6l6 6-6 6" /><span>{label}</span></Link>))}
           </div>

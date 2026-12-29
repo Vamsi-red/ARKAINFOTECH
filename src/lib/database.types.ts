@@ -37,6 +37,26 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"ai_calls": {
+                  Row: {
+                    "created_at": string,"id": number,"kind": string,"tokens": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"kind": string,"tokens"?: number,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"kind"?: string,"tokens"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ai_calls_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"announcements": {
                   Row: {
                     "audience": string,"batch_id": string | null,"body": string,"course_id": string | null,"created_at": string,"created_by": string | null,"id": string,"title": string,"until": string | null
@@ -201,14 +221,14 @@ isOneToOne: false
                   ]
                 },"assignments": {
                   Row: {
-                    "batch_id": string,"created_at": string,"due_on": string | null,"id": string,"instructions": string,"title": string
+                    "batch_id": string,"created_at": string,"due_on": string | null,"id": string,"instructions": string,"kind": string,"title": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id": string,"created_at"?: string,"due_on"?: string | null,"id"?: string,"instructions"?: string,"title": string
+                    "batch_id": string,"created_at"?: string,"due_on"?: string | null,"id"?: string,"instructions"?: string,"kind"?: string,"title": string
                   }
                   Update: {
-                    "batch_id"?: string,"created_at"?: string,"due_on"?: string | null,"id"?: string,"instructions"?: string,"title"?: string
+                    "batch_id"?: string,"created_at"?: string,"due_on"?: string | null,"id"?: string,"instructions"?: string,"kind"?: string,"title"?: string
                   }
                   Relationships: [
                     {
@@ -1971,6 +1991,26 @@ isOneToOne: false
       foreignKeyName: "placements_student_id_fkey"
       columns: ["student_id"]
 isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"portfolios": {
+                  Row: {
+                    "about": string,"github_url": string | null,"headline": string,"is_public": boolean,"linkedin_url": string | null,"projects": NonNullable<Json>,"skills": string,"slug": string,"student_id": string,"updated_at": string,"website_url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "about"?: string,"github_url"?: string | null,"headline"?: string,"is_public"?: boolean,"linkedin_url"?: string | null,"projects"?: NonNullable<Json>,"skills"?: string,"slug": string,"student_id": string,"updated_at"?: string,"website_url"?: string | null
+                  }
+                  Update: {
+                    "about"?: string,"github_url"?: string | null,"headline"?: string,"is_public"?: boolean,"linkedin_url"?: string | null,"projects"?: NonNullable<Json>,"skills"?: string,"slug"?: string,"student_id"?: string,"updated_at"?: string,"website_url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "portfolios_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: true
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     }

@@ -1,4 +1,5 @@
 import Shell from "@/components/app/Shell";
+import type { Nav } from "@/components/app/NavLinks";
 import { requireStudent } from "@/lib/auth";
 import { has } from "@/lib/roles";
 import { cookies } from "next/headers";
@@ -6,9 +7,16 @@ import { cookies } from "next/headers";
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const [{ profile }, jar] = await Promise.all([requireStudent(), cookies()]);
   const t = jar.get("theme")?.value, theme = t === "dark" || t === "auto" ? t : undefined; // set on Profile → Appearance
-  const nav: [string, string][] = [["/portal", "Dashboard"], ["/portal/courses", "My courses"], ["/portal/progress", "My progress"], ["/portal/plan", "My plan"], ["/portal/classes", "Live classes"], ["/portal/browse", "Browse courses"], ["/portal/career", "Career"], ["/portal/payments", "Payments"], ["/portal/support", "Help & support"], ["/portal/profile", "Profile"]];
+  const nav: Nav = [
+    ["/portal", "Dashboard"], ["/portal/courses", "Courses"], ["/portal/projects", "Projects"], ["/portal/assignments", "Assignments"], ["/portal/quizzes", "Quizzes"], ["/portal/community", "Community"],
+    "Career", ["/portal/career", "Jobs"], ["/portal/ats-checker", "ATS checker"], ["/portal/ai-mentor", "AI mentor"], ["/portal/mock-interview", "Mock interview"], ["/portal/portfolio", "Portfolio builder"],
+    "Practice", ["/portal/console-lab", "Console lab"], ["/portal/classes", "Live meetings"], ["/portal/messages", "Messages"],
+    "Learning", ["/portal/progress", "My progress"], ["/portal/plan", "My plan"], ["/portal/browse", "Browse courses"], ["/portal/payments", "Payments"],
+    "Account", ["/portal/profile", "Settings"], ["/portal/support", "Report issue"],
+  ];
   if (profile.role === "admin") nav.push(["/admin", "Admin dashboard"]);
   if (has(profile, "manager")) nav.push(["/manager", "Manager portal"]);
+  nav.push(["/auth/signout", "Sign out"]);
   return (
     <Shell area="Student portal" nav={nav} name={profile.full_name || profile.email || ""} bell="/portal/notifications" theme={theme}>
       {!profile.phone ? (

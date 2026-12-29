@@ -44,7 +44,7 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ m
     ...(classes ?? []).map((c) => ({ day: new Date(c.starts_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind: "class" as const, text: `${istTime(c.starts_at)} ${c.title || "Class"}`, href: "/portal/classes" })),
     ...(tests ?? []).map((t) => ({ day: t.due_on!, kind: "test" as const, text: `Test due: ${t.title}`, href: `/portal/courses/${slugOf(t.batch_id)}/tests/${t.id}` })),
     ...(tasks ?? []).filter((a) => !done(a.id)).map((a) => ({ day: a.due_on!, kind: "task" as const, text: `Assignment due: ${a.title}`, href: `/portal/courses/${slugOf(a.batch_id)}#assignments` })),
-    ...(mocks ?? []).filter((m) => m.at).map((m) => ({ day: new Date(m.at!).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind: "mock" as const, text: `Mock interview ${istTime(m.at!)}: ${m.topic}`, href: "/portal/career#mock" })),
+    ...(mocks ?? []).filter((m) => m.at).map((m) => ({ day: new Date(m.at!).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind: "mock" as const, text: `Mock interview ${istTime(m.at!)}: ${m.topic}`, href: "/portal/mock-interview" })),
     ...(dues ?? []).map((d) => ({ day: d.due_on, kind: "fee" as const, text: `Fee due: ₹${(d.amount / 100).toLocaleString("en-IN")} (${d.courses?.title})`, href: "/portal/payments" })),
     ...open.filter((e) => e.access_until).map((e) => ({ day: e.access_until!, kind: "access" as const, text: `Access ends: ${e.courses?.title}`, href: `/portal/courses/${e.courses?.slug}` })),
     ...open.filter((e) => e.target_on && !e.completed_at).map((e) => ({ day: e.target_on!, kind: "goal" as const, text: `Your goal: finish ${e.courses?.title}`, href: "/portal/plan" })),

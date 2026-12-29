@@ -62,7 +62,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
     // their own batch (enrolment checked above), even when it's hidden from the website, e.g. running or full
     createAdminClient().from("batches").select("name, starts_on, ends_on, schedule, group_url, trainer_id").eq("id", bid).maybeSingle(),
     sb.from("class_sessions").select("id, starts_at, minutes, title, meet_url, recording_url, notes, cancelled_at, cancel_reason").eq("batch_id", bid).order("starts_at"),
-    sb.from("assignments").select("id, title, instructions, due_on").eq("batch_id", bid).order("created_at"),
+    sb.from("assignments").select("id, kind, title, instructions, due_on").eq("batch_id", bid).order("created_at"),
   ]) : [{ data: null }, { data: [] }, { data: [] }];
   const heldIds = (sessions ?? []).filter((x) => x.starts_at <= now && !x.cancelled_at).map((x) => x.id);
   const [{ data: att }, { data: subs }, rule] = await Promise.all([
@@ -151,8 +151,8 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
           <ul className="space-y-4">{tasks.map((t) => {
             const mine = (subs ?? []).find((x) => x.assignment_id === t.id);
             return (
-              <li key={t.id} className="rounded-xl p-4 ring-1 ring-line">
-                <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-navy">{t.title}</b>
+              <li key={t.id} id={`work-${t.id}`} className="scroll-mt-6 rounded-xl p-4 ring-1 ring-line">
+                <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-navy">{t.title}{t.kind === "project" ? <span className="pill ml-2 bg-blue-50 text-brand-600">Project</span> : null}</b>
                   <span className="flex gap-2 text-xs">{t.due_on ? <span className="pill bg-mist text-slate-600">due {dayLabel(t.due_on)}</span> : null}
                     {mine ? <span className={`pill ${WORK_STATUS[mine.status]?.cls}`}>{WORK_STATUS[mine.status]?.label}{mine.status === "approved" && mine.grade ? ` · ${mine.grade}` : ""}</span> : <span className="pill bg-mist text-slate-500">Not started</span>}</span></div>
                 {t.instructions ? <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{t.instructions}</p> : null}

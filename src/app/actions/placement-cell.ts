@@ -271,8 +271,8 @@ export async function solveChallenge(form: FormData) {
 
 // Mock interviews: the student asks (one open request at a time); Placements schedules, then records feedback.
 export async function requestMock(form: FormData) {
-  const { profile } = await requireStudent("/portal/career");
-  const topic = str(form, "topic").slice(0, 200), note = opt(form, "note", 1000), back = "/portal/career#mock";
+  const { profile } = await requireStudent("/portal/mock-interview");
+  const topic = str(form, "topic").slice(0, 200), note = opt(form, "note", 1000), back = "/portal/mock-interview";
   if (topic.length < 3) go(back, "Say what you'd like to practise.", "error");
   const db = createAdminClient();
   const { data: open } = await db.from("mock_interviews").select("id").eq("student_id", profile.id).in("status", ["requested", "scheduled"]).limit(1);
@@ -285,15 +285,15 @@ export async function requestMock(form: FormData) {
   refresh(); go(back, "Requested. The Placements team will pick a time and let you know.");
 }
 export async function cancelMock(form: FormData) {
-  const { profile } = await requireStudent("/portal/career");
+  const { profile } = await requireStudent("/portal/mock-interview");
   const placement = profile.role === "admin" || has(profile, "placement"), id = str(form, "id");
-  const back = placement && str(form, "from") === "prep" ? `${PREP}#mock` : "/portal/career#mock";
+  const back = placement && str(form, "from") === "prep" ? `${PREP}#mock` : "/portal/mock-interview";
   if (!isId(id)) go(back, "Not found.", "error");
   const db = createAdminClient();
   let q = db.from("mock_interviews").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", id).in("status", ["requested", "scheduled"]);
   if (!placement) q = q.eq("student_id", profile.id); // students cancel only their own
   const { data: m } = await q.select("student_id, topic").maybeSingle();
-  if (m && m.student_id !== profile.id) await notify([{ user_id: m.student_id, title: "Your mock interview was cancelled", body: `${m.topic}. Ask for another one any time.`, url: "/portal/career#mock" }]);
+  if (m && m.student_id !== profile.id) await notify([{ user_id: m.student_id, title: "Your mock interview was cancelled", body: `${m.topic}. Ask for another one any time.`, url: "/portal/mock-interview" }]);
   refresh(); go(back, m ? "Cancelled." : "Already done or cancelled.");
 }
 export async function scheduleMock(form: FormData) {
@@ -308,7 +308,7 @@ export async function scheduleMock(form: FormData) {
     .eq("id", id).in("status", ["requested", "scheduled"]).select("student_id, topic").maybeSingle();
   if (!m) go(PREP, "Already done or cancelled.", "error");
   const s = await studentOf(m!.student_id), line = `${meetingWhen(at!.toISOString())} (IST)${place ? ` · ${place}` : ""}`;
-  if (s) await tell(s, `Mock interview booked: ${meetingWhen(at!.toISOString())}`, [`Your mock interview (${m!.topic}) is on ${line}.`, ...(who ? [`Interviewer: ${who.full_name || "from the Arka team"}.`] : []), "Join on time with your resume ready."], { label: "See details", url: `${career}#mock` });
+  if (s) await tell(s, `Mock interview booked: ${meetingWhen(at!.toISOString())}`, [`Your mock interview (${m!.topic}) is on ${line}.`, ...(who ? [`Interviewer: ${who.full_name || "from the Arka team"}.`] : []), "Join on time with your resume ready."], { label: "See details", url: `${siteUrl()}/portal/mock-interview` });
   if (who && who.id !== s?.id) await tell(who, `You're taking a mock interview: ${s?.full_name || "a student"}`, [`${m!.topic}, on ${line}.`, "Share your feedback with the Placements team after, so they can record it for the student."]);
   refresh(); go(back, "Scheduled. The student has been told.");
 }
@@ -322,7 +322,7 @@ export async function finishMock(form: FormData) {
     .eq("id", id).in("status", ["scheduled", "done"]).select("student_id, topic").maybeSingle();
   if (!m) go(back, "Schedule it first.", "error");
   const s = await studentOf(m!.student_id);
-  if (s) await tell(s, "Feedback on your mock interview", [`${m!.topic}: rated ${rating}/5.`, feedback!.slice(0, 600)], { label: "Read it", url: `${career}#mock` });
+  if (s) await tell(s, "Feedback on your mock interview", [`${m!.topic}: rated ${rating}/5.`, feedback!.slice(0, 600)], { label: "Read it", url: `${siteUrl()}/portal/mock-interview` });
   refresh(); go(back, "Feedback saved. The student has been told.");
 }
 

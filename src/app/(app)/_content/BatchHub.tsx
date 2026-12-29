@@ -270,7 +270,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
           const mine = (subs ?? []).filter((s) => s.assignment_id === t.id), waiting = mine.filter((s) => s.status === "submitted" || s.status === "reviewing").length;
           return (
             <details key={t.id} className="card" open={waiting > 0}>
-              <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span className="font-bold text-navy">{t.title}</span>
+              <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2"><span className="font-bold text-navy">{t.title}{t.kind === "project" ? <span className="pill ml-2 bg-blue-50 text-brand-600">Project</span> : null}</span>
                 <span className="flex gap-2 text-xs">{t.due_on ? <span className="pill bg-mist text-slate-600">due {dayLabel(t.due_on)}</span> : null}<span className="pill bg-mist text-slate-600">{mine.length}/{active.length} submitted</span>{waiting ? <span className="pill bg-amber-50 text-amber-800">{waiting} to review</span> : null}</span></summary>
               {t.instructions ? <p className="mt-3 whitespace-pre-line text-sm text-slate-600">{t.instructions}</p> : null}
               <ul className="mt-3 divide-y divide-line">{active.map((r) => {
@@ -298,6 +298,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
         })}{!tasks?.length ? <p className="muted card">No assignments yet. Students submit a link (e.g. GitHub) or a file, and you approve it or say what to improve.</p> : null}</div>
         <form action={addAssignment} className="card h-fit space-y-3">{bid}
           <h2 className="font-bold text-navy">New assignment or project</h2>
+          <label className="block"><span className="label">Type</span><select className="input" name="kind"><option value="assignment">Assignment</option><option value="project">Project</option></select></label>
           <label className="block"><span className="label">Title</span><input className="input" name="title" required placeholder="e.g. CI/CD pipeline project" /></label>
           <label className="block"><span className="label">Instructions</span><textarea className="input min-h-28" name="instructions" placeholder="What to build, what to submit (GitHub link, deployed URL…)" /></label>
           <label className="block"><span className="label">Due date (optional)</span><input className="input" type="date" name="due_on" /></label>

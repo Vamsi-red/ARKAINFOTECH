@@ -59,3 +59,9 @@ export async function batchBoard(batchId: string, courseId: string, me: string) 
   return { top: rows.filter((r) => !r.hidden || r.id === me).slice(0, 10).map((r) => ({ rank: rows.indexOf(r) + 1, name: r.id === me ? "You" : r.name, points: r.points, me: r.id === me })),
     rank: mine + 1, points: rows[mine]?.points ?? 0, of: rows.length, hidden: rows[mine]?.hidden ?? false };
 }
+
+// The student's active courses with their batch, for the pages that gather work from every course (assignments, quizzes, community).
+export async function myCourses(db: DB, studentId: string) {
+  const { data } = await db.from("enrolments").select("batch_id, courses(id, title, slug)").eq("student_id", studentId).eq("status", "active");
+  return (data ?? []).flatMap((e) => (e.courses ? [{ batch: e.batch_id, ...e.courses }] : []));
+}

@@ -627,6 +627,7 @@ body{color:var(--ink)}
 .cpd .price{font-weight:700;color:var(--navy)}
 /* footer */
 .foot-wrap{background:var(--navy)}
+footer.site{background:#eaf2fd}
 @media (min-width:901px){.fgrid{grid-template-columns:2fr 1fr 1fr 1.3fr}}
 .fcol a{overflow-wrap:anywhere}
 .social a{color:var(--navy)}.social svg{fill:currentColor}.social .wa{color:#25d366}.social .ig svg{fill:none}

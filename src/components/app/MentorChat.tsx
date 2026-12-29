@@ -9,6 +9,7 @@ export function AiText({ text }: { text: string }) {
   return <div className="prose-preview ai-md" dangerouslySetInnerHTML={{ __html: markdown(text.replace(/^(\s*)\* /gm, "$1- ").replace(/^# /gm, "## ")) }} />;
 }
 
+export const OFFLINE = "Couldn't reach Arka. Reload the page and try again.";
 const listen = (cb: () => void) => { addEventListener("storage", cb); addEventListener("ai-chat", cb); return () => { removeEventListener("storage", cb); removeEventListener("ai-chat", cb); }; };
 
 // The AI mentor chat, or a mock interview with the AI (mode "interview": pick a role first). The chat is kept in this browser only.
@@ -32,7 +33,8 @@ export default function MentorChat({ mode, starters = [] }: { mode: "mentor" | "
     const next: Turn[] = [...turns, { role: "user", text: q }];
     setTurns(next); setText(""); setError("");
     start(async () => {
-      const r = await askAi(mode, next, topic);
+      // a call that fails outright (network down, or the site was updated while this page was open) shows a message, not the error page
+      const r = await askAi(mode, next, topic).catch(() => ({ error: OFFLINE }));
       if ("text" in r) setTurns([...next, { role: "model", text: r.text }]);
       else { setError(r.error); setTurns(turns); setText(q); } // give the question back to try again
     });

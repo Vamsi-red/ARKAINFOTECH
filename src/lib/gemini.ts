@@ -29,7 +29,7 @@ export async function askGemini(userId: string, kind: "mentor" | "interview" | "
   const data = (await res.json().catch(() => ({}))) as Reply;
   if (!res.ok) {
     console.error("gemini", res.status, data.error?.message);
-    return { error: res.status === 429 ? "The AI is busy right now. Try again in a minute." : "The AI couldn't answer just now. Please try again." };
+    return { error: res.status === 429 ? "The AI is busy right now. Try again in a minute." : `The AI couldn't answer just now (code ${res.status}). Please try again.` };
   }
   await db.from("ai_calls").insert({ user_id: userId, kind, tokens: data.usageMetadata?.totalTokenCount ?? 0 });
   const c = data.candidates?.[0], text = c?.content?.parts?.map((p) => p.text ?? "").join("").trim();

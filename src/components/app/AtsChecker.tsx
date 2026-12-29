@@ -2,7 +2,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { scoreResume } from "@/lib/ats";
 import { atsFeedback } from "@/app/actions/ai";
-import { AiText } from "./MentorChat";
+import { AiText, OFFLINE } from "./MentorChat";
 
 // Paste a resume (and a job description): the score updates as you type, in the browser. AI feedback is a button away.
 export default function AtsChecker({ initialResume = "" }: { initialResume?: string }) {
@@ -10,7 +10,7 @@ export default function AtsChecker({ initialResume = "" }: { initialResume?: str
   const [ai, setAi] = useState(""), [error, setError] = useState(""), [pending, start] = useTransition();
   const r = useMemo(() => (resume.trim().length > 80 ? scoreResume(resume, job) : null), [resume, job]);
   const tone = (got: number, max: number) => (got / max >= 0.8 ? "bg-emerald-500" : got / max >= 0.5 ? "bg-amber-500" : "bg-red-500");
-  const askAi = () => start(async () => { setError(""); const x = await atsFeedback(resume, job); if ("text" in x) setAi(x.text); else setError(x.error); });
+  const askAi = () => start(async () => { setError(""); const x = await atsFeedback(resume, job).catch(() => ({ error: OFFLINE })); if ("text" in x) setAi(x.text); else setError(x.error); });
   return (
     <div className="grid items-start gap-6 xl:grid-cols-2">
       <div className="space-y-4">

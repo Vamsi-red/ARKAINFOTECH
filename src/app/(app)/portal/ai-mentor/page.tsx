@@ -13,7 +13,7 @@ export default async function AiMentor() {
     <>
       <PageTitle title="AI mentor" sub={`Your study helper, any time: concepts, code and errors, study plans and interviews. ${AI_PER_DAY} answers a day.`} />
       <div className="max-w-3xl">
-        <MentorChat mode="mentor" starters={STARTERS} />
+        <MentorChat starters={STARTERS} />
         <p className="muted mt-3 text-xs">The AI can make mistakes: check important answers with your trainer. Don&apos;t share passwords or personal details. Your chat stays in this browser.</p>
       </div>
     </>

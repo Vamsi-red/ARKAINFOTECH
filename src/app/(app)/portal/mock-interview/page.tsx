@@ -5,15 +5,18 @@ import { meetingWhen } from "@/lib/work";
 import { cancelMock, requestMock } from "@/app/actions/placement-cell";
 import { MOCK_STATUS } from "@/lib/placements";
 import { AI_PER_DAY } from "@/lib/gemini";
+import { QUESTIONS } from "@/lib/interview";
 import { Flash, PageTitle, day } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
-import MentorChat from "@/components/app/MentorChat";
+import AiInterview from "@/components/app/AiInterview";
+import { resumeFor, resumeText } from "@/lib/resume";
 
 export const metadata: Metadata = { title: "Mock interview" };
 
-// Practise any time with the AI interviewer, or ask for a mock interview with the Placements team (feedback and a rating after).
+// Practise any time with Kiran, the AI interviewer (a spoken interview on the role, job post and resume, with a report),
+// or ask for a mock interview with the Placements team (feedback and a rating after).
 export default async function MockInterview({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
-  const { user } = await requireStudent("/portal/mock-interview");
+  const { user, profile } = await requireStudent("/portal/mock-interview");
   const sp = await searchParams;
   const { data: mocks } = await (await createClient()).from("mock_interviews").select("id, topic, note, status, at, place, feedback, rating, created_at").eq("student_id", user.id).order("created_at", { ascending: false });
   const openMock = (mocks ?? []).find((m) => m.status === "requested" || m.status === "scheduled");
@@ -21,8 +24,8 @@ export default async function MockInterview({ searchParams }: { searchParams: Pr
     <>
       <PageTitle title="Mock interview" sub="Practise before the real thing: with the AI any time, or with someone from our team." />
       <Flash ok={sp.ok} error={sp.error} />
-      <div className="grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
-        <div><MentorChat mode="interview" /><p className="muted mt-2 text-xs">AI practice counts toward your {AI_PER_DAY} AI answers a day. Your interview stays in this browser.</p></div>
+      <div className="space-y-6">
+        <div><AiInterview resume={resumeText(await resumeFor(user.id))} name={profile.full_name?.split(" ")[0] || "You"} /><p className="muted mt-2 text-xs">Each of Kiran&apos;s questions and the report count toward your {AI_PER_DAY} AI answers a day ({QUESTIONS + 1} for a full interview). Your interview stays in this browser. Speaking uses your browser&apos;s speech service.</p></div>
         <section id="mock" className="card scroll-mt-6">
           <h2 className="font-bold text-navy">With our team</h2>
           <p className="muted text-sm">Practise with someone from our team before the real thing. You get feedback and a rating after.</p>

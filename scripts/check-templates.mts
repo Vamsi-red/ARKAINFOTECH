@@ -240,3 +240,18 @@ eq(toVtt("just some text"), null, "no timings");
 { const s = { starts_at: "2027-01-01T10:00:00Z", minutes: 60, cancelled_at: null }, at = (iso: string) => classOn(s, Date.parse(iso));
   eq([at("2027-01-01T09:44:00Z"), at("2027-01-01T09:46:00Z"), at("2027-01-01T11:14:00Z"), at("2027-01-01T11:16:00Z"), classOn({ ...s, cancelled_at: "x" }, Date.parse("2027-01-01T10:10:00Z"))].join(), "false,true,true,false,false", "class on window"); }
 console.log("lms check ok");
+
+import { readReport } from "../src/lib/interview.ts";
+{
+  const r = readReport('```json\n{"rating": 4.4, "areas": {"technical": 9, "communication": 3}, "summary": " You did well. ", "strengths": ["Clear intro", "", 5], "improve": ["Docker networking"], "answers": [{"question": "Tell me about yourself", "rating": 0, "note": "Good"}, {"note": "no question"}]}\n```')!;
+  eq(r.rating, 4, "report: rating rounded");
+  eq(r.verdict, "Ready for interviews", "report: verdict from rating");
+  eq(r.summary, "You did well.", "report: summary trimmed");
+  eq(JSON.stringify(r.areas), JSON.stringify([["Technical knowledge", 5], ["Communication", 3], ["Problem solving", 1], ["Confidence", 1]]), "report: areas clamped 1-5");
+  eq(JSON.stringify(r.strengths), JSON.stringify(["Clear intro"]), "report: empty and non-text points dropped");
+  eq(r.answers.length, 1, "report: answers need a question");
+  eq(r.answers[0].rating, 1, "report: answer rating clamped");
+  eq(readReport("not json"), null, "report: bad JSON");
+  eq(readReport('{"rating": 3}'), null, "report: no summary");
+}
+console.log("interview check ok");

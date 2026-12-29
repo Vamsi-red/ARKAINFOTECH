@@ -16,6 +16,7 @@ const PARTS: [label: string, table: string, column: string][] = [
   ["questions_and_support", "tickets", "student_id"], ["community_posts", "discussion_posts", "author_id"], ["community_replies", "discussion_replies", "author_id"],
   ["documents", "student_documents", "student_id"], ["placement_profile", "placement_students", "student_id"], ["job_applications", "placement_applications", "student_id"],
   ["mock_interviews", "mock_interviews", "student_id"], ["referrals", "referrals", "referrer_id"], ["notifications", "notifications", "user_id"],
+  ["portfolio", "portfolios", "student_id"], ["resume", "resumes", "student_id"], ["ai_answers_log", "ai_calls", "user_id"],
 ];
 
 export async function GET(req: NextRequest) {

@@ -155,11 +155,12 @@ export async function deleteNote(form: FormData) {
 
 // Leaderboard: a student can keep themselves off their batch's board (they still see their own place).
 export async function setLeaderboard(form: FormData) {
-  const { profile } = await requireStudent("/portal/progress");
+  const back = form.get("back") === "/portal/leaderboard" ? "/portal/leaderboard" : "/portal/progress";
+  const { profile } = await requireStudent(back);
   const hide = String(form.get("hide")) === "1";
   await createAdminClient().from("profiles").update({ hide_leaderboard: hide }).eq("id", profile.id);
-  revalidatePath("/portal/progress");
-  redirect(`/portal/progress?ok=${encodeURIComponent(hide ? "Done: others won't see you on the leaderboard." : "You're on the leaderboard again.")}`);
+  revalidatePath(back);
+  redirect(`${back}?ok=${encodeURIComponent(hide ? "Done: others won't see you on the leaderboard." : "You're on the leaderboard again.")}`);
 }
 
 // A student asks for money back on one of their payments, with a reason (and an amount, or everything still refundable).

@@ -5,8 +5,8 @@ import { atsFeedback } from "@/app/actions/ai";
 import { AiText } from "./MentorChat";
 
 // Paste a resume (and a job description): the score updates as you type, in the browser. AI feedback is a button away.
-export default function AtsChecker() {
-  const [resume, setResume] = useState(""), [job, setJob] = useState("");
+export default function AtsChecker({ initialResume = "" }: { initialResume?: string }) {
+  const [resume, setResume] = useState(initialResume), [job, setJob] = useState("");
   const [ai, setAi] = useState(""), [error, setError] = useState(""), [pending, start] = useTransition();
   const r = useMemo(() => (resume.trim().length > 80 ? scoreResume(resume, job) : null), [resume, job]);
   const tone = (got: number, max: number) => (got / max >= 0.8 ? "bg-emerald-500" : got / max >= 0.5 ? "bg-amber-500" : "bg-red-500");

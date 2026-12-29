@@ -11,6 +11,7 @@ import { learningTime, recentLessons } from "@/lib/learning";
 import { accessOpen, clock, hm } from "@/lib/lms-core";
 
 import { lockedCourses } from "@/lib/register";
+import { jobReady } from "@/lib/job-ready";
 import LockedCourses from "./LockedCourses";
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -60,6 +61,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const slugOf = (courseId: string) => (enrolments ?? []).find((e) => e.course_id === courseId)?.courses?.slug;
   const watchHref = (r: { course_id: string; lesson: string }) => `/portal/courses/${slugOf(r.course_id)}/watch?v=${r.lesson}`;
   const certs = (enrolments ?? []).filter((e) => e.certificate_code && e.courses);
+  const ready = await jobReady(profile), nextStep = ready.steps.find((x) => !x.done);
   return (
     <>
       <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"}`} sub="Your learning at a glance." />
@@ -102,6 +104,24 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Stat label="Fee due" value={<a href="/portal/payments" className="whitespace-nowrap hover:underline">{paise(due)}</a>}
           hint={overdue.length ? <b className="text-red-600">{paise(overdue.reduce((a, d) => a + d.amount, 0))} overdue</b> : dues?.length ? `Next: ${niceDay(dues[0].due_on)}` : "All paid"} />
       </div>
+
+      <section className="card mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Job-ready score</p>
+            <p className="text-lg font-bold text-navy">{ready.score}%<span className="ml-2 text-sm font-normal text-slate-500">{ready.steps.filter((x) => x.done).length} of {ready.steps.length} steps done</span></p></div>
+          {nextStep ? <a className="btn-ghost" href={nextStep.href}>Next: {nextStep.label}</a> : <span className="pill bg-emerald-50 text-emerald-700">You&apos;re ready to apply</span>}
+        </div>
+        <div className="mt-3 h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-brand" style={{ width: `${ready.score}%` }} /></div>
+        <ul className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">{ready.steps.map((x) => (
+          <li key={x.label} className="flex items-start gap-2">
+            <svg viewBox="0 0 20 20" className={`mt-0.5 h-4 w-4 shrink-0 ${x.done ? "text-emerald-600" : "text-slate-300"}`} aria-hidden="true">{x.done ? <><circle cx="10" cy="10" r="10" fill="currentColor" /><path d="M5.5 10.5l3 3 6-6.5" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></> : <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" strokeWidth="2" />}</svg>
+            <span className="min-w-0">{x.done ? <span className="text-slate-500">{x.label}</span> : <a className="font-medium text-navy hover:underline" href={x.href}>{x.label}</a>}
+              <span className="sr-only">{x.done ? " (done)" : " (to do)"}</span>{x.done ? null : <span className="muted block text-xs">{x.hint}</span>}</span></li>))}</ul>
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3 text-sm">
+          {([["/portal/resume", "Resume builder"], ["/portal/ats-checker", "ATS checker"], ["/portal/ai-mentor", "AI mentor"], ["/portal/mock-interview", "Mock interview"], ["/portal/console-lab", "Console lab"]] as const).map(([href, label]) => (
+            <a key={href} href={href} className="rounded-md px-2.5 py-1 font-medium text-navy ring-1 ring-line hover:bg-mist">{label}</a>))}
+        </div>
+      </section>
 
       {news?.length ? (
         <section className="card mb-6"><h2 className="mb-3 font-bold text-navy">Announcements</h2>

@@ -29,35 +29,39 @@ export async function recentLessons(db: DB, studentId: string, courseIds: string
   return (rows ?? []).map((r) => ({ ...r, title: title(r.lesson) })).filter((r): r is typeof r & { title: string } => !!r.title); // a lesson since removed drops out
 }
 
-// A batch's leaderboard: points from lessons watched, approved assignments and test scores (best attempt). Read with the
-// service key and reduced to first name + initial and points; students who chose to stay off it aren't listed (they still see their own place).
-export async function batchBoard(batchId: string, courseId: string, me: string) {
-  const db = createAdminClient();
-  const [{ data: kids }, { keys }, { data: tasks }, { data: tests }] = await Promise.all([
+// A batch's leaderboard: points from lessons watched, classes attended, approved assignments and test scores (best attempt),
+// all time or since a moment (the last 7 days). Read with the service key and reduced to first name + initial and points;
+// students who chose to stay off it aren't listed (they still see their own place).
+export async function batchBoard(batchId: string, courseId: string, me: string, opts: { since?: string; limit?: number } = {}) {
+  const db = createAdminClient(), since = opts.since ?? "";
+  const [{ data: kids }, { keys }, { data: tasks }, { data: tests }, { data: held }] = await Promise.all([
     db.from("enrolments").select("student_id, profiles(full_name, hide_leaderboard)").eq("batch_id", batchId).eq("status", "active"),
     lessonsOf(db, courseId, batchId),
     db.from("assignments").select("id").eq("batch_id", batchId),
     db.from("assessments").select("id").eq("batch_id", batchId).not("published_at", "is", null),
+    db.from("class_sessions").select("id, starts_at").eq("batch_id", batchId).is("cancelled_at", null).lte("starts_at", new Date().toISOString()),
   ]);
   const ids = (kids ?? []).map((k) => k.student_id);
   if (!ids.length) return null;
-  const [{ data: seen }, { data: subs }, { data: res }] = await Promise.all([
-    keys.length ? db.from("lessons_watched").select("student_id, lesson").eq("course_id", courseId).in("student_id", ids) : Promise.resolve({ data: [] }),
-    tasks?.length ? db.from("submissions").select("student_id").eq("status", "approved").in("assignment_id", tasks.map((t) => t.id)) : Promise.resolve({ data: [] }),
-    tests?.length ? db.from("assessment_results").select("student_id, score, max_score").in("assessment_id", tests.map((t) => t.id)).not("score", "is", null) : Promise.resolve({ data: [] }),
+  const classes = (held ?? []).filter((c) => c.starts_at >= since).map((c) => c.id);
+  const [{ data: seen }, { data: subs }, { data: res }, { data: came }] = await Promise.all([
+    keys.length ? db.from("lessons_watched").select("student_id, lesson, at").eq("course_id", courseId).in("student_id", ids) : Promise.resolve({ data: null }),
+    tasks?.length ? db.from("submissions").select("student_id, reviewed_at").eq("status", "approved").in("assignment_id", tasks.map((t) => t.id)) : Promise.resolve({ data: null }),
+    tests?.length ? db.from("assessment_results").select("student_id, score, max_score, submitted_at, updated_at").in("assessment_id", tests.map((t) => t.id)).not("score", "is", null) : Promise.resolve({ data: null }),
+    classes.length ? db.from("attendance").select("student_id").eq("present", true).in("session_id", classes) : Promise.resolve({ data: null }),
   ]);
-  const inBatch = new Set(keys);
+  const inBatch = new Set(keys), after = (at: string | null) => !since || (!!at && at >= since);
   const rows = (kids ?? []).map((k) => {
-    const [first, ...rest] = (k.profiles?.full_name || "Student").trim().split(/\s+/);
+    const [first, ...rest] = (k.profiles?.full_name || "Student").trim().split(/\s+/), mine = <T extends { student_id: string }>(l: T[] | null) => (l ?? []).filter((x) => x.student_id === k.student_id);
     return {
       id: k.student_id, hidden: !!k.profiles?.hide_leaderboard, name: `${first}${rest.length ? ` ${rest.at(-1)![0]}.` : ""}`,
-      points: points((seen ?? []).filter((w) => w.student_id === k.student_id && inBatch.has(w.lesson)).length, (subs ?? []).filter((x) => x.student_id === k.student_id).length,
-        (res ?? []).filter((r) => r.student_id === k.student_id && r.max_score).map((r) => (Number(r.score) / r.max_score!) * 100)),
+      points: points(mine(seen).filter((w) => inBatch.has(w.lesson) && after(w.at)).length, mine(subs).filter((x) => after(x.reviewed_at)).length,
+        mine(res).filter((r) => r.max_score && after(r.submitted_at ?? r.updated_at)).map((r) => (Number(r.score) / r.max_score!) * 100), mine(came).length),
     };
   }).sort((a, b) => b.points - a.points);
-  const mine = rows.findIndex((r) => r.id === me);
-  return { top: rows.filter((r) => !r.hidden || r.id === me).slice(0, 10).map((r) => ({ rank: rows.indexOf(r) + 1, name: r.id === me ? "You" : r.name, points: r.points, me: r.id === me })),
-    rank: mine + 1, points: rows[mine]?.points ?? 0, of: rows.length, hidden: rows[mine]?.hidden ?? false };
+  const at = rows.findIndex((r) => r.id === me);
+  return { top: rows.filter((r) => !r.hidden || r.id === me).slice(0, opts.limit ?? 10).map((r) => ({ rank: rows.indexOf(r) + 1, name: r.id === me ? "You" : r.name, points: r.points, me: r.id === me })),
+    rank: at + 1, points: rows[at]?.points ?? 0, of: rows.length, hidden: rows[at]?.hidden ?? false };
 }
 
 // The student's active courses with their batch, for the pages that gather work from every course (assignments, quizzes, community).

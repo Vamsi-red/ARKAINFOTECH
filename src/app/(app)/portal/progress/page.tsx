@@ -122,7 +122,7 @@ export default async function MyProgress({ searchParams }: { searchParams: Promi
                 <li key={r.rank + r.name} className={`flex justify-between gap-2 py-1.5 ${r.me ? "font-semibold text-navy" : ""}`}><span>#{r.rank} {r.name}</span><span>{r.points}</span></li>))}</ol>
               <p className="muted mt-2 text-xs">10 points a lesson watched, 50 an assignment approved, plus your score % on each test. Names show as first name and initial.</p>
               <form action={setLeaderboard} className="mt-2"><input type="hidden" name="hide" value={board.hidden ? "0" : "1"} />
-                <button className="text-xs text-slate-600 underline">{board.hidden ? "Show me on the leaderboard again" : "Keep me off the leaderboard"}</button>
+                <button className="text-xs text-slate-600 underline">{board.hidden ? "Show me on the leaderboard again" : "Keep me off the leaderboard"}</button> <a className="ml-3 text-xs font-semibold text-brand-600 underline" href="/portal/leaderboard">Full leaderboard</a>
                 {board.hidden ? <span className="muted ml-2 text-xs">Others don&apos;t see you; you still see your place.</span> : null}</form>
             </details> : null}
           </section>);

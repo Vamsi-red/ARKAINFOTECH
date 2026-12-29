@@ -213,6 +213,7 @@ eq(progressOf({ ...lmsBase, held: ["s"], marked: new Set(["s"]), present: new Se
 eq(accessOpen(null, "2027-01-10") && accessOpen("2027-01-10", "2027-01-10") && !accessOpen("2027-01-09", "2027-01-10"), true, "access: lifetime, last day open, day after closed");
 eq(ownPath("u1/a.png", "u1") && !ownPath("u2/a.png", "u1") && !ownPath("u1/../u2/a.png", "u1") && !ownPath("u1/" + "x".repeat(300), "u1"), true, "ownPath: own folder only");
 eq(points(3, 1, [80, 50.4]), 30 + 50 + 130, "points: 10 a lesson, 50 approved work, test %");
+eq(points(3, 1, [80, 50.4], 2), 30 + 20 + 50 + 130, "points: 10 a class attended");
 { const zero = badges({ lessons: 0, bestStreak: 0, notes: 0, approved: 0, testsPassed: 0, perfect: 0, completed: 0, hours: 0 });
   const some = badges({ lessons: 12, bestStreak: 8, notes: 0, approved: 1, testsPassed: 0, perfect: 0, completed: 0, hours: 0.5 });
   eq(zero.earned === 0 && zero.next?.name === "First lesson", true, "badges: none yet, next is the first lesson");

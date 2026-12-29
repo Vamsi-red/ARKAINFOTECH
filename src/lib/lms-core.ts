@@ -78,8 +78,8 @@ export function badges(s: BadgeStats) {
   return { all, earned: all.filter((b) => b.got).length, next };
 }
 
-// Leaderboard points in a batch: 10 per lesson watched, 50 per approved assignment, and the score % of each test (best attempt).
-export const points = (lessons: number, approved: number, testPercents: number[]) => lessons * 10 + approved * 50 + Math.round(testPercents.reduce((a, p) => a + p, 0));
+// Leaderboard points: 10 a lesson watched, 10 a class attended, 50 an approved assignment, and each test's percentage.
+export const points = (lessons: number, approved: number, testPercents: number[], attended = 0) => lessons * 10 + attended * 10 + approved * 50 + Math.round(testPercents.reduce((a, p) => a + p, 0));
 
 // Dates as YYYY-MM-DD (India days). addDays("2026-12-30", 3) = "2027-01-02".
 export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);

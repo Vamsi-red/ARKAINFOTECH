@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { FIELDS, SLOTS, readResume } from "@/lib/resume";
 
 const str = (f: FormData, k: string, max: number) => String(f.get(k) ?? "").trim().slice(0, max);
 const link = (f: FormData, k: string) => { const v = str(f, k, 300); return /^https:\/\/[^\s]+\.[^\s]+$/.test(v) ? v : null; };
@@ -20,4 +21,20 @@ export async function savePortfolio(form: FormData) {
   });
   if (error) go(error.code === "23505" ? "That link name is taken. Try another." : "Could not save. Please try again.", "error");
   go(form.get("is_public") === "on" ? "Saved. Your portfolio is live: share the link below." : "Saved. Switch on Public when you're ready to share it.");
+}
+
+// Resume builder: the student's own row (RLS). Rows of the form come in as edu0_degree, exp1_points, prj2_link and so on.
+export async function saveResume(form: FormData) {
+  const { profile } = await requireStudent("/portal/resume");
+  const back = (msg: string, kind: "ok" | "error" = "ok"): never => redirect(`/portal/resume?${kind}=${encodeURIComponent(msg)}`);
+  const group = (key: keyof typeof FIELDS, prefix: string) => Array.from({ length: SLOTS[key] }, (_, i) => Object.fromEntries(Object.keys(FIELDS[key]).map((f) => [f, String(form.get(`${prefix}${i}_${f}`) ?? "")])));
+  const data = readResume({
+    ...Object.fromEntries(["headline", "summary", "skills", "github", "website", "certs", "achievements"].map((k) => [k, String(form.get(k) ?? "")])),
+    education: group("education", "edu"), experience: group("experience", "exp"), projects: group("projects", "prj"),
+  });
+  const bad = [data.github, data.website, ...data.projects.map((p) => p.link)].some((u) => u && !/^https:\/\/[^\s]+\.[^\s]+$/.test(u));
+  if (bad) back("Links must start with https://", "error");
+  const { error } = await (await createClient()).from("resumes").upsert({ student_id: profile.id, data, updated_at: new Date().toISOString() });
+  if (error) back("Could not save. Please try again.", "error");
+  back("Saved. Open View and print to see it on one page.");
 }

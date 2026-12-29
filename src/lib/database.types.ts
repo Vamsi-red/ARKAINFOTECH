@@ -2387,6 +2387,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"resumes": {
+                  Row: {
+                    "data": NonNullable<Json>,"student_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "data"?: NonNullable<Json>,"student_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "data"?: NonNullable<Json>,"student_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "resumes_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"reviews": {
                   Row: {
                     "created_at": string,"created_by": string | null,"due_on": string,"goals": string | null,"hr_at": string | null,"hr_by": string | null,"hr_note": string | null,"hr_rating": number | null,"id": string,"manager_at": string | null,"manager_by": string | null,"manager_note": string | null,"manager_rating": number | null,"period": string,"recorded_by": string | null,"reviewer_id": string | null,"self_at": string | null,"self_note": string | null,"self_rating": number | null,"status": string,"user_id": string

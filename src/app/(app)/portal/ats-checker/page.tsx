@@ -15,7 +15,7 @@ export default async function AtsCheckerPage({ searchParams }: { searchParams: P
       <PageTitle title="ATS checker" sub={fromResume ? "Your resume from the Resume builder is filled in. Paste a job description to check it against a real opening." : "See how hiring software reads your resume: keywords, sections, length and impact. Your resume isn't saved."}>
         <a className="btn-ghost" href="/portal/resume">Resume builder</a>
       </PageTitle>
-      <AtsChecker initialResume={initial} />
+      <AtsChecker initialResume={initial} uid={profile.id} />
     </>
   );
 }

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { meetingInput, meetingWhen } from "@/lib/work";
 import { Flash, PageTitle, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
+import Uploader from "@/components/app/Uploader";
 import { addPrep, cancelMock, finishMock, removePrep, scheduleMock } from "@/app/actions/placement-cell";
 import { MOCK_STATUS, PREP_KINDS } from "@/lib/placements";
 
@@ -64,7 +65,7 @@ export default async function Prep({ searchParams }: { searchParams: Promise<{ o
           <h2 className="font-bold text-navy">Add</h2>
           <label className="block"><span className="label">What is it?</span><select className="input" name="kind" defaultValue="interview">{Object.entries(PREP_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label className="block"><span className="label">Title</span><input className="input" name="title" required minLength={3} maxLength={160} placeholder="e.g. 50 Linux interview questions" /></label>
-          <label className="block"><span className="label">Link</span><input className="input" type="url" name="url" maxLength={500} placeholder="https://… (a doc, video, HackerRank problem)" /></label>
+          <Uploader bucket="public-media" folder="prep" name="url" accept="application/pdf,image/png,image/jpeg,image/webp" label="File from your computer (PDF or image), or paste a link: a doc, video, HackerRank problem" link />
           <label className="block"><span className="label">Or text</span><textarea className="input min-h-20" name="body" maxLength={4000} placeholder="Tips, the problem statement…" /></label>
           <label className="block"><span className="label">For</span><select className="input" name="course_id" defaultValue=""><option value="">All students</option>{courses?.map((c) => <option key={c.id} value={c.id}>{c.title} students</option>)}</select></label>
           <button className="btn">Add</button>

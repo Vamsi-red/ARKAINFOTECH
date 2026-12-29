@@ -7,6 +7,8 @@ import { todayIST } from "@/lib/enquiry-query";
 import { accessOpen } from "@/lib/lms-core";
 import { Flash, PageTitle, when } from "@/components/app/ui";
 import Confirm from "@/components/app/Confirm";
+import Uploader from "@/components/app/Uploader";
+import { isOurImage } from "@/lib/media";
 import { addPost, addReply, removePost } from "@/app/actions/community";
 
 export const metadata: Metadata = { title: "Community" };
@@ -50,7 +52,8 @@ export default async function Community({ params, searchParams }: { params: Prom
             <article key={p.id} id={`p-${p.id}`} className="card scroll-mt-6">
               <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="font-bold text-navy">{p.title}</h2><By id={p.author_id} at={p.created_at} /></div>{remove(p.id, p.author_id)}</div>
               <p className="mt-2 whitespace-pre-line text-sm text-slate-800">{p.body}</p>
-              {p.url ? <a className="mt-2 inline-block break-all text-sm font-semibold text-brand-600 underline" href={p.url} target="_blank" rel="noopener noreferrer nofollow">{p.url}</a> : null}
+              {p.url && isOurImage(p.url, "community") ? <a href={p.url} target="_blank" rel="noopener"><img src={p.url} alt={`Screenshot: ${p.title}`} className="mt-2 max-h-80 rounded-lg ring-1 ring-line" /></a>
+                : p.url ? <a className="mt-2 inline-block break-all text-sm font-semibold text-brand-600 underline" href={p.url} target="_blank" rel="noopener noreferrer nofollow">{p.url}</a> : null}
               {p.discussion_replies.length ? <ul className="mt-4 space-y-3 border-l-2 border-line pl-4">{[...p.discussion_replies].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((r) => (
                 <li key={r.id}><div className="flex items-start justify-between gap-3"><By id={r.author_id} at={r.created_at} />{remove(r.id, r.author_id, true)}</div>
                   <p className="mt-0.5 whitespace-pre-line text-sm text-slate-800">{r.body}</p></li>))}</ul> : null}
@@ -66,7 +69,7 @@ export default async function Community({ params, searchParams }: { params: Prom
           <p className="muted text-xs">{TABS[kind][1]}. Everyone on this course can see it.</p>
           <label className="block"><span className="label">Title</span><input className="input" name="title" required minLength={3} maxLength={150} placeholder={kind === "qa" ? "e.g. Pod stuck in CrashLoopBackOff" : kind === "intro" ? "e.g. Hi from Hyderabad!" : "e.g. CI/CD pipeline for a Flask app"} /></label>
           <label className="block"><span className="label">{kind === "qa" ? "Details" : "Message"}</span><textarea className="input min-h-28" name="body" required maxLength={4000} /></label>
-          {kind !== "intro" ? <label className="block"><span className="label">Link (optional)</span><input className="input" type="url" name="url" maxLength={500} placeholder="https://github.com/you/project" /></label> : null}
+          {kind !== "intro" ? <Uploader bucket="public-media" folder={`community/${profile.id}`} name="url" accept="image/png,image/jpeg,image/webp" label="Screenshot from your computer, or a link (optional)" link /> : null}
           <button className="btn">Post</button>
         </form>
       </div>

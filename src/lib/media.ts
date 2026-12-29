@@ -7,9 +7,14 @@ import { createAdminClient } from "./supabase/admin";
 // ponytail: loads all text each time; fine for a few hundred rows, index it if the blog grows huge.
 export type Usage = { label: string; text: string }[];
 
+// An image uploaded to our public bucket, in this folder (e.g. "community/<user id>"): shown inline, and the only kind of
+// screenshot a portfolio project keeps.
+const PUBLIC = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/public-media/`;
+export const isOurImage = (u: string | null | undefined, folder: string) => !!u && u.startsWith(`${PUBLIC}${folder}/`) && !u.includes("..") && /\.(webp|png|jpe?g|gif|avif)$/i.test(u);
+
 export async function mediaUsage(): Promise<Usage> {
   const db = createAdminClient();
-  const [courses, tracks, trainers, placements, posts, content, batches, resources, sessions, broadcasts] = await Promise.all([
+  const [courses, tracks, trainers, placements, posts, content, batches, resources, sessions, broadcasts, prep, community, portfolios] = await Promise.all([
     db.from("courses").select("title, image_url, syllabus_pdf_url, sample_url, description"),
     db.from("tracks").select("name, image_url"),
     db.from("trainers").select("name, photo_url"),
@@ -20,6 +25,9 @@ export async function mediaUsage(): Promise<Usage> {
     db.from("course_resources").select("title, url, body"),
     db.from("class_sessions").select("title, recording_url"),
     db.from("broadcasts").select("subject, body"),
+    db.from("career_resources").select("title, url"),
+    db.from("discussion_posts").select("title, url"),
+    db.from("portfolios").select("slug, projects"),
   ]);
   const u: Usage = [];
   for (const c of courses.data ?? []) {
@@ -35,6 +43,9 @@ export async function mediaUsage(): Promise<Usage> {
   for (const r of resources.data ?? []) u.push({ label: `Course material: ${r.title}`, text: `${r.url ?? ""} ${r.body ?? ""}` });
   for (const s of sessions.data ?? []) u.push({ label: `Class recording: ${s.title ?? "class"}`, text: s.recording_url ?? "" });
   for (const b of broadcasts.data ?? []) u.push({ label: `Broadcast: ${b.subject}`, text: b.body ?? "" });
+  for (const r of prep.data ?? []) u.push({ label: `Placement prep: ${r.title}`, text: r.url ?? "" });
+  for (const p of community.data ?? []) u.push({ label: `Community post: ${p.title}`, text: p.url ?? "" });
+  for (const p of portfolios.data ?? []) u.push({ label: `Portfolio: ${p.slug}`, text: JSON.stringify(p.projects) });
   return u.filter((x) => x.text);
 }
 

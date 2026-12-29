@@ -1,13 +1,13 @@
 import "server-only";
 import { createAdminClient } from "./supabase/admin";
 
-// Google Gemini for the AI mentor, the AI mock interview and resume feedback. json: ask for a JSON reply (the interview report). Key: GEMINI_API_KEY in Vercel (never in code).
+// Google Gemini for the AI mentor, the AI mock interview and resume feedback. opts.json asks for a JSON reply (the interview report); opts.file sends a PDF or photo with the first turn (a resume to read). Key: GEMINI_API_KEY in Vercel (never in code).
 // GEMINI_MODEL switches model without a code change; the default is the cheap stable Flash-Lite.
 export const AI_PER_DAY = 30; // AI answers a student can get in a day (India time), all three tools together
 export type Turn = { role: "user" | "model"; text: string };
 type Reply = { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[]; promptFeedback?: { blockReason?: string }; usageMetadata?: { totalTokenCount?: number }; error?: { message?: string } };
 
-export async function askGemini(userId: string, kind: "mentor" | "interview" | "ats", system: string, turns: Turn[], json = false): Promise<{ text: string } | { error: string }> {
+export async function askGemini(userId: string, kind: "mentor" | "interview" | "ats", system: string, turns: Turn[], opts: { json?: boolean; file?: { mimeType: string; data: string } } = {}): Promise<{ text: string } | { error: string }> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { error: "The AI tools aren't switched on yet. Please ask the Arka team." };
   const db = createAdminClient();
@@ -20,8 +20,8 @@ export async function askGemini(userId: string, kind: "mentor" | "interview" | "
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
-      contents: turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
-      generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: "LOW" }, ...(json ? { responseMimeType: "application/json" } : {}) },
+      contents: turns.map((t, i) => ({ role: t.role, parts: [...(i === 0 && opts.file ? [{ inlineData: opts.file }] : []), { text: t.text }] })),
+      generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: "LOW" }, ...(opts.json ? { responseMimeType: "application/json" } : {}) },
     }),
     signal: AbortSignal.timeout(45_000),
   }).catch((e: Error) => e);
@@ -34,5 +34,5 @@ export async function askGemini(userId: string, kind: "mentor" | "interview" | "
   await db.from("ai_calls").insert({ user_id: userId, kind, tokens: data.usageMetadata?.totalTokenCount ?? 0 });
   const c = data.candidates?.[0], text = c?.content?.parts?.map((p) => p.text ?? "").join("").trim();
   if (!text) return { error: data.promptFeedback?.blockReason || c?.finishReason === "SAFETY" ? "The AI can't help with that one. Try asking another way." : "No answer came back. Please try again." };
-  return { text: c?.finishReason === "MAX_TOKENS" && !json ? `${text}\n\n(Cut short. Ask it to continue.)` : text };
+  return { text: c?.finishReason === "MAX_TOKENS" && !opts.json ? `${text}\n\n(Cut short. Ask it to continue.)` : text };
 }

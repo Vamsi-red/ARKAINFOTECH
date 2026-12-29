@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { batchProgress, batchTests } from "@/lib/progress";
 import { lessonsOf } from "@/lib/lessons";
 import { createAdminClient } from "@/lib/supabase/admin";
+import Uploader from "@/components/app/Uploader";
 import Tests from "./Tests";
 import { completeEnrolments, undoCompletion } from "@/app/actions/completion";
 import { addAssignment, addMaterial, addSessions, cancelClass, deleteAssignment, deleteBatchAnnouncement, deleteMaterial, deleteSession, postBatchAnnouncement, reviewSubmission, saveAttendance, saveGroupLink, startClass, updateSession, meetForClass } from "@/app/actions/teaching";
@@ -230,6 +231,8 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
       sb.from("class_sessions").select("id, starts_at, title").eq("batch_id", id).is("cancelled_at", null).order("starts_at", { ascending: false }).limit(100),
     ]);
     const own = (mats ?? []).filter((m) => m.kind === "video" && ownPlayer(m)).map((m) => m.id);
+    const paths = (mats ?? []).flatMap((m) => (m.file_path ? [m.file_path] : []));
+    const signed = paths.length ? (await createAdminClient().storage.from("course-files").createSignedUrls(paths, 3600)).data ?? [] : [];
     const subs = new Set(own.length ? ((await sb.from("lesson_captions").select("resource_id").in("resource_id", own)).data ?? []).map((c) => c.resource_id) : []);
     const classLabel = (c: { starts_at: string; title: string | null }) => `${new Date(c.starts_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })} · ${c.title || "Class"}`;
     body = (
@@ -237,7 +240,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
         <section className="card"><h2 className="mb-2 font-bold text-navy">This batch&apos;s materials</h2>
           <p className="muted mb-3 text-sm">Only students in this batch see these (recordings, datasets, slides). Course-wide materials are on the course page{isAdmin ? <> (<a className="underline" href={`/admin/courses/${b.course_id}#resources`}>edit</a>)</> : null}.</p>
           {mats?.length ? <ul className="divide-y divide-line">{mats.map((m) => (
-            <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><div><p className="font-semibold"><KindTag kind={m.kind} />{m.title}{m.session_id ? <span className="font-normal text-slate-500"> · for {(() => { const c = classes?.find((x) => x.id === m.session_id); return c ? classLabel(c) : "a class"; })()}</span> : null}</p>{m.url ? <a className="break-all text-xs text-brand-600 underline" href={m.url} target="_blank" rel="noopener">{m.url}</a> : <p className="muted text-xs">{m.body?.slice(0, 120)}</p>}
+            <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><div><p className="font-semibold"><KindTag kind={m.kind} />{m.title}{m.session_id ? <span className="font-normal text-slate-500"> · for {(() => { const c = classes?.find((x) => x.id === m.session_id); return c ? classLabel(c) : "a class"; })()}</span> : null}</p>{m.url ? <a className="break-all text-xs text-brand-600 underline" href={m.url} target="_blank" rel="noopener">{m.url}</a> : m.file_path ? <a className="break-all text-xs text-brand-600 underline" href={signed.find((f) => f.path === m.file_path)?.signedUrl ?? undefined} target="_blank" rel="noopener">{m.file_path.split("/").at(-1)!.replace(/^\d+-/, "")}</a> : <p className="muted text-xs">{m.body?.slice(0, 120)}</p>}
               {own.includes(m.id) ? <Captions id={m.id} on={subs.has(m.id)} back={`${base}/batches/${id}?tab=materials`} /> : null}</div>
               <form action={deleteMaterial}>{bid}<input type="hidden" name="id" value={m.id} /><Confirm message="Remove this material?" className="text-xs text-red-600 underline">Remove</Confirm></form></li>
           ))}</ul> : <p className="muted">Nothing yet.</p>}
@@ -245,7 +248,8 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
         <form action={addMaterial} className="card h-fit space-y-3">{bid}
           <h2 className="font-bold text-navy">Add material</h2>
           <label className="block"><span className="label">Title</span><input className="input" name="title" required placeholder="e.g. Week 2 recording, Sales dataset" /></label>
-          <label className="block"><span className="label">Link</span><input className="input" type="url" name="url" placeholder="https://drive.google.com/… or YouTube (unlisted)" /></label>
+          <Uploader bucket="course-files" folder={`${b.course_id}/batch-${id}`} name="file_path" accept="*/*" label="File from your computer (PDF, slides, dataset, up to 100 MB)" />
+          <label className="block"><span className="label">Or a link</span><input className="input" type="url" name="url" placeholder="https://drive.google.com/… or YouTube (unlisted)" /></label>
           <label className="block"><span className="label">Or a note</span><textarea className="input min-h-20" name="body" placeholder="Text students should read" /></label>
           <label className="block"><span className="label">Key points (optional, for videos)</span><textarea className="input min-h-16" name="summary" maxLength={3000} placeholder="The main points, one per line. Shown under the video and in revision mode." /></label>
           <label className="block"><span className="label">Module (optional)</span><input className="input" name="module" list="modules" maxLength={120} placeholder="Groups videos in the lesson list" />

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Uploader from "@/components/app/Uploader";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { portfolioExtras } from "@/lib/portfolio";
@@ -13,7 +14,7 @@ export default async function PortfolioBuilder({ searchParams }: { searchParams:
   const { profile } = await requireStudent("/portal/portfolio");
   const sp = await searchParams;
   const [{ data: p }, extras] = await Promise.all([(await createClient()).from("portfolios").select("*").eq("student_id", profile.id).maybeSingle(), portfolioExtras(profile.id)]);
-  const projects = Array.isArray(p?.projects) ? (p.projects as { title?: string; url?: string; about?: string }[]) : [];
+  const projects = Array.isArray(p?.projects) ? (p.projects as { title?: string; url?: string; about?: string; image?: string }[]) : [];
   const url = p ? `${siteUrl()}/portfolio/${p.slug}` : null;
   return (
     <>
@@ -37,6 +38,9 @@ export default async function PortfolioBuilder({ searchParams }: { searchParams:
                 <label className="block"><span className="label">Title</span><input className="input" name={`p${i}_title`} maxLength={100} defaultValue={projects[i]?.title ?? ""} /></label>
                 <label className="block"><span className="label">Link (GitHub or live demo)</span><input className="input" type="url" name={`p${i}_url`} maxLength={300} defaultValue={projects[i]?.url ?? ""} placeholder="https://" /></label>
                 <label className="block sm:col-span-2"><span className="label">What it does and what you used</span><input className="input" name={`p${i}_about`} maxLength={300} defaultValue={projects[i]?.about ?? ""} /></label>
+                <div className="flex items-end gap-3 sm:col-span-2">{projects[i]?.image ? <img src={projects[i].image} alt="" className="h-14 w-24 shrink-0 rounded object-cover ring-1 ring-line" /> : null}
+                  <div className="flex-1"><Uploader bucket="public-media" folder={`portfolio/${profile.id}`} name={`p${i}_image`} accept="image/png,image/jpeg,image/webp" label={projects[i]?.image ? "Replace the screenshot" : "Screenshot from your computer (optional)"} current={projects[i]?.image} /></div>
+                  {projects[i]?.image ? <label className="flex items-center gap-1 pb-2 text-xs text-red-600"><input type="checkbox" name={`p${i}_noimage`} /> remove</label> : null}</div>
               </fieldset>))}
           </section>
         </div>

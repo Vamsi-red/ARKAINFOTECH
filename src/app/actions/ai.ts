@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { askGemini } from "@/lib/gemini";
 import { INTERVIEWER, QUESTIONS, readReport, type Report } from "@/lib/interview";
 
@@ -64,7 +65,7 @@ export async function interviewReport(s: unknown, history: unknown): Promise<{ r
   const r = await askGemini(x.profile.id, "interview", `You were the interviewer in this mock interview with ${x.name}, a fresher or junior candidate, for the role: ${x.s.role}. It has ended${answered < QUESTIONS ? `, early, after ${answered} answers` : ""}. Judge it honestly and fairly, as a real interviewer would: short, vague or wrong answers score low. Reply with JSON only, in exactly this shape:
 {"rating": 1-5, "areas": {"technical": 1-5, "communication": 1-5, "problemSolving": 1-5, "confidence": 1-5}, "summary": "...", "strengths": ["..."], "improve": ["..."], "answers": [{"question": "...", "rating": 1-5, "note": "..."}]}
 Ratings are whole numbers. summary: 5 or 6 sentences to ${x.name} ("You ...") on how the interview went overall. strengths: 2 to 4 specific things they did well, from their answers. improve: 3 to 5 specific, practical things to work on next (topics to study, how to structure answers, for example the STAR method for behavioural questions). answers: one item per question asked, the question shortened to under 15 words and a one-sentence note on the answer. No Markdown and no emojis.`,
-    [{ role: "user", text: `ROLE: ${x.s.role}\n\nJOB DESCRIPTION:\n${x.s.job}\n\nTRANSCRIPT:\n${transcript}` }], true);
+    [{ role: "user", text: `ROLE: ${x.s.role}\n\nJOB DESCRIPTION:\n${x.s.job}\n\nTRANSCRIPT:\n${transcript}` }], { json: true });
   if (!("text" in r)) return r;
   const report = readReport(r.text);
   return report ? { report } : { error: "The report didn't come through. Please try again." };
@@ -77,4 +78,22 @@ export async function atsFeedback(resume: string, job: string): Promise<{ text: 
   if (r.length < 200) return { error: "Paste your whole resume first." };
   return askGemini(profile.id, "ats", `You review resumes the way applicant tracking systems and Indian IT recruiters do, for a student or fresher. Reply with these parts, each with a short heading line: 1. Match: a score out of 100${j ? " for this job" : ""} and one line why. 2. Missing keywords: skills and terms ${j ? "from the job description " : "recruiters expect "}that the resume lacks. 3. Rewrite these lines: three to five weak lines from the resume, each as "Before:" and "After:" with a stronger, measurable version. 4. Format fixes: anything that trips ATS parsers or recruiters. Never invent experience, employers or numbers the resume doesn't show; where a number would help, write [add number]. ${RULES}`,
     [{ role: "user", text: `RESUME:\n${r}${j ? `\n\nJOB DESCRIPTION:\n${j}` : "\n\nNo job description given: review it for fresher IT roles in general."}` }]);
+}
+
+// A resume uploaded from the computer (a PDF or a photo, in the student's own folder), read into plain text for the
+// mock interview and the ATS checker. The file is deleted straight after: only the text is kept, in the browser.
+const READ = /^application\/pdf$|^image\/(png|jpeg|webp)$/;
+export async function readResumeFile(path: unknown): Promise<{ text: string } | { error: string }> {
+  const { profile } = await requireStudent("/portal");
+  const p = String(path ?? "");
+  if (!p.startsWith(`students/${profile.id}/resume-read/`) || p.includes("..")) return { error: "Upload your resume again." };
+  const store = createAdminClient().storage.from("student-files");
+  const { data: file } = await store.download(p);
+  await store.remove([p]);
+  if (!file || file.size > 5_000_000 || !READ.test(file.type)) return { error: "Upload a PDF or a photo of your resume, up to 5 MB." };
+  const r = await askGemini(profile.id, "ats", "You copy resumes into plain text. Reply with the resume's full text exactly as written, keeping its sections, line order, dates, links and contact details, with a blank line between sections and \"- \" for bullet points. Fix nothing, add nothing, no comments and no Markdown. If the file is not a resume or CV, reply with exactly: NOT_A_RESUME",
+    [{ role: "user", text: "Copy this resume as plain text." }], { file: { mimeType: file.type, data: Buffer.from(await file.arrayBuffer()).toString("base64") } });
+  if (!("text" in r)) return r;
+  if (r.text.startsWith("NOT_A_RESUME")) return { error: "That file doesn't look like a resume. Try another file." };
+  return { text: r.text.replace(/[*#`]/g, "").trim().slice(0, 15000) };
 }

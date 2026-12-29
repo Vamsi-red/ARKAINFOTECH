@@ -25,7 +25,7 @@ export default async function MockInterview({ searchParams }: { searchParams: Pr
       <PageTitle title="Mock interview" sub="Practise before the real thing: with the AI any time, or with someone from our team." />
       <Flash ok={sp.ok} error={sp.error} />
       <div className="space-y-6">
-        <div><AiInterview resume={resumeText(await resumeFor(user.id))} name={profile.full_name?.split(" ")[0] || "You"} /><p className="muted mt-2 text-xs">Each of Kiran&apos;s questions and the report count toward your {AI_PER_DAY} AI answers a day ({QUESTIONS + 1} for a full interview). Your interview stays in this browser. Speaking uses your browser&apos;s speech service.</p></div>
+        <div><AiInterview uid={user.id} resume={resumeText(await resumeFor(user.id))} name={profile.full_name?.split(" ")[0] || "You"} /><p className="muted mt-2 text-xs">Each of Kiran&apos;s questions and the report count toward your {AI_PER_DAY} AI answers a day ({QUESTIONS + 1} for a full interview). Your interview stays in this browser. Speaking uses your browser&apos;s speech service.</p></div>
         <section id="mock" className="card scroll-mt-6">
           <h2 className="font-bold text-navy">With our team</h2>
           <p className="muted text-sm">Practise with someone from our team before the real thing. You get feedback and a rating after.</p>

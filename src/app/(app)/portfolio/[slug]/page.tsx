@@ -16,7 +16,7 @@ export default async function Portfolio({ params }: Props) {
   const p = await load((await params).slug);
   if (!p) notFound();
   const { person, certificates, approved } = await portfolioExtras(p.student_id);
-  const mine = (Array.isArray(p.projects) ? p.projects as { title: string; url?: string; about?: string }[] : []).filter((x) => x?.title);
+  const mine = (Array.isArray(p.projects) ? p.projects as { title: string; url?: string; about?: string; image?: string }[] : []).filter((x) => x?.title);
   const skills = p.skills.split(",").map((s) => s.trim()).filter(Boolean);
   const study = [person?.qualification && person.specialization ? `${person.qualification} in ${person.specialization}` : person?.qualification, person?.college, person?.graduation_year].filter(Boolean).join(", ");
   const links = [["GitHub", p.github_url], ["LinkedIn", p.linkedin_url], ["Website", p.website_url]].filter((l): l is [string, string] => !!l[1]);
@@ -33,7 +33,7 @@ export default async function Portfolio({ params }: Props) {
         {skills.length ? <section className="card"><h2 className="font-bold text-navy">Skills</h2><ul className="mt-3 flex flex-wrap gap-2">{skills.map((s) => <li key={s} className="pill bg-blue-50 text-brand-600">{s}</li>)}</ul></section> : null}
         {mine.length || approved.length ? <section className="card"><h2 className="font-bold text-navy">Projects</h2>
           <ul className="mt-3 space-y-4">
-            {mine.map((x, i) => <li key={`m${i}`}><p className="font-semibold text-ink">{x.url ? <a className="hover:text-brand-600 hover:underline" href={x.url} target="_blank" rel="noopener noreferrer nofollow">{x.title}</a> : x.title}</p>{x.about ? <p className="text-sm text-slate-600">{x.about}</p> : null}</li>)}
+            {mine.map((x, i) => <li key={`m${i}`}>{x.image ? <img src={x.image} alt={`Screenshot of ${x.title}`} className="mb-2 max-h-72 w-full rounded-lg object-cover object-top ring-1 ring-line" /> : null}<p className="font-semibold text-ink">{x.url ? <a className="hover:text-brand-600 hover:underline" href={x.url} target="_blank" rel="noopener noreferrer nofollow">{x.title}</a> : x.title}</p>{x.about ? <p className="text-sm text-slate-600">{x.about}</p> : null}</li>)}
             {approved.map((x, i) => <li key={`a${i}`}><p className="font-semibold text-ink"><a className="hover:text-brand-600 hover:underline" href={x.url} target="_blank" rel="noopener noreferrer nofollow">{x.title}</a></p><p className="text-sm text-slate-600">{x.project ? "Course project" : "Course assignment"}, reviewed and approved by an Arka Infotech trainer</p></li>)}
           </ul></section> : null}
         {certificates.length ? <section className="card"><h2 className="font-bold text-navy">Certificates</h2>

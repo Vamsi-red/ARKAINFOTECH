@@ -5,7 +5,7 @@ import { toWebp } from "@/lib/to-webp";
 
 // Uploads straight from the browser to Supabase Storage (who may upload is enforced by storage RLS),
 // then hands the stored URL/path to the surrounding form via a hidden input.
-// Photos are converted to WebP (max 1920px) in the browser first; `link` adds a "paste an image link" box.
+// Photos are converted to WebP (max 1920px) in the browser first; `link` adds a "paste a link" box.
 export default function Uploader({ bucket, folder, name, accept, label, current, link, onUploaded }: {
   bucket: "public-media" | "course-files" | "work-files" | "accounts-files" | "student-files" | "staff-files" | "submission-files" | "ticket-files"; folder: string; name: string; accept: string; label: string; current?: string | null; link?: boolean;
   onUploaded?: (value: string) => void; // e.g. save right away instead of waiting for the form's Save button
@@ -43,7 +43,7 @@ export default function Uploader({ bucket, folder, name, accept, label, current,
       <span className="label">{label}</span>
       <input className="input" type="file" accept={accept} onChange={onFile} disabled={busy} aria-label={label} />
       {busy ? <span className="upbar mt-2" role="progressbar" aria-label="Uploading" aria-busy="true"><i /></span> : null}
-      {link ? <input className="input mt-2" type="url" value={value.startsWith("https://") ? value : ""} onChange={(e) => { setValue(e.target.value); setState(""); }} placeholder="…or paste an image link (https://…)" aria-label={`${label} link`} /> : null}
+      {link ? <input className="input mt-2" type="url" value={value.startsWith("https://") ? value : ""} onChange={(e) => { setValue(e.target.value); setState(""); }} placeholder="…or paste a link (https://…)" aria-label={`${label} link`} /> : null}
       <input type="hidden" name={name} value={value} />
       {state ? <span className="mt-1 block text-xs text-slate-500" role="status">{state}</span> : null}
     </span>

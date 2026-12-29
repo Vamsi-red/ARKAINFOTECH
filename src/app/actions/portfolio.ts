@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { isOurImage } from "@/lib/media";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { FIELDS, SLOTS, readResume } from "@/lib/resume";
@@ -14,7 +15,8 @@ export async function savePortfolio(form: FormData) {
   const slug = str(form, "slug", 40).toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(slug)) go("Your link name needs 3 to 40 letters, numbers or dashes, like priya-sharma.", "error");
   for (const k of ["github_url", "linkedin_url", "website_url"]) if (str(form, k, 300) && !link(form, k)) go("Links must start with https://", "error");
-  const projects = [0, 1, 2].map((i) => ({ title: str(form, `p${i}_title`, 100), url: link(form, `p${i}_url`) ?? "", about: str(form, `p${i}_about`, 300) })).filter((p) => p.title);
+  const shot = (i: number) => { const u = str(form, `p${i}_image`, 500); return form.get(`p${i}_noimage`) !== "on" && isOurImage(u, `portfolio/${profile.id}`) ? u : ""; };
+  const projects = [0, 1, 2].map((i) => ({ title: str(form, `p${i}_title`, 100), url: link(form, `p${i}_url`) ?? "", about: str(form, `p${i}_about`, 300), image: shot(i) })).filter((p) => p.title);
   const { error } = await (await createClient()).from("portfolios").upsert({
     student_id: profile.id, slug, headline: str(form, "headline", 120), about: str(form, "about", 2000), skills: str(form, "skills", 600), projects,
     github_url: link(form, "github_url"), linkedin_url: link(form, "linkedin_url"), website_url: link(form, "website_url"), is_public: form.get("is_public") === "on", updated_at: new Date().toISOString(),

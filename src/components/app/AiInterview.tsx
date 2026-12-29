@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { interviewReport, interviewTurn } from "@/app/actions/ai";
+import { interviewReport, interviewTurn, readResumeFile } from "@/app/actions/ai";
+import Uploader from "./Uploader";
 import type { Turn } from "@/lib/gemini";
 import { INTERVIEWER, QUESTIONS, type Report, type Setup } from "@/lib/interview";
 import { OFFLINE } from "./MentorChat";
@@ -41,10 +42,22 @@ async function begin(setup: Setup, voice: boolean) {
   return "";
 }
 
-export default function AiInterview({ resume, name }: { resume: string; name: string }) {
+// Upload a resume (PDF or photo) from the computer: it goes to the student's own folder, the AI reads it into text, the file is deleted.
+export function ResumeUpload({ uid, onText }: { uid: string; onText: (text: string) => void }) {
+  const [note, setNote] = useState(""), [pending, start] = useTransition();
+  return (
+    <div>
+      <Uploader bucket="student-files" folder={`students/${uid}/resume-read`} name="" accept="application/pdf,image/png,image/jpeg,image/webp" label="Upload your resume from your computer (PDF or a photo)"
+        onUploaded={(path) => start(async () => { setNote(""); const r = await readResumeFile(path).catch(() => ({ error: OFFLINE })); if ("text" in r) { onText(r.text); setNote("Read in below. Check it and fix anything it got wrong."); } else setNote(r.error); })} />
+      {pending || note ? <p className="mt-1 text-xs font-semibold text-navy" role="status">{pending ? "Reading your resume…" : note}</p> : null}
+    </div>
+  );
+}
+
+export default function AiInterview({ resume, name, uid }: { resume: string; name: string; uid: string }) {
   const raw = useSyncExternalStore(onRoom, () => localStorage.getItem(KEY), () => null);
   const room = useMemo(() => { try { return JSON.parse(raw || "null") as Room | null; } catch { return null; } }, [raw]);
-  if (!room?.turns?.length) return <SetupForm resume={resume} />;
+  if (!room?.turns?.length) return <SetupForm resume={resume} uid={uid} />;
   if (room.report) return <ReportCard room={room} report={room.report} />;
   return <InterviewRoom room={room} name={name} />;
 }
@@ -67,8 +80,8 @@ function Transcript({ turns }: { turns: Turn[] }) {
   );
 }
 
-function SetupForm({ resume }: { resume: string }) {
-  const [pending, start] = useTransition(), [error, setError] = useState("");
+function SetupForm({ resume, uid }: { resume: string; uid: string }) {
+  const [pending, start] = useTransition(), [error, setError] = useState(""), [cv, setCv] = useState(resume);
   return (
     <form className="card space-y-4" onSubmit={(e) => {
       e.preventDefault();
@@ -85,8 +98,11 @@ function SetupForm({ resume }: { resume: string }) {
       </div>
       <label className="block"><span className="label">Role you&apos;re preparing for</span><input className="input" name="role" required minLength={3} maxLength={200} placeholder="e.g. Junior DevOps Engineer" /></label>
       <label className="block"><span className="label">Job description</span><textarea className="input" name="job" required minLength={30} maxLength={8000} rows={5} placeholder="Paste the job post, or write what the role needs: skills, tools, experience." /></label>
-      <label className="block"><span className="label">Your resume</span><textarea className="input font-mono text-[13px]" name="resume" required minLength={100} maxLength={15000} rows={8} defaultValue={resume} placeholder="Paste your resume." />
-        <span className="muted mt-1 block text-xs">Filled in from your Resume builder. Edit it or paste another.</span></label>
+      <div className="space-y-2">
+        <ResumeUpload uid={uid} onText={setCv} />
+        <label className="block"><span className="label">Your resume</span><textarea className="input font-mono text-[13px]" name="resume" required minLength={100} maxLength={15000} rows={8} value={cv} onChange={(e) => setCv(e.target.value)} placeholder="Upload your resume above, or paste it here." />
+          <span className="muted mt-1 block text-xs">Filled in from your Resume builder. Upload another, edit it or paste one.</span></label>
+      </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="voice" defaultChecked /> {INTERVIEWER.name} speaks the questions out loud</label>
       {error ? <p className="text-sm text-red-600" role="alert">{error}</p> : null}
       <button className="btn" disabled={pending}>{pending ? `Connecting you to ${INTERVIEWER.name}…` : "Start interview"}</button>

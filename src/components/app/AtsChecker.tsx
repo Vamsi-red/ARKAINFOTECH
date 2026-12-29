@@ -3,9 +3,10 @@ import { useMemo, useState, useTransition } from "react";
 import { scoreResume } from "@/lib/ats";
 import { atsFeedback } from "@/app/actions/ai";
 import { AiText, OFFLINE } from "./MentorChat";
+import { ResumeUpload } from "./AiInterview";
 
 // Paste a resume (and a job description): the score updates as you type, in the browser. AI feedback is a button away.
-export default function AtsChecker({ initialResume = "" }: { initialResume?: string }) {
+export default function AtsChecker({ initialResume = "", uid }: { initialResume?: string; uid: string }) {
   const [resume, setResume] = useState(initialResume), [job, setJob] = useState("");
   const [ai, setAi] = useState(""), [error, setError] = useState(""), [pending, start] = useTransition();
   const r = useMemo(() => (resume.trim().length > 80 ? scoreResume(resume, job) : null), [resume, job]);
@@ -14,8 +15,9 @@ export default function AtsChecker({ initialResume = "" }: { initialResume?: str
   return (
     <div className="grid items-start gap-6 xl:grid-cols-2">
       <div className="space-y-4">
-        <label className="card block"><span className="label">Your resume</span>
-          <textarea className="input min-h-72 font-mono text-[13px]" value={resume} onChange={(e) => { setResume(e.target.value); setAi(""); }} maxLength={15000} placeholder="Open your resume, select all (Ctrl+A), copy and paste it here." /></label>
+        <div className="card space-y-3"><ResumeUpload uid={uid} onText={(t) => { setResume(t); setAi(""); }} />
+        <label className="block"><span className="label">Your resume</span>
+          <textarea className="input min-h-72 font-mono text-[13px]" value={resume} onChange={(e) => { setResume(e.target.value); setAi(""); }} maxLength={15000} placeholder="Upload your resume above, or open it, select all (Ctrl+A), copy and paste it here." /></label></div>
         <label className="card block"><span className="label">Job description (optional, for a better match)</span>
           <textarea className="input min-h-40 text-[13px]" value={job} onChange={(e) => { setJob(e.target.value); setAi(""); }} maxLength={8000} placeholder="Paste the job post you want to apply for." /></label>
       </div>

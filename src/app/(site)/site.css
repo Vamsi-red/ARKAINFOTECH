@@ -704,13 +704,14 @@ html.a11y-motion .offer,html.a11y-motion .offer-scrim{animation:none}
 .recog-pill{display:inline-flex;align-items:center;gap:8px;background:#dbe9ff;color:var(--yellow);font-weight:700;font-size:14px;padding:9px 18px;border-radius:999px}
 .recog-title{font-size:clamp(28px,4vw,46px);font-weight:800;letter-spacing:-.035em;margin:22px 0 44px;color:var(--ink)}
 .recog-title .hl{color:var(--yellow)}
-.recog-row{--g:22px;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--g)}
-.recog-card{width:min(230px,calc(50% - 11px));max-width:230px;aspect-ratio:23/14;background:#fff;border-radius:18px;display:grid;place-items:center;padding:26px;position:relative;box-shadow:0 6px 24px rgba(11,31,115,.06);transition:transform .35s var(--ease),box-shadow .35s}
-.recog-card:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(11,31,115,.14)}
-.recog-card img{max-width:100%;max-height:100%;object-fit:contain}
+.recog-row{--g:16px;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--g)}
+/* same size as the partner cards (.partner) */
+.recog-card{flex:0 1 180px;width:180px;height:110px;min-width:0;background:#fff;border-radius:14px;display:grid;place-items:center;padding:16px;position:relative;box-shadow:0 4px 18px rgba(11,31,115,.06);transition:transform .35s var(--ease),box-shadow .35s}
+.recog-card:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(11,31,115,.12)}
+.recog-card img{max-width:100%;max-height:78px;object-fit:contain}
 .recog-card .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 /* phones: one row of small square cards (fine up to 4 logos; past that they get tiny) */
-@media (max-width:700px){.recog{padding:60px 0 40px}.recog-title{margin:18px 0 32px}.recog-row{--g:10px;flex-wrap:nowrap}.recog-card{flex:1 1 0;width:auto;max-width:110px;aspect-ratio:1;border-radius:14px;padding:10px}.recog-card img{max-height:80px}}
+@media (max-width:700px){.recog{padding:60px 0 40px}.recog-title{margin:18px 0 32px}.recog-row{--g:10px}.recog-card{flex:0 0 140px;width:140px;height:90px;padding:12px}.recog-card img{max-height:66px}}
 /* trainer cards */
 .trainer{padding:28px;gap:12px;transition:transform .35s var(--ease),box-shadow .35s;box-shadow:0 6px 24px rgba(11,31,115,.05)}
 .trainer:hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(11,31,115,.12)}
@@ -955,10 +956,12 @@ form>label,form>.full{min-width:0}
 /* --p (0 → 1) is set by SiteEffects as the row scrolls into view; without it the cards sit in their normal place */
 @media (prefers-reduced-motion:no-preference) {
   .recog-row{flex-wrap:nowrap}
-  .recog-card{flex:1 1 0;width:auto;--q:calc(1 - var(--p,1));
+  .recog-card{--q:calc(1 - var(--p,1));
     translate:calc(var(--k) * -1 * (100% + var(--g)) * var(--q)) calc(30px * var(--q));rotate:calc(var(--k) * 8deg * var(--q));scale:calc(1 - .1 * var(--q))}
 }
 html.a11y-motion .recog-card{translate:none;rotate:none;scale:none}
+/* phones: two rows of partner-sized cards, so no sliding out */
+@media (max-width:700px){.recog-row{flex-wrap:wrap}.recog-card{translate:none;rotate:none;scale:none}}
 
 /* companies our students work at: sliding row */
 .co-mq{margin:8px 0 28px}

@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { startVideoUpload } from "@/app/actions/videos";
+import { useEffect, useRef, useState } from "react";
+import { discardVideoUpload, startVideoUpload } from "@/app/actions/videos";
 
 // Upload a video file straight from the browser to Bunny Stream, in 8 MB pieces (the tus protocol): a dropped connection only
 // re-sends the current piece, and it waits and carries on by itself. When it's done, the hidden input holds the video id for the form.
@@ -56,16 +56,30 @@ async function upload(file: File, t: Ticket, progress: (done: number) => void, r
 
 export default function VideoUpload({ batch, label = "Or upload a video file" }: { batch?: string; label?: string }) {
   const [id, setId] = useState(""), [state, setState] = useState(""), [busy, setBusy] = useState(false), [pct, setPct] = useState(0);
-  useEffect(() => { // warn before leaving while it uploads
-    if (!busy) return;
+  const box = useRef<HTMLSpanElement>(null), picker = useRef<HTMLInputElement>(null);
+  useEffect(() => { // warn before leaving while it uploads, or with an upload not saved yet
+    if (!busy && !id) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     addEventListener("beforeunload", warn);
     return () => removeEventListener("beforeunload", warn);
-  }, [busy]);
+  }, [busy, id]);
+  useEffect(() => { // the form resets once it's saved: the video now belongs to the lesson, so start fresh
+    const form = box.current?.closest("form");
+    const clear = () => { setId(""); setPct(0); setState(""); };
+    form?.addEventListener("reset", clear);
+    return () => form?.removeEventListener("reset", clear);
+  }, []);
+  const discard = (old: string) => { if (old) discardVideoUpload({ batch }, old).catch(() => {}); };
+  function remove() {
+    discard(id);
+    setId(""); setPct(0); setState("Upload removed.");
+    if (picker.current) picker.current.value = "";
+  }
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("video/")) { setState("Pick a video file (MP4, MOV, WebM…)."); return; }
+    discard(id); // a different file replaces the upload before it
     setBusy(true); setId(""); setPct(0); setState("Starting…");
     try {
       const t = await startVideoUpload({ batch }, file.name);
@@ -80,13 +94,14 @@ export default function VideoUpload({ batch, label = "Or upload a video file" }:
     setBusy(false);
   }
   return (
-    <span className="block">
+    <span className="block" ref={box}>
       <span className="label">{label}</span>
-      <input className="input" type="file" accept="video/*" onChange={onFile} disabled={busy} aria-label={label} />
+      <input ref={picker} className="input" type="file" accept="video/*" onChange={onFile} disabled={busy} aria-label={label} />
       {busy ? <span className="mt-2 block h-2 overflow-hidden rounded-full bg-mist" role="progressbar" aria-label="Uploading" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <span className="block h-full rounded-full bg-brand-600 transition-all" style={{ width: `${pct}%` }} /></span> : null}
       <input type="hidden" name="bunny_id" value={id} />
       <span className="mt-1 block text-xs text-slate-500" role="status">{state || "Any size. It's converted to 240p–1080p so it plays smoothly on a weak signal."}</span>
+      {id && !busy ? <button type="button" onClick={remove} className="mt-1 text-xs text-red-600 underline">Remove this upload</button> : null}
     </span>
   );
 }

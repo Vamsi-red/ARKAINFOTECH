@@ -47,7 +47,7 @@ export default async function SalesReport({ admin, sp, tree = null }: { admin: b
     <>
       <PageTitle title={admin ? "Sales team" : "Team"} sub={`${label} · collections are before GST`}>
         <form method="get" className="flex gap-2"><select className="input" name="period" defaultValue={p.key} aria-label="Period">{periodOptions().map(([g, opts]) => <optgroup key={g} label={g}>{opts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</optgroup>)}</select><button className="btn-ghost">Show</button></form>
-        {admin ? <Downloads href={`/admin/sales/export?period=${p.key}`} label="Export CSV" /> : null}
+        {admin ? <Downloads href={`/admin/sales/export?period=${p.key}`} label="Export CSV" /> : <a className="btn-ghost" href="/sales/org">Org chart</a>}
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
 

@@ -49,7 +49,21 @@ export default async function SalesHome({ searchParams }: { searchParams: Promis
       <Flash ok={sp.ok} error={sp.error} />
       {profile.on_leave ? <p className="mb-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">You&apos;re on leave: new leads aren&apos;t being assigned to you.</p> : null}
 
-      <section className="card mb-6 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid gap-6 xl:grid-cols-2">
+        <section className="card p-0"><div className="flex items-center justify-between px-5 pt-5"><h2 className="font-bold text-navy">Follow up today</h2><a className="text-sm text-brand-600 underline" href="/sales/enquiries?due=1&owner=me">All</a></div>
+          {due.length ? <ul className="mt-2 divide-y divide-line">{due.map((e) => (
+            <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {e.phone}</p></div>
+              <span className="pill shrink-0 bg-red-50 text-red-700">{e.next_follow_up ? dayLabel(e.next_follow_up) : "waiting 24h+"}</span></li>))}</ul>
+            : <p className="muted px-5 pb-5 pt-2">Nothing due. Nice work.</p>}</section>
+
+        <section className="card p-0"><div className="px-5 pt-5"><h2 className="font-bold text-navy">Hottest leads</h2></div>
+          {hot.length ? <ul className="mt-2 divide-y divide-line">{hot.map((e) => (
+            <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {stageLabel(e.status)}</p></div>
+              <span className={`pill shrink-0 ${SCORE_TONE.Hot}`}>{e.hot ? "Hot: checkout" : "Hot"}</span></li>))}</ul>
+            : <p className="muted px-5 pb-5 pt-2">No hot leads right now.</p>}</section>
+      </div>
+
+      <section className="card my-6 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-4">
           <h2 className="font-bold text-navy">This month&apos;s target</h2>
           <Bar label={`Collected ${paise(me?.collected ?? 0)}${me?.targetRevenue ? ` of ${paise(me.targetRevenue)}` : ""}`} value={me?.collected ?? 0} of={me?.targetRevenue ?? 0} />
@@ -65,17 +79,12 @@ export default async function SalesHome({ searchParams }: { searchParams: Promis
         </div>
       </section>
 
-      <section className="card mb-6"><div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="font-bold text-navy">My leads by stage</h2><a className="text-sm text-brand-600 underline" href="/sales/enquiries?owner=me">Board</a></div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">{byStage.map(([s, n]) => (
-          <a key={s} href={`/sales/enquiries?view=list&owner=me&status=${s}`} className="rounded-xl bg-mist p-3 text-center hover:ring-1 hover:ring-brand"><p className="text-2xl font-bold text-navy">{n}</p><p className="text-xs text-slate-500">{STAGE_LABEL[s]}</p></a>))}</div>
-      </section>
-
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section className="card p-0"><div className="flex items-center justify-between px-5 pt-5"><h2 className="font-bold text-navy">Follow up today</h2><a className="text-sm text-brand-600 underline" href="/sales/enquiries?due=1&owner=me">All</a></div>
-          {due.length ? <ul className="mt-2 divide-y divide-line">{due.map((e) => (
-            <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {e.phone}</p></div>
-              <span className="pill shrink-0 bg-red-50 text-red-700">{e.next_follow_up ? dayLabel(e.next_follow_up) : "waiting 24h+"}</span></li>))}</ul>
-            : <p className="muted px-5 pb-5 pt-2">Nothing due. Nice work.</p>}</section>
+      <div className="mb-6 grid gap-6 xl:grid-cols-2">
+        <section className="card p-0"><div className="flex items-center justify-between px-5 pt-5"><h2 className="font-bold text-navy">Unassigned new leads</h2><a className="text-sm text-brand-600 underline" href="/sales/enquiries?owner=none&view=list">All</a></div>
+          {unassigned.length ? <ul className="mt-2 divide-y divide-line">{unassigned.map((e) => (
+            <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"}</p></div>
+              <a className="text-sm font-semibold text-brand-600 underline" href={`/sales/enquiries/${e.id}`}>Pick up</a></li>))}</ul>
+            : <p className="muted px-5 pb-5 pt-2">No unassigned leads waiting.</p>}</section>
 
         <section className="card p-0"><div className="px-5 pt-5"><h2 className="font-bold text-navy">Team leaderboard · {label}</h2></div>
           {board.length ? <ol className="mt-2 divide-y divide-line">{board.map((r, i) => (
@@ -83,19 +92,12 @@ export default async function SalesHome({ searchParams }: { searchParams: Promis
               <span><span className="mr-2 inline-block w-6 text-slate-400">{i < 3 ? <b className="text-amber-600">#{i + 1}</b> : `#${i + 1}`}</span>{r.name}{r.id === profile.id ? " (you)" : ""}</span>
               <span className="text-slate-600">{paise(r.collected)} · {r.enrols} enrolled</span></li>))}</ol>
             : <p className="muted px-5 pb-5 pt-2">No one on the sales team yet.</p>}</section>
-
-        <section className="card p-0"><div className="px-5 pt-5"><h2 className="font-bold text-navy">Hottest leads</h2></div>
-          {hot.length ? <ul className="mt-2 divide-y divide-line">{hot.map((e) => (
-            <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"} · {stageLabel(e.status)}</p></div>
-              <span className={`pill shrink-0 ${SCORE_TONE.Hot}`}>{e.hot ? "Hot: checkout" : "Hot"}</span></li>))}</ul>
-            : <p className="muted px-5 pb-5 pt-2">No hot leads right now.</p>}</section>
-
-        <section className="card p-0"><div className="flex items-center justify-between px-5 pt-5"><h2 className="font-bold text-navy">Unassigned new leads</h2><a className="text-sm text-brand-600 underline" href="/sales/enquiries?owner=none&view=list">All</a></div>
-          {unassigned.length ? <ul className="mt-2 divide-y divide-line">{unassigned.map((e) => (
-            <li key={e.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm"><div><a className="font-semibold text-navy hover:underline" href={`/sales/enquiries/${e.id}`}>{e.name}</a><p className="text-slate-500">{e.courses?.title ?? e.course_label ?? "General"}</p></div>
-              <a className="text-sm font-semibold text-brand-600 underline" href={`/sales/enquiries/${e.id}`}>Pick up</a></li>))}</ul>
-            : <p className="muted px-5 pb-5 pt-2">No unassigned leads waiting.</p>}</section>
       </div>
+
+      <section className="card mb-6"><div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="font-bold text-navy">My leads by stage</h2><a className="text-sm text-brand-600 underline" href="/sales/enquiries?owner=me">Board</a></div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">{byStage.map(([s, n]) => (
+          <a key={s} href={`/sales/enquiries?view=list&owner=me&status=${s}`} className="rounded-xl bg-mist p-3 text-center hover:ring-1 hover:ring-brand"><p className="text-2xl font-bold text-navy">{n}</p><p className="text-xs text-slate-500">{STAGE_LABEL[s]}</p></a>))}</div>
+      </section>
     </>
   );
 }

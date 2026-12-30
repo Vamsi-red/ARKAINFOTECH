@@ -19,9 +19,9 @@ export const MENUS = {
     "Me", ["/manager/me", "My HR"],
   ],
   counsellor: [
-    ["/sales", "Dashboard"], ["/sales/next", "Next lead"], ["/sales/enquiries", "Leads"], ["/sales/add", "Add lead"], ["/sales/work", "My Work"],
+    // a counsellor's day is calls; team leads check their team daily, so Team (leads only) sits in the top block
+    ["/sales", "Dashboard"], ["/sales/next", "Next lead"], ["/sales/enquiries", "Leads"], ["/sales/add", "Add lead"], ["/sales/team", "Team"], ["/sales/work", "My Work"],
     "Money", ["/sales/collections", "Collections"], ["/sales/incentives", "My performance"],
-    "Team", ["/sales/team", "Team"], ["/sales/org", "Org chart"],
     "Me", ["/sales/me", "My HR"],
   ],
   trainer: [
@@ -66,12 +66,12 @@ export const STUDENT_MENU: Nav = [
 export const INSIDE: Record<string, string> = {
   "/portal/plan": "/portal/progress", "/portal/leaderboard": "/portal/progress", "/portal/console-lab": "/portal/practice",
   "/portal/ats-checker": "/portal/resume", "/portal/browse": "/portal/courses",
-  "/manager/calendar": "/manager/batches",
+  "/manager/calendar": "/manager/batches", "/sales/org": "/sales/team",
 };
 export const insideOf = (path: string) => Object.entries(INSIDE).find(([k]) => path === k || path.startsWith(k + "/"))?.[1] ?? path;
 
 const BASE = Object.fromEntries(Object.entries(MENUS).map(([a, nav]) => [a, (nav[0] as [string, string])[0]])) as Record<Area, string>;
-const LEAD_ONLY = new Set(["/sales/team", "/sales/org"]);
+const LEAD_ONLY = new Set(["/sales/team"]);
 // Pages everyone in a portal keeps, whatever an admin narrows: its home, My Work, My HR and search.
 const isOpen = (path: string, base: string) => [base, `${base}/work`, `${base}/me`, `${base}/search`].some((o) => path === o || (o !== base && path.startsWith(o + "/")));
 const pathOf = (href: string) => href.split("?")[0];

@@ -55,13 +55,18 @@ export const MENUS = {
 export type Area = keyof typeof MENUS;
 
 // Students: the daily block is learning (courses, live classes, what's due, messages), then practice, career and account.
+// Students: what they do every day first (class, lessons, work due), then weekly learning, career near the end of a course, account last.
 export const STUDENT_MENU: Nav = [
-  ["/portal", "Dashboard"], ["/portal/courses", "My courses"], ["/portal/classes", "Live classes"], ["/portal/assignments", "Assignments"], ["/portal/plan", "My plan"], ["/portal/messages", "Messages"],
-  "Learning", ["/portal/quizzes", "Quizzes"], ["/portal/projects", "Projects"], ["/portal/progress", "My progress"], ["/portal/leaderboard", "Leaderboard"], ["/portal/community", "Community"],
-  "Practice", ["/portal/practice", "Coding practice"], ["/portal/console-lab", "Console lab"], ["/portal/ai-mentor", "AI mentor"],
-  "Career", ["/portal/career", "Jobs"], ["/portal/resume", "Resume builder"], ["/portal/ats-checker", "ATS checker"], ["/portal/mock-interview", "Mock interview"], ["/portal/portfolio", "Portfolio builder"],
-  "Account", ["/portal/payments", "Payments"], ["/portal/browse", "Browse courses"], ["/portal/profile", "Settings"], ["/portal/support", "Help & support"],
+  ["/portal", "Dashboard"], ["/portal/courses", "My courses"], ["/portal/classes", "Live classes"], ["/portal/assignments", "Assignments"], ["/portal/quizzes", "Quizzes"], ["/portal/messages", "Messages"],
+  "Learning", ["/portal/practice", "Coding practice"], ["/portal/projects", "Projects"], ["/portal/progress", "My progress"], ["/portal/ai-mentor", "AI mentor"], ["/portal/community", "Community"],
+  "Career", ["/portal/career", "Jobs"], ["/portal/resume", "Resume builder"], ["/portal/mock-interview", "Mock interview"], ["/portal/portfolio", "Portfolio builder"],
+  "Account", ["/portal/payments", "Payments"], ["/portal/profile", "Settings"], ["/portal/support", "Help & support"],
 ];
+// Pages kept out of the menu, opened from the page they belong to (which the menu then marks).
+export const INSIDE: Record<string, string> = {
+  "/portal/plan": "/portal/progress", "/portal/leaderboard": "/portal/progress", "/portal/console-lab": "/portal/practice",
+  "/portal/ats-checker": "/portal/resume", "/portal/browse": "/portal/courses",
+};
 
 const BASE = Object.fromEntries(Object.entries(MENUS).map(([a, nav]) => [a, (nav[0] as [string, string])[0]])) as Record<Area, string>;
 const LEAD_ONLY = new Set(["/sales/team", "/sales/org"]);

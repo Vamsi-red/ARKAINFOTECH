@@ -58,7 +58,7 @@ export default async function MyProgress({ searchParams }: { searchParams: Promi
   const top = Math.max(...time.week.map((d) => d.seconds), 1);
   return (
     <>
-      <PageTitle title="My progress" sub="How you're doing across your courses." />
+      <PageTitle title="My progress" sub="How you're doing across your courses."><a className="btn-ghost" href="/portal/plan">My plan</a><a className="btn-ghost" href="/portal/leaderboard">Leaderboard</a></PageTitle>
       {sp.ok ? <p className="mb-4 rounded-lg bg-emerald-50 px-4 py-2 text-sm text-emerald-800">{sp.ok}</p> : null}
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Learning time" value={hm(time.total)} hint="Time on lessons, in all" />

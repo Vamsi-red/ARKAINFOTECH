@@ -1,5 +1,5 @@
 // Run: npm run check:menus
-import { MENUS, canOpen, menuFor, sectionChoices } from "../src/lib/menus.ts";
+import { INSIDE, MENUS, STUDENT_MENU, canOpen, menuFor, sectionChoices } from "../src/lib/menus.ts";
 const eq = (a: unknown, b: unknown, what: string) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.error("FAIL", what, JSON.stringify(a), "≠", JSON.stringify(b)); process.exit(1); } };
 const blog = ["/manager/blog"];
 eq(canOpen("/manager/courses", undefined), true, "no sections: everything");
@@ -20,4 +20,7 @@ eq(sectionChoices("manager").flatMap((g) => g.items.map(([h]) => h)).includes("/
 // one page, one portal: no menu repeats a page within itself, and website and job pages live only in Content and HR
 for (const [a, nav] of Object.entries(MENUS)) { const hrefs = nav.flatMap((x) => (typeof x === "string" ? [] : [x[0]])); eq(hrefs.length, new Set(hrefs).size, `no repeats in ${a}`); }
 eq(MENUS.admin.some((x) => typeof x !== "string" && /\/(blog|jobs|media|content)$/.test(x[0])), false, "admin menu has no website pages");
+// a page opened from inside another is out of the menu, and the page it sits in is in it
+const student = STUDENT_MENU.flatMap((x) => (typeof x === "string" ? [] : [x[0]]));
+for (const [page, parent] of Object.entries(INSIDE)) eq([student.includes(page), student.includes(parent)], [false, true], `inside ${page}`);
 console.log("menus check ok");

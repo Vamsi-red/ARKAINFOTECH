@@ -19,7 +19,7 @@ export default async function MyCourses() {
   const prog = new Map(await Promise.all((data ?? []).filter((e) => e.batch_id).map(async (e) => [e.id, (await batchProgress(sb, e.batch_id!, [profile.id])).progress.get(profile.id)] as const)));
   return (
     <>
-      <PageTitle title="My courses" sub="Your courses and how far along you are. Open a course for attendance, assignments and classes." />
+      <PageTitle title="My courses" sub="Your courses and how far along you are. Open a course for attendance, assignments and classes."><a className="btn-ghost" href="/portal/browse">Browse more courses</a></PageTitle>
       <LockedCourses locked={locked} />
       {data?.length ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.map((e) => e.courses && (

@@ -22,7 +22,7 @@ export default async function Practice({ searchParams }: { searchParams: Promise
   const shown = pick ? all.filter((p) => p.level === pick) : all, solved = all.filter((p) => mine(p.id)?.solved_at);
   return (
     <>
-      <PageTitle title="Coding practice" sub="Solve problems in Python or JavaScript right here. Your code is checked against test cases, and each problem you solve adds points to your leaderboard." />
+      <PageTitle title="Coding practice" sub="Solve problems in Python or JavaScript right here. Your code is checked against test cases, and each problem you solve adds points to your leaderboard."><a className="btn-ghost" href="/portal/console-lab">Console lab</a></PageTitle>
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Solved" value={`${solved.length} of ${all.length}`} />
         <Stat label="Practice points" value={solved.reduce((n, p) => n + pointsFor(p.level), 0)} hint={`Easy ${POINTS.easy}, medium ${POINTS.medium}, hard ${POINTS.hard}`} />

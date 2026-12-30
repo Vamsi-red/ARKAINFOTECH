@@ -3,7 +3,7 @@ import { siteUrl } from "@/lib/email";
 import type { Metadata } from "next";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { Empty, Flash, PageTitle, Stat, Status, inr, paise, when } from "@/components/app/ui";
+import { Empty, Flash, PageTitle, Stat, inr, paise, when } from "@/components/app/ui";
 import { todayIST } from "@/lib/enquiry-query";
 import { niceDay } from "@/lib/hr";
 import { batchProgress, batchTests } from "@/lib/progress";
@@ -23,9 +23,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const locked = await lockedCourses(profile.id);
   const sb = await createClient();
   const today = todayIST();
-  const [{ data: enrolments }, { data: payments }, { data: courses }, { data: dues }, { data: news }] = await Promise.all([
+  const [{ data: enrolments }, { data: courses }, { data: dues }, { data: news }] = await Promise.all([
     sb.from("enrolments").select("*, courses(*), batches(name)").eq("student_id", profile.id).eq("status", "active").order("created_at", { ascending: false }),
-    sb.from("payments").select("*, courses(title)").eq("student_id", profile.id).order("created_at", { ascending: false }).limit(5),
     sb.from("courses").select("*").eq("published", true).order("sort_order"),
     sb.from("instalments").select("amount, due_on").eq("student_id", profile.id).is("payment_id", null).order("due_on"),
     // RLS shows only what's meant for this student: everyone, their courses or their batches
@@ -64,8 +63,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const ready = await jobReady(profile), nextStep = ready.steps.find((x) => !x.done);
   return (
     <>
-      <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"}`} sub="Your learning at a glance." />
+      <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"}`} sub="Your classes, work due and learning, in one place." />
       <Flash ok={sp.welcome ? "Your account is ready. Pick a course to get started." : sp.ok} />
+      {overdue.length ? <a href="/portal/payments" className="mb-4 block rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{paise(overdue.reduce((a, d) => a + d.amount, 0))} of your fee is overdue since {niceDay(overdue[0].due_on)}. <b className="underline">Pay now</b></a> : null}
       {next ? (
         <a href={nextCourse ? `/portal/courses/${nextCourse.slug}` : "/portal/courses"} className="card mb-6 flex flex-wrap items-center justify-between gap-3 bg-brand text-white">
           <div><p className="text-xs font-semibold uppercase tracking-wide text-white/70">Next class</p>
@@ -73,6 +73,27 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <p className="text-sm text-white/80">{nextCourse?.title}{next.title ? ` · ${next.title}` : ""} · {next.minutes} min</p></div>
           <span className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-navy">{next.meet_url ? "Open class page" : "Details"}</span>
         </a>
+      ) : null}
+
+      {todo.length + testsTodo.length ? <section id="todo" className="card mb-6 scroll-mt-6"><h2 className="mb-3 font-bold text-navy">To do</h2>
+        <ul className="divide-y divide-line">{testsTodo.map((t) => { const c = courseOfBatch(t.batch_id); return (
+          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <span><span className="pill mr-2 bg-sky-50 text-navy">Test</span><a className="font-semibold text-navy hover:underline" href={`/portal/courses/${c?.slug}/tests/${t.id}`}>{t.title}</a> <span className="text-slate-500">· {c?.title}</span></span>
+            <span className="text-slate-500">{t.due_on ? `By ${niceDay(t.due_on)}` : "No last date"}</span></li>); })}
+        {todo.map((t) => { const c = courseOfBatch(t.batch_id); return (
+          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <span><span className="pill mr-2 bg-mist text-slate-600">Assignment</span><a className="font-semibold text-navy hover:underline" href={`/portal/courses/${c?.slug}#assignments`}>{t.title}</a> <span className="text-slate-500">· {c?.title}</span>
+              {done.get(t.id) === "changes" ? <span className="pill ml-2 bg-amber-50 text-amber-800">needs improvement</span> : null}</span>
+            <span className={t.due_on && t.due_on < today ? "font-semibold text-red-600" : "text-slate-500"}>{t.due_on ? `Due ${niceDay(t.due_on)}` : "No due date"}</span></li>); })}</ul>
+      </section> : null}
+
+      {news?.length ? (
+        <section className="card mb-6"><h2 className="mb-3 font-bold text-navy">Announcements</h2>
+          <ul className="divide-y divide-line">{news.map((n) => (
+            <li key={n.id} className="py-3 first:pt-0 last:pb-0"><p className="font-semibold text-navy">{n.title}</p>
+              <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{n.body}</p>
+              <p className="muted mt-1 text-xs">{when(n.created_at)}{n.courses ? ` · ${n.courses.title}` : n.batches ? ` · ${n.batches.name}` : ""}</p></li>))}</ul>
+        </section>
       ) : null}
 
       {time ? (
@@ -105,43 +126,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           hint={overdue.length ? <b className="text-red-600">{paise(overdue.reduce((a, d) => a + d.amount, 0))} overdue</b> : dues?.length ? `Next: ${niceDay(dues[0].due_on)}` : "All paid"} />
       </div>
 
-      <section className="card mb-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Job-ready score</p>
-            <p className="text-lg font-bold text-navy">{ready.score}%<span className="ml-2 text-sm font-normal text-slate-500">{ready.steps.filter((x) => x.done).length} of {ready.steps.length} steps done</span></p></div>
-          {nextStep ? <a className="btn-ghost" href={nextStep.href}>Next: {nextStep.label}</a> : <span className="pill bg-emerald-50 text-emerald-700">You&apos;re ready to apply</span>}
-        </div>
-        <div className="mt-3 h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-brand" style={{ width: `${ready.score}%` }} /></div>
-        <ul className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">{ready.steps.map((x) => (
-          <li key={x.label} className="flex items-start gap-2">
-            <svg viewBox="0 0 20 20" className={`mt-0.5 h-4 w-4 shrink-0 ${x.done ? "text-emerald-600" : "text-slate-300"}`} aria-hidden="true">{x.done ? <><circle cx="10" cy="10" r="10" fill="currentColor" /><path d="M5.5 10.5l3 3 6-6.5" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></> : <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" strokeWidth="2" />}</svg>
-            <span className="min-w-0">{x.done ? <span className="text-slate-500">{x.label}</span> : <a className="font-medium text-navy hover:underline" href={x.href}>{x.label}</a>}
-              <span className="sr-only">{x.done ? " (done)" : " (to do)"}</span>{x.done ? null : <span className="muted block text-xs">{x.hint}</span>}</span></li>))}</ul>
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3 text-sm">
-          {([["/portal/resume", "Resume builder"], ["/portal/ats-checker", "ATS checker"], ["/portal/ai-mentor", "AI mentor"], ["/portal/mock-interview", "Mock interview"], ["/portal/practice", "Coding practice"], ["/portal/console-lab", "Console lab"]] as const).map(([href, label]) => (
-            <a key={href} href={href} className="rounded-md px-2.5 py-1 font-medium text-navy ring-1 ring-line hover:bg-mist">{label}</a>))}
-        </div>
-      </section>
-
-      {news?.length ? (
-        <section className="card mb-6"><h2 className="mb-3 font-bold text-navy">Announcements</h2>
-          <ul className="divide-y divide-line">{news.map((n) => (
-            <li key={n.id} className="py-3 first:pt-0 last:pb-0"><p className="font-semibold text-navy">{n.title}</p>
-              <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{n.body}</p>
-              <p className="muted mt-1 text-xs">{when(n.created_at)}{n.courses ? ` · ${n.courses.title}` : n.batches ? ` · ${n.batches.name}` : ""}</p></li>))}</ul>
-        </section>
-      ) : null}
-
-      {myCode ? (
-        <section className="card mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div><p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Refer a friend</p>
-            <p className="mt-1 text-sm text-slate-600">Friends get <b>₹{rule.discount.toLocaleString("en-IN")} off</b> with your code; you earn <b>₹{rule.reward.toLocaleString("en-IN")}</b> for each friend who joins.</p>
-            <p className="mt-2 font-mono text-2xl font-bold tracking-wider text-navy">{myCode}</p>
-            {refs?.length ? <p className="muted text-xs">{refs.length} friend{refs.length === 1 ? "" : "s"} joined · {paise(refs.reduce((a, r) => a + r.reward, 0))} earned ({paise(refs.filter((r) => r.status === "paid").reduce((a, r) => a + r.reward, 0))} paid)</p> : null}</div>
-          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener">Share on WhatsApp</a>
-        </section>
-      ) : null}
-
       <h2 className="mb-3 text-lg font-bold text-navy">My courses</h2>
       <LockedCourses locked={locked} />
       {enrolments?.length ? (
@@ -160,21 +144,35 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       ) : locked.length ? null : <div className="mb-10"><Empty>You are not enrolled in any course yet. <a className="font-semibold text-brand-600 underline" href="/portal/browse">Browse courses</a></Empty></div>}
 
+      <section className="card mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Job-ready score</p>
+            <p className="text-lg font-bold text-navy">{ready.score}%<span className="ml-2 text-sm font-normal text-slate-500">{ready.steps.filter((x) => x.done).length} of {ready.steps.length} steps done</span></p></div>
+          {nextStep ? <a className="btn-ghost" href={nextStep.href}>Next: {nextStep.label}</a> : <span className="pill bg-emerald-50 text-emerald-700">You&apos;re ready to apply</span>}
+        </div>
+        <div className="mt-3 h-2 rounded-full bg-mist"><div className="h-2 rounded-full bg-brand" style={{ width: `${ready.score}%` }} /></div>
+        <details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-brand-600">See all {ready.steps.length} steps</summary>
+        <ul className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">{ready.steps.map((x) => (
+          <li key={x.label} className="flex items-start gap-2">
+            <svg viewBox="0 0 20 20" className={`mt-0.5 h-4 w-4 shrink-0 ${x.done ? "text-emerald-600" : "text-slate-300"}`} aria-hidden="true">{x.done ? <><circle cx="10" cy="10" r="10" fill="currentColor" /><path d="M5.5 10.5l3 3 6-6.5" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></> : <circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" strokeWidth="2" />}</svg>
+            <span className="min-w-0">{x.done ? <span className="text-slate-500">{x.label}</span> : <a className="font-medium text-navy hover:underline" href={x.href}>{x.label}</a>}
+              <span className="sr-only">{x.done ? " (done)" : " (to do)"}</span>{x.done ? null : <span className="muted block text-xs">{x.hint}</span>}</span></li>))}</ul></details>
+
+      </section>
+
       {certs.length ? <section className="card mb-10"><h2 className="mb-3 font-bold text-navy">Certificates</h2>
         <ul className="divide-y divide-line">{certs.map((e) => <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"><span className="font-semibold text-navy">{e.courses!.title}</span>
           <a className="text-brand-600 underline" href={`/certificate/${e.certificate_code}`} target="_blank" rel="noopener">View &amp; share</a></li>)}</ul></section> : null}
 
-      {todo.length + testsTodo.length ? <section id="todo" className="card mb-10 scroll-mt-6"><h2 className="mb-3 font-bold text-navy">To do</h2>
-        <ul className="divide-y divide-line">{testsTodo.map((t) => { const c = courseOfBatch(t.batch_id); return (
-          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-            <span><span className="pill mr-2 bg-sky-50 text-navy">Test</span><a className="font-semibold text-navy hover:underline" href={`/portal/courses/${c?.slug}/tests/${t.id}`}>{t.title}</a> <span className="text-slate-500">· {c?.title}</span></span>
-            <span className="text-slate-500">{t.due_on ? `By ${niceDay(t.due_on)}` : "No last date"}</span></li>); })}
-        {todo.map((t) => { const c = courseOfBatch(t.batch_id); return (
-          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-            <span><span className="pill mr-2 bg-mist text-slate-600">Assignment</span><a className="font-semibold text-navy hover:underline" href={`/portal/courses/${c?.slug}#assignments`}>{t.title}</a> <span className="text-slate-500">· {c?.title}</span>
-              {done.get(t.id) === "changes" ? <span className="pill ml-2 bg-amber-50 text-amber-800">needs improvement</span> : null}</span>
-            <span className={t.due_on && t.due_on < today ? "font-semibold text-red-600" : "text-slate-500"}>{t.due_on ? `Due ${niceDay(t.due_on)}` : "No due date"}</span></li>); })}</ul>
-      </section> : null}
+      {myCode ? (
+        <section className="card mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div><p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Refer a friend</p>
+            <p className="mt-1 text-sm text-slate-600">Friends get <b>₹{rule.discount.toLocaleString("en-IN")} off</b> with your code; you earn <b>₹{rule.reward.toLocaleString("en-IN")}</b> for each friend who joins.</p>
+            <p className="mt-2 font-mono text-2xl font-bold tracking-wider text-navy">{myCode}</p>
+            {refs?.length ? <p className="muted text-xs">{refs.length} friend{refs.length === 1 ? "" : "s"} joined · {paise(refs.reduce((a, r) => a + r.reward, 0))} earned ({paise(refs.filter((r) => r.status === "paid").reduce((a, r) => a + r.reward, 0))} paid)</p> : null}</div>
+          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener">Share on WhatsApp</a>
+        </section>
+      ) : null}
 
       {suggestions.length ? <>
         <h2 className="mb-3 text-lg font-bold text-navy">Recommended for you</h2>
@@ -183,10 +181,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <div className="mt-4 flex items-center justify-between"><b>{inr(c.fee)}</b><a className="btn" href={`/checkout/${c.slug}`}>Buy now</a></div></div>
         ))}</div></> : null}
 
-      {payments?.length ? <>
-        <h2 className="mb-3 text-lg font-bold text-navy">Recent payments</h2>
-        <div className="card overflow-x-auto p-0"><table className="table"><thead><tr><th>Date</th><th>Course</th><th>Amount</th><th>Status</th></tr></thead>
-          <tbody>{payments.map((p) => <tr key={p.id}><td>{when(p.created_at)}</td><td>{p.courses?.title}</td><td>{paise(p.amount)}</td><td><Status s={p.status} /></td></tr>)}</tbody></table></div></> : null}
     </>
   );
 }

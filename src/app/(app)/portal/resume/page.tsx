@@ -21,7 +21,7 @@ export default async function ResumeBuilder({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageTitle title="Resume builder" sub="Fill it in once and get a clean one-page resume that hiring software reads well.">
-        {r.saved ? <><a className="btn-ghost" href="/portal/ats-checker?from=resume">Check in ATS checker</a><a className="btn" href="/resume">View and print</a></> : null}
+        <a className="btn-ghost" href={r.saved ? "/portal/ats-checker?from=resume" : "/portal/ats-checker"}>{r.saved ? "Check in ATS checker" : "ATS checker"}</a>{r.saved ? <a className="btn" href="/resume">View and print</a> : null}
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
       {!r.saved ? <p className="mb-4 rounded-lg bg-mist px-4 py-3 text-sm text-slate-600">We&apos;ve started it from your profile, portfolio and approved course work. Check it, add the rest and save.</p> : null}

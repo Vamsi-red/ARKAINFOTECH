@@ -2,13 +2,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { INSIDE } from "@/lib/menus";
 
 // A plain string in `nav` is a group heading. Links before the first heading sit under "Overview" ("Menu" when the list has no headings at all).
 export type Nav = ([string, string] | string)[];
 
 // the most specific item that contains this page (so /trainer/batches/x highlights "My batches" at /trainer)
-const currentOf = (nav: Nav, path: string) =>
-  nav.flatMap((x) => (typeof x === "string" ? [] : [x[0]])).filter((h) => path === h || path.startsWith(h + "/")).sort((a, b) => b.length - a.length)[0];
+const currentOf = (nav: Nav, page: string) => {
+  const path = Object.entries(INSIDE).find(([k]) => page === k || page.startsWith(k + "/"))?.[1] ?? page;
+  return nav.flatMap((x) => (typeof x === "string" ? [] : [x[0]])).filter((h) => path === h || path.startsWith(h + "/")).sort((a, b) => b.length - a.length)[0];
+};
 
 // Heading icons (24px outlines, 1.8px line); anything not listed gets a dot.
 const ICONS: Record<string, string> = {
@@ -109,7 +112,7 @@ export function Crumb({ area, nav }: { area: string; nav: Nav }) {
   const home = nav.find((x): x is [string, string] => typeof x !== "string")?.[0];
   return (
     <p className="mb-1.5 text-[12.5px] text-slate-500">
-      {home && label && current !== home ? <><Link href={home} className="hover:text-navy">{area}</Link> / <span>{label}</span></> : <span>{area}{label ? ` / ${label}` : ""}</span>}
+      {home && label && current !== home ? <><Link href={home} className="hover:text-navy">{area}</Link> / {path === current ? <span>{label}</span> : <Link href={current!} className="hover:text-navy">{label}</Link>}</> : <span>{area}{label ? ` / ${label}` : ""}</span>}
     </p>
   );
 }

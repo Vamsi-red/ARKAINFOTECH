@@ -20,7 +20,7 @@ import { requestReviews } from "@/app/actions/reviews";
 import { allocateBatch } from "@/app/actions/admin";
 import { signId } from "@/lib/signed";
 import { siteUrl } from "@/lib/email";
-import Flashcards, { Captions } from "./Flashcards";
+import Flashcards, { Captions, PracticeProblems } from "./Flashcards";
 import ClassChat from "@/components/app/ClassChat";
 import { ownPlayer } from "@/lib/video";
 import { dayLabel } from "@/lib/periods";
@@ -259,6 +259,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
           <button className="btn">Add</button>
         </form>
         <div className="xl:col-span-2"><Flashcards courseId={b.course_id} back={`${base}/batches/${id}?tab=materials#flashcards`} modules={[...new Set((mods ?? []).map((m) => m.module!))]} /></div>
+        <div className="xl:col-span-2"><PracticeProblems courseId={b.course_id} back={`${base}/batches/${id}?tab=materials#practice`} everyone={false} /></div>
       </div>
     );
   }

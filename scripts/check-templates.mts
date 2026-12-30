@@ -258,3 +258,14 @@ import { fillerCounts, readReport } from "../src/lib/interview.ts";
   eq(fillerCounts(["Docker runs containers."]).length, 0, "fillers: none");
 }
 console.log("interview check ok");
+
+// Coding practice: output compared line by line, ignoring line-end spaces and blank lines around it; points add up.
+import { pointsFor, same, tidy } from "../src/lib/practice.ts";
+eq(same("ERROR 2  \nINFO 2\n\n", "ERROR 2\nINFO 2"), true, "practice: trailing spaces and blank lines ignored");
+eq(same("\r\n1\r\n2\r\n", "1\n2"), true, "practice: Windows line ends");
+eq(same("1 2", "1  2"), false, "practice: inner spaces count");
+eq(same("Yes", "yes"), false, "practice: case counts");
+eq(tidy("  a\n b  \n"), "  a\n b", "practice: leading spaces kept");
+eq(pointsFor("hard") + pointsFor("easy") + pointsFor("nope"), 40, "practice: points per level");
+eq(points(1, 0, [], 0, 30), 40, "points: coding practice added");
+console.log("practice check ok");

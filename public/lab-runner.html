@@ -6,7 +6,8 @@
 // Console lab runner. The student portal loads this page in a hidden iframe and sends it code to run.
 // next.config.ts serves it with its own CSP, which includes "sandbox allow-scripts": the page gets no access to the site's
 // cookies, storage or session, even when opened directly. Code runs in a Worker, so an endless loop can be stopped.
-// Python (and SQL, through Python's sqlite3) is Pyodide from jsDelivr; JavaScript runs as is.
+// Python (and SQL, through Python's sqlite3) is Pyodide from jsDelivr; JavaScript runs as is, with input() for the program input.
+// Coding practice uses it too: one run per test, each with fresh Python globals.
 var PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 var SITE = new URL(location.href).origin, LIMIT = 15000;
 
@@ -39,6 +40,8 @@ var WORKER = function () {
     if (m.lang === "javascript") {
       console.log = console.info = function () { post("out", [].map.call(arguments, show).join(" ")); };
       console.error = console.warn = function () { post("err", [].map.call(arguments, show).join(" ")); };
+      var jsIn = String(m.stdin || "").split("\n"), jsAt = 0;
+      self.input = function () { return jsAt < jsIn.length ? jsIn[jsAt++] : null; }; // like Python's input(): the next line of the program input
       post("start");
       try { await (0, eval)("(async () => {\n" + m.code + "\n})()"); } catch (err) {
         var at = String(err && err.stack || "").match(/<anonymous>:(\d+):\d+/); // the wrapper above adds one line
@@ -60,7 +63,7 @@ var WORKER = function () {
       if (m.lang === "sql") py.globals.set("_SQL", m.code);
       await py.loadPackagesFromImports(code, { messageCallback: function () {} });
       post("start");
-      await py.runPythonAsync(code);
+      await py.runPythonAsync(code, m.fresh ? { globals: py.globals.get("dict")() } : undefined); // fresh: each practice test starts clean
     } catch (err) {
       var t = String(err && err.message || err), at = t.lastIndexOf('File "<exec>"');
       post("err", at > 0 ? "Traceback (most recent call last):\n  " + t.slice(at) : t);
@@ -88,7 +91,7 @@ addEventListener("message", function (e) {
     };
     worker.onerror = function (err) { reply({ type: "err", text: err.message || "Could not run" }); reply({ type: "done" }); stop(); };
   }
-  worker.postMessage({ lang: e.data.lang, code: e.data.code.slice(0, 100000), stdin: String(e.data.stdin || "").slice(0, 20000), base: PYODIDE });
+  worker.postMessage({ lang: e.data.lang, code: e.data.code.slice(0, 100000), stdin: String(e.data.stdin || "").slice(0, 20000), fresh: !!e.data.fresh, base: PYODIDE });
 });
 parent.postMessage({ type: "ready" }, SITE);
 </script>

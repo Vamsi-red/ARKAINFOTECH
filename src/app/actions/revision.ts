@@ -79,6 +79,33 @@ export async function removeSkillQuestion(form: FormData) {
   go(back, "Question removed.");
 }
 
+/* ---------- coding practice problems ---------- */
+// A problem for the course (or, from an admin or content editor, for every student) with up to 8 tests. Input and output keep
+// their spaces and lines; tests marked sample are shown to students with their answers.
+const raw = (f: FormData, k: string, max: number) => String(f.get(k) ?? "").replace(/\r/g, "").replace(/\n+$/, "").slice(0, max);
+export async function addPracticeProblem(form: FormData) {
+  const course = str(form, "course_id"), back = safeNext(str(form, "back"), "/");
+  const profile = await editor(course);
+  const everyone = str(form, "everyone") === "1" && (profile.role === "admin" || has(profile, "manager"));
+  const title = str(form, "title").slice(0, 120), level = str(form, "level"), topic = str(form, "topic").slice(0, 60) || null, body = raw(form, "body", 5000).trim();
+  const tests = Array.from({ length: 8 }, (_, i) => ({ in: raw(form, `t${i}_in`, 10000), out: raw(form, `t${i}_out`, 10000), sample: form.get(`t${i}_sample`) === "on" })).filter((t) => t.out.trim());
+  const starter = Object.fromEntries((["python", "javascript"] as const).map((l) => [l, raw(form, `starter_${l}`, 5000)]).filter(([, v]) => v.trim()));
+  if (title.length < 3 || body.length < 10) go(back, "Give the problem a title and write what it asks.", "error");
+  if (!["easy", "medium", "hard"].includes(level)) go(back, "Pick a level.", "error");
+  if (!tests.length) go(back, "Add at least one test with its expected output.", "error");
+  const { error } = await createAdminClient().from("practice_problems").insert({ course_id: everyone ? null : course, title, level, topic, body, starter, tests, created_by: profile.id });
+  go(back, error ? "Could not save. Please try again." : "Problem added.", error ? "error" : "ok");
+}
+export async function removePracticeProblem(form: FormData) {
+  const course = str(form, "course_id"), id = str(form, "id"), back = safeNext(str(form, "back"), "/");
+  const profile = await editor(course);
+  if (isId(id)) {
+    const q = createAdminClient().from("practice_problems").delete().eq("id", id);
+    await (profile.role === "admin" || has(profile, "manager") ? q.or(`course_id.eq.${course},course_id.is.null`) : q.eq("course_id", course));
+  }
+  go(back, "Problem removed.");
+}
+
 // The student takes the check: "before" any time (once), "after" once they've finished (completed, or every lesson watched).
 export async function takeSkillCheck(form: FormData) {
   const { profile } = await requireStudent("/portal");

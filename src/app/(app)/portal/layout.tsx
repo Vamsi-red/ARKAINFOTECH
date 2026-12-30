@@ -10,7 +10,7 @@ export default async function PortalLayout({ children }: { children: React.React
   const nav: Nav = [
     ["/portal", "Dashboard"], ["/portal/courses", "Courses"], ["/portal/projects", "Projects"], ["/portal/assignments", "Assignments"], ["/portal/quizzes", "Quizzes"], ["/portal/community", "Community"],
     "Career", ["/portal/career", "Jobs"], ["/portal/resume", "Resume builder"], ["/portal/ats-checker", "ATS checker"], ["/portal/ai-mentor", "AI mentor"], ["/portal/mock-interview", "Mock interview"], ["/portal/portfolio", "Portfolio builder"],
-    "Practice", ["/portal/console-lab", "Console lab"], ["/portal/classes", "Live meetings"], ["/portal/messages", "Messages"],
+    "Practice", ["/portal/practice", "Coding practice"], ["/portal/console-lab", "Console lab"], ["/portal/classes", "Live meetings"], ["/portal/messages", "Messages"],
     "Learning", ["/portal/progress", "My progress"], ["/portal/leaderboard", "Leaderboard"], ["/portal/plan", "My plan"], ["/portal/browse", "Browse courses"], ["/portal/payments", "Payments"],
     "Account", ["/portal/profile", "Settings"], ["/portal/support", "Report issue"],
   ];

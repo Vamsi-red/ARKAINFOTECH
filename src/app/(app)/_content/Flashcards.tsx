@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import Confirm from "@/components/app/Confirm";
-import { addCard, addSkillQuestion, removeCaptions, removeCard, removeSkillQuestion, setCaptions } from "@/app/actions/revision";
+import { addCard, addPracticeProblem, addSkillQuestion, removeCaptions, removeCard, removePracticeProblem, removeSkillQuestion, setCaptions } from "@/app/actions/revision";
+import type { Test } from "@/lib/practice";
 
 // Flashcards for a course: on the course editor (editors, admins) and a batch's Materials tab (its trainer).
 // The page around it has already checked the person may edit the course; the actions check again.
@@ -53,6 +54,61 @@ export async function SkillQuestions({ courseId, skills, back }: { courseId: str
           <label className="block"><span className="label">Options, one per line (2 to 6)</span><textarea className="input min-h-24 font-mono text-xs" name="options" required /></label>
           <label className="block"><span className="label">Right option (its number)</span><input className="input !w-24" name="answer" type="number" min={1} max={6} required defaultValue={1} /></label>
           <button className="btn">Add question</button>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+// Coding practice problems for a course (course editor and a batch's Materials tab). everyone: the viewer is an admin or
+// content editor, who can also add problems for every student and sees those in a fold below.
+export async function PracticeProblems({ courseId, back, everyone }: { courseId: string; back: string; everyone: boolean }) {
+  const db = createAdminClient(), cols = "id, course_id, title, level, topic, tests";
+  const [{ data: mine }, { data: all }] = await Promise.all([
+    db.from("practice_problems").select(cols).eq("course_id", courseId).order("sort_order").order("created_at"),
+    everyone ? db.from("practice_problems").select(cols).is("course_id", null).order("sort_order").order("created_at") : Promise.resolve({ data: [] }),
+  ]);
+  const hidden = <><input type="hidden" name="course_id" value={courseId} /><input type="hidden" name="back" value={back} /></>;
+  const list = (ps: typeof mine) => <ul className="divide-y divide-line">{(ps ?? []).map((p) => {
+    const tests = p.tests as Test[];
+    return (
+      <li key={p.id} className="flex items-start justify-between gap-4 px-5 py-3 text-sm"><div className="min-w-0"><p><b className="text-navy">{p.title}</b> <span className="pill ml-1 bg-mist capitalize text-slate-600">{p.level}</span>{p.topic ? <span className="muted ml-2 text-xs">{p.topic}</span> : null}</p>
+        <p className="muted mt-0.5 text-xs">{tests.length} test{tests.length === 1 ? "" : "s"}, {tests.filter((t) => t.sample).length} shown as samples</p></div>
+        <form action={removePracticeProblem}>{hidden}<input type="hidden" name="id" value={p.id} /><Confirm message="Remove this problem? Students lose the points they got for it." className="text-xs text-red-600 underline">Remove</Confirm></form></li>);
+  })}</ul>;
+  return (
+    <section id="practice" className="mt-10 scroll-mt-6">
+      <h2 className="mb-1 text-lg font-bold text-navy">Coding practice ({mine?.length ?? 0} problem{mine?.length === 1 ? "" : "s"})</h2>
+      <p className="muted mb-4">Problems students on the course solve in Python or JavaScript under Coding practice. Their code reads each test&apos;s input with input() and must print the expected output; solving one adds 10, 20 or 30 points (easy, medium, hard) to their leaderboard.</p>
+      <div className="grid gap-6 xl:grid-cols-[1fr_1.3fr]">
+        <div className="space-y-4">
+          <div className="card p-0">{mine?.length ? list(mine) : <p className="muted p-5 text-sm">No problems for this course yet.</p>}</div>
+          {everyone && all?.length ? <details className="card p-0"><summary className="cursor-pointer px-5 py-3 text-sm font-semibold text-navy">Problems for every student ({all.length})</summary>{list(all)}</details> : null}
+        </div>
+        <form action={addPracticeProblem} className="card h-fit space-y-3">{hidden}
+          <p className="font-semibold text-navy">Add a problem</p>
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+            <label className="block"><span className="label">Title</span><input className="input" name="title" required minLength={3} maxLength={120} placeholder="e.g. Count log levels" /></label>
+            <label className="block"><span className="label">Level</span><select className="input" name="level" defaultValue="easy"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
+            <label className="block"><span className="label">Topic</span><input className="input sm:!w-32" name="topic" maxLength={60} placeholder="e.g. Loops" /></label>
+          </div>
+          <label className="block"><span className="label">What it asks (say exactly what the input looks like and what to print)</span><textarea className="input min-h-28" name="body" required minLength={10} maxLength={5000} /></label>
+          <details><summary className="cursor-pointer text-sm font-semibold text-navy">Starting code (optional)</summary>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              <label className="block"><span className="label">Python</span><textarea className="input min-h-20 font-mono text-xs" name="starter_python" maxLength={5000} placeholder={"n = int(input())\n"} /></label>
+              <label className="block"><span className="label">JavaScript</span><textarea className="input min-h-20 font-mono text-xs" name="starter_javascript" maxLength={5000} placeholder={"const n = Number(input());\n"} /></label>
+            </div></details>
+          <div>
+            <p className="label">Tests (up to 8; leave the rest empty). Samples are shown to students with their answers, the others stay hidden.</p>
+            <div className="space-y-2">{Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className="grid items-start gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <textarea className="input min-h-14 font-mono text-xs" name={`t${i}_in`} maxLength={10000} placeholder={`Test ${i + 1} input`} aria-label={`Test ${i + 1} input`} />
+                <textarea className="input min-h-14 font-mono text-xs" name={`t${i}_out`} maxLength={10000} placeholder={`Test ${i + 1} expected output`} aria-label={`Test ${i + 1} expected output`} />
+                <label className="flex items-center gap-1.5 pt-2 text-xs"><input type="checkbox" name={`t${i}_sample`} defaultChecked={i < 2} /> Sample</label>
+              </div>))}</div>
+          </div>
+          {everyone ? <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="everyone" value="1" className="mt-0.5" /> For every student, not just this course</label> : null}
+          <button className="btn">Add problem</button>
         </form>
       </div>
     </section>

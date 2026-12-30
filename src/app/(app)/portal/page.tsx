@@ -118,7 +118,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <span className="min-w-0">{x.done ? <span className="text-slate-500">{x.label}</span> : <a className="font-medium text-navy hover:underline" href={x.href}>{x.label}</a>}
               <span className="sr-only">{x.done ? " (done)" : " (to do)"}</span>{x.done ? null : <span className="muted block text-xs">{x.hint}</span>}</span></li>))}</ul>
         <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3 text-sm">
-          {([["/portal/resume", "Resume builder"], ["/portal/ats-checker", "ATS checker"], ["/portal/ai-mentor", "AI mentor"], ["/portal/mock-interview", "Mock interview"], ["/portal/console-lab", "Console lab"]] as const).map(([href, label]) => (
+          {([["/portal/resume", "Resume builder"], ["/portal/ats-checker", "ATS checker"], ["/portal/ai-mentor", "AI mentor"], ["/portal/mock-interview", "Mock interview"], ["/portal/practice", "Coding practice"], ["/portal/console-lab", "Console lab"]] as const).map(([href, label]) => (
             <a key={href} href={href} className="rounded-md px-2.5 py-1 font-medium text-navy ring-1 ring-line hover:bg-mist">{label}</a>))}
         </div>
       </section>

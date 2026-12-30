@@ -20,7 +20,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
   const hidden = boards.some(({ b }) => b?.hidden);
   return (
     <>
-      <PageTitle title="Leaderboard" sub="How you're doing against your batch. Points come from learning, classes, assignments and tests." />
+      <PageTitle title="Leaderboard" sub="How you're doing against your batch. Points come from learning, classes, assignments, tests and coding practice." />
       <Flash ok={sp.ok} />
       <nav className="mb-4 flex gap-2" aria-label="Period">{([["week", "Last 7 days"], ["all", "All time"]] as const).map(([k, label]) => (
         <a key={k} href={k === "week" ? "?" : "?view=all"} aria-current={(k === "week") === week ? "page" : undefined}
@@ -46,7 +46,8 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
           <section className="card text-sm"><h2 className="mb-2 font-bold text-navy">How points work</h2>
             <ul className="space-y-1.5 text-slate-700">
               <li><b>10</b> for each lesson you watch</li><li><b>10</b> for each class you attend</li>
-              <li><b>50</b> for each assignment or project approved</li><li>Your <b>score %</b> on each test (best attempt)</li></ul>
+              <li><b>50</b> for each assignment or project approved</li><li>Your <b>score %</b> on each test (best attempt)</li>
+              <li><b>10, 20 or 30</b> for each coding problem you solve (easy, medium, hard)</li></ul>
             <p className="muted mt-3 text-xs">Last 7 days counts only what you did this past week, so everyone can climb.</p>
           </section>
           {boards.length ? <section className="card text-sm"><h2 className="mb-2 font-bold text-navy">Privacy</h2>

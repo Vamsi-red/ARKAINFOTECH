@@ -9,7 +9,7 @@ import Review, { ReviewPill } from "./Review";
 import Confirm from "@/components/app/Confirm";
 import CourseForm from "./CourseForm";
 import Uploader from "@/components/app/Uploader";
-import Flashcards, { Captions, SkillQuestions } from "./Flashcards";
+import Flashcards, { Captions, PracticeProblems, SkillQuestions } from "./Flashcards";
 import { ownPlayer } from "@/lib/video";
 
 export const metadata: Metadata = { title: "Edit course" };
@@ -102,6 +102,7 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
 
       <Flashcards courseId={course.id} back={`${base}/courses/${course.id}#flashcards`} modules={[...new Set([...(Array.isArray(course.syllabus) ? (course.syllabus as { title?: string }[]).map((m) => m.title ?? "") : []), ...(resources ?? []).map((r) => r.module ?? "")])].filter(Boolean)} />
       <SkillQuestions courseId={course.id} skills={course.skills ?? []} back={`${base}/courses/${course.id}#skill-check`} />
+      <PracticeProblems courseId={course.id} back={`${base}/courses/${course.id}#practice`} everyone />
 
       <section className="mt-10 rounded-2xl border border-red-200 bg-red-50/50 p-5">
         <h2 className="font-bold text-red-800">Delete course</h2>

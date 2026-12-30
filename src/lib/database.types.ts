@@ -2041,6 +2041,58 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"practice_problems": {
+                  Row: {
+                    "body": string,"course_id": string | null,"created_at": string,"created_by": string | null,"id": string,"level": string,"sort_order": number,"starter": NonNullable<Json>,"tests": NonNullable<Json>,"title": string,"topic": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"course_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"level": string,"sort_order"?: number,"starter"?: NonNullable<Json>,"tests": NonNullable<Json>,"title": string,"topic"?: string | null
+                  }
+                  Update: {
+                    "body"?: string,"course_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"level"?: string,"sort_order"?: number,"starter"?: NonNullable<Json>,"tests"?: NonNullable<Json>,"title"?: string,"topic"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "practice_problems_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "practice_problems_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"practice_solves": {
+                  Row: {
+                    "code": string,"language": string,"passed": number,"problem_id": string,"solved_at": string | null,"student_id": string,"total": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code": string,"language": string,"passed": number,"problem_id": string,"solved_at"?: string | null,"student_id": string,"total": number,"updated_at"?: string
+                  }
+                  Update: {
+                    "code"?: string,"language"?: string,"passed"?: number,"problem_id"?: string,"solved_at"?: string | null,"student_id"?: string,"total"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "practice_solves_problem_id_fkey"
+      columns: ["problem_id"]
+isOneToOne: false
+      referencedRelation: "practice_problems"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "practice_solves_student_id_fkey"
+      columns: ["student_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profile_shares": {
                   Row: {
                     "created_at": string,"expires_on": string,"id": string,"message": string | null,"opening_id": string,"sent_by": string | null,"sent_to": string,"student_ids": (string)[]

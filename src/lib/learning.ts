@@ -5,6 +5,7 @@ import { todayIST } from "./enquiry-query";
 import { lastDays, points, streaks } from "./lms-core";
 import { createAdminClient } from "./supabase/admin";
 import { lessonsOf } from "./lessons";
+import { pointsFor } from "./practice";
 
 type DB = SupabaseClient<Database>;
 
@@ -29,7 +30,8 @@ export async function recentLessons(db: DB, studentId: string, courseIds: string
   return (rows ?? []).map((r) => ({ ...r, title: title(r.lesson) })).filter((r): r is typeof r & { title: string } => !!r.title); // a lesson since removed drops out
 }
 
-// A batch's leaderboard: points from lessons watched, classes attended, approved assignments and test scores (best attempt),
+// A batch's leaderboard: points from lessons watched, classes attended, approved assignments, test scores (best attempt) and
+// coding problems solved (this course's and those for every student),
 // all time or since a moment (the last 7 days). Read with the service key and reduced to first name + initial and points;
 // students who chose to stay off it aren't listed (they still see their own place).
 export async function batchBoard(batchId: string, courseId: string, me: string, opts: { since?: string; limit?: number } = {}) {
@@ -50,13 +52,16 @@ export async function batchBoard(batchId: string, courseId: string, me: string, 
     tests?.length ? db.from("assessment_results").select("student_id, score, max_score, submitted_at, updated_at").in("assessment_id", tests.map((t) => t.id)).not("score", "is", null) : Promise.resolve({ data: null }),
     classes.length ? db.from("attendance").select("student_id").eq("present", true).in("session_id", classes) : Promise.resolve({ data: null }),
   ]);
+  const { data: solved } = await db.from("practice_solves").select("student_id, solved_at, practice_problems(level, course_id)").in("student_id", ids).not("solved_at", "is", null);
+  const code = (solved ?? []).filter((s) => !s.practice_problems?.course_id || s.practice_problems.course_id === courseId);
   const inBatch = new Set(keys), after = (at: string | null) => !since || (!!at && at >= since);
   const rows = (kids ?? []).map((k) => {
     const [first, ...rest] = (k.profiles?.full_name || "Student").trim().split(/\s+/), mine = <T extends { student_id: string }>(l: T[] | null) => (l ?? []).filter((x) => x.student_id === k.student_id);
     return {
       id: k.student_id, hidden: !!k.profiles?.hide_leaderboard, name: `${first}${rest.length ? ` ${rest.at(-1)![0]}.` : ""}`,
       points: points(mine(seen).filter((w) => inBatch.has(w.lesson) && after(w.at)).length, mine(subs).filter((x) => after(x.reviewed_at)).length,
-        mine(res).filter((r) => r.max_score && after(r.submitted_at ?? r.updated_at)).map((r) => (Number(r.score) / r.max_score!) * 100), mine(came).length),
+        mine(res).filter((r) => r.max_score && after(r.submitted_at ?? r.updated_at)).map((r) => (Number(r.score) / r.max_score!) * 100), mine(came).length,
+        mine(code).filter((s) => after(s.solved_at)).reduce((n, s) => n + pointsFor(s.practice_problems?.level ?? ""), 0)),
     };
   }).sort((a, b) => b.points - a.points);
   const at = rows.findIndex((r) => r.id === me);
@@ -68,4 +73,21 @@ export async function batchBoard(batchId: string, courseId: string, me: string, 
 export async function myCourses(db: DB, studentId: string) {
   const { data } = await db.from("enrolments").select("batch_id, courses(id, title, slug)").eq("student_id", studentId).eq("status", "active");
   return (data ?? []).flatMap((e) => (e.courses ? [{ batch: e.batch_id, ...e.courses }] : []));
+}
+
+// Coding practice open to a student: problems for every student, and those of the courses they're actively enrolled in.
+// Read with the service key (students can't read the table: hidden test answers stay on the server).
+export async function practiceFor(studentId: string) {
+  const db = createAdminClient(), mine = await myCourses(db, studentId);
+  const ids = mine.map((c) => c.id), cols = "id, course_id, title, level, topic, sort_order";
+  const { data } = await db.from("practice_problems").select(cols).or(ids.length ? `course_id.is.null,course_id.in.(${ids.join(",")})` : "course_id.is.null");
+  return { problems: data ?? [], courses: mine };
+}
+export async function openProblem(studentId: string, id: string) {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null;
+  const db = createAdminClient();
+  const { data: p } = await db.from("practice_problems").select("id, course_id, title, level, topic, body, starter, tests").eq("id", id).maybeSingle();
+  if (!p || !p.course_id) return p;
+  const { count } = await db.from("enrolments").select("id", { count: "exact", head: true }).eq("student_id", studentId).eq("course_id", p.course_id).eq("status", "active");
+  return count ? p : null;
 }

@@ -24,6 +24,7 @@ import { LEVELS, levelOf, rank } from "@/lib/sales-team";
 import { tell, welcomeToBatch } from "@/lib/notify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, siteUrl } from "@/lib/email";
+import { deleteVideo, isBunnyId } from "@/lib/bunny";
 
 // Redirect back with a flash message; the query goes before any #anchor.
 const back = (target: string, msg: string, kind: "ok" | "error" = "ok"): never => {
@@ -165,20 +166,21 @@ export async function deleteCourse(form: FormData) {
 export async function addResource(form: FormData) {
   await requireEditorWrite();
   const courseId = str(form, "course_id"), here = `${area(form)}/courses/${courseId}#resources`;
-  const kind = str(form, "kind");
+  const bunny = str(form, "bunny_id"), kind = isBunnyId(bunny) ? "video" : str(form, "kind"); // an uploaded video is a video, whatever the type says
   const title = str(form, "title");
   if (!title) back(here, "Resource title is required", "error");
   if (!["link", "video", "file", "note"].includes(kind)) back(here, "Pick a resource type", "error");
   const url = str(form, "url");
   if (!httpUrl.safeParse(url).success) back(here, "Links must start with https://", "error");
-  const row: { course_id: string; title: string; kind: string; url: string | null; body: string | null; module: string | null; file_path?: string; sort_order: number } =
+  const row: { course_id: string; title: string; kind: string; url: string | null; body: string | null; module: string | null; file_path?: string; bunny_id?: string; sort_order: number } =
     { course_id: courseId, title, kind, url: url || null, body: str(form, "body") || null, module: str(form, "module").slice(0, 120) || null, sort_order: Number(str(form, "sort_order")) || 0 };
   if (kind === "file") {
     const path = str(form, "file_path");
     if (!path || !path.startsWith(`${courseId}/`) || path.includes("..")) back(here, "Upload a file first (wait for “Uploaded”)", "error");
     row.file_path = path;
   }
-  if ((kind === "link" || kind === "video") && !row.url) back(here, "Add the link URL", "error");
+  if (isBunnyId(bunny)) row.bunny_id = bunny;
+  if ((kind === "link" || kind === "video") && !row.url && !row.bunny_id) back(here, kind === "video" ? "Add the video link, or upload the file and wait for “Uploaded”" : "Add the link URL", "error");
   const sb = await createClient();
   const { error } = await sb.from("course_resources").insert(row);
   if (error) back(here, error.message, "error");
@@ -198,8 +200,9 @@ export async function updateResource(form: FormData) {
 export async function deleteResource(form: FormData) {
   await requireEditorWrite();
   const sb = await createClient();
-  const { data } = await sb.from("course_resources").delete().eq("id", str(form, "id")).select("file_path").single();
+  const { data } = await sb.from("course_resources").delete().eq("id", str(form, "id")).select("file_path, bunny_id").single();
   if (data?.file_path) await sb.storage.from("course-files").remove([data.file_path]);
+  await deleteVideo(data?.bunny_id);
   back(`${area(form)}/courses/${str(form, "course_id")}#resources`, "Resource removed.");
 }
 

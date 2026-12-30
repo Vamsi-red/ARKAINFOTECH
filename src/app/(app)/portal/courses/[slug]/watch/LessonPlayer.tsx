@@ -10,10 +10,12 @@ type Note = { id: string; body: string; at_second: number | null };
 type Track = { courseId: string; slug: string; lesson: string };
 type Doubts = { me: string; trainer: boolean; list: { id: string; subject: string; status: string }[] };
 const YT = ["https://www.youtube-nocookie.com", "https://www.youtube.com"], VIMEO = "https://player.vimeo.com";
+const BUNNY = /^https:\/\/(player|iframe)\.mediadelivery\.net$/; // uploaded videos (Bunny Stream), driven through the player.js protocol
+const pj = (method: string, value: unknown) => ({ context: "player.js", version: "0.0.11", method, value, listener: method === "addEventListener" ? String(value) : undefined });
 
 // The video, plus what the page can't do on the server: start where they left off, report where they are every minute
 // (for resuming and learning time), mark the lesson watched when the video ends and count down to the next one,
-// and notes at the current second. Uploaded videos, YouTube and Vimeo report their position; other embeds just play.
+// and notes at the current second. Uploaded videos (our own or on Bunny), YouTube and Vimeo report their position; other embeds just play.
 export default function LessonPlayer({ kind, src, captions, title, start, next, track, notes, doubts, children }: {
   kind: "iframe" | "video"; src: string; captions?: string | null; title: string; start: number; next: string | null; track: Track | null; notes: Note[]; doubts: Doubts | null;
   children: React.ReactNode; // the lesson's title and buttons, between the video and the notes
@@ -21,9 +23,10 @@ export default function LessonPlayer({ kind, src, captions, title, start, next, 
   const frame = useRef<HTMLIFrameElement>(null), video = useRef<HTMLVideoElement>(null);
   const pos = useRef(start), endedOnce = useRef(false);
   const [now, setNow] = useState(start), [count, setCount] = useState<number | null>(null);
-  const yt = kind === "iframe" && YT.some((o) => src.startsWith(o)), vimeo = kind === "iframe" && src.startsWith(VIMEO);
+  const yt = kind === "iframe" && YT.some((o) => src.startsWith(o)), vimeo = kind === "iframe" && src.startsWith(VIMEO), bunny = kind === "iframe" && BUNNY.test(src.split("/").slice(0, 3).join("/"));
+  const timed = kind === "video" || yt || vimeo || bunny;
   // fixed when the lesson opens: saving a note or a tick re-renders the page with a fresh signed link and position, which mustn't restart the video
-  const [url] = useState(() => yt ? `${src}&enablejsapi=1${start ? `&start=${start}` : ""}` : vimeo && start ? `${src}#t=${start}s` : src);
+  const [url] = useState(() => yt ? `${src}&enablejsapi=1${start ? `&start=${start}` : ""}` : vimeo && start ? `${src}#t=${start}s` : bunny && start ? `${src}&t=${start}` : src);
   const at = (s: number) => { pos.current = s; setNow(Math.floor(s)); };
   const post = (msg: object, origin: string) => frame.current?.contentWindow?.postMessage(JSON.stringify(msg), origin);
 
@@ -37,32 +40,35 @@ export default function LessonPlayer({ kind, src, captions, title, start, next, 
     if (video.current) { video.current.currentTime = s; video.current.play().catch(() => {}); }
     else if (yt) post({ event: "command", func: "seekTo", args: [s, true], id: 1, channel: "widget" }, "*");
     else if (vimeo) post({ method: "setCurrentTime", value: s }, VIMEO);
+    else if (bunny) post(pj("setCurrentTime", s), "*");
     at(s);
   }
 
-  // YouTube and Vimeo tell the page where the video is through messages, once asked to.
+  // YouTube, Vimeo and Bunny tell the page where the video is through messages, once asked to.
   useEffect(() => {
-    if (!yt && !vimeo) return;
+    if (!yt && !vimeo && !bunny) return;
     let heard = false, tries = 0;
     const ask = () => {
       if (yt) post({ event: "listening", id: 1, channel: "widget" }, "*");
+      else if (bunny) { post(pj("addEventListener", "timeupdate"), "*"); post(pj("addEventListener", "ended"), "*"); }
       else { post({ method: "addEventListener", value: "timeupdate" }, VIMEO); post({ method: "addEventListener", value: "ended" }, VIMEO); }
     };
     const timer = setInterval(() => { if (heard || ++tries > 20) clearInterval(timer); else ask(); }, 500);
     const onMessage = (e: MessageEvent) => {
-      if (e.source !== frame.current?.contentWindow || (!YT.includes(e.origin) && e.origin !== VIMEO)) return;
-      let d: { event?: string; info?: { currentTime?: number; playerState?: number } | number; data?: { seconds?: number } };
+      if (e.source !== frame.current?.contentWindow || (!YT.includes(e.origin) && e.origin !== VIMEO && !BUNNY.test(e.origin))) return;
+      let d: { event?: string; info?: { currentTime?: number; playerState?: number } | number; data?: { seconds?: number }; value?: { seconds?: number } };
       try { d = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
       heard = true;
-      if (d.event === "ready") ask(); // Vimeo: listen once it's ready
+      if (d.event === "ready") ask(); // Vimeo and Bunny: listen once it's ready
       if (typeof d.info === "object" && d.info) { if (typeof d.info.currentTime === "number") at(d.info.currentTime); if (d.info.playerState === 0) ended(); }
       if (d.event === "onStateChange" && d.info === 0) ended();
       if (d.event === "timeupdate" && typeof d.data?.seconds === "number") at(d.data.seconds);
+      if (d.event === "timeupdate" && typeof d.value?.seconds === "number") at(d.value.seconds); // Bunny (player.js)
       if (d.event === "ended") ended();
     };
     addEventListener("message", onMessage);
     return () => { clearInterval(timer); removeEventListener("message", onMessage); };
-  }, [yt, vimeo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [yt, vimeo, bunny]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Report on opening, every minute while the page is in front, when it comes back to the front, when it goes to the back and on leaving.
   useEffect(() => {
@@ -109,9 +115,9 @@ export default function LessonPlayer({ kind, src, captions, title, start, next, 
                 <button className="text-xs text-slate-500 underline">Delete</button></form></li>))}</ul> : null}
           <form action={addNote} className="mt-3 space-y-2">
             <input type="hidden" name="course_id" value={track.courseId} /><input type="hidden" name="slug" value={track.slug} /><input type="hidden" name="lesson" value={track.lesson} />
-            <input type="hidden" name="at_second" value={kind === "video" || yt || vimeo ? now : ""} />
+            <input type="hidden" name="at_second" value={timed ? now : ""} />
             <textarea className="input min-h-16" name="body" required maxLength={2000} placeholder="Write a note: a command to remember, a question for later…" aria-label="Note" />
-            <button className="btn-ghost">Add note{kind === "video" || yt || vimeo ? ` at ${clock(now)}` : ""}</button>
+            <button className="btn-ghost">Add note{timed ? ` at ${clock(now)}` : ""}</button>
           </form>
         </section>
       ) : null}
@@ -122,10 +128,10 @@ export default function LessonPlayer({ kind, src, captions, title, start, next, 
           {doubts.list.length ? <ul className="mt-3 divide-y divide-line text-sm">{doubts.list.map((d) => { const [label, tone] = TICKET_STATUS[d.status] ?? [d.status, ""]; return (
             <li key={d.id}><a className="flex items-center justify-between gap-2 py-2 hover:underline" href={`/portal/support/${d.id}`}><span className="min-w-0">{d.subject}</span><span className={`pill shrink-0 ${tone}`}>{label}</span></a></li>); })}</ul> : null}
           <details className="mt-3">
-            <summary className="btn-ghost cursor-pointer list-none">Ask a doubt{kind === "video" || yt || vimeo ? ` at ${clock(now)}` : ""}</summary>
+            <summary className="btn-ghost cursor-pointer list-none">Ask a doubt{timed ? ` at ${clock(now)}` : ""}</summary>
             <form action={askDoubt} className="mt-3 space-y-2">
               <input type="hidden" name="course_id" value={track.courseId} /><input type="hidden" name="slug" value={track.slug} /><input type="hidden" name="lesson" value={track.lesson} />
-              <input type="hidden" name="at_second" value={kind === "video" || yt || vimeo ? now : ""} />
+              <input type="hidden" name="at_second" value={timed ? now : ""} />
               <textarea className="input min-h-20" name="body" required maxLength={4000} placeholder="What's not clear? Paste the error or the command you ran." aria-label="Your doubt" />
               <Uploader bucket="ticket-files" folder={doubts.me} name="file_path" accept="image/*,.pdf,.txt,.log" label="Screenshot (optional, up to 10 MB)" />
               <button className="btn">Send to {doubts.trainer ? "my trainer" : "the Arka team"}</button>

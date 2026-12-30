@@ -11,6 +11,8 @@ import CourseForm from "./CourseForm";
 import Uploader from "@/components/app/Uploader";
 import Flashcards, { Captions, PracticeProblems, SkillQuestions } from "./Flashcards";
 import { ownPlayer } from "@/lib/video";
+import { bunnyOn } from "@/lib/bunny";
+import VideoUpload from "@/components/app/VideoUpload";
 
 export const metadata: Metadata = { title: "Edit course" };
 
@@ -73,7 +75,7 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
           <div className="card p-0">{resources?.length ? <ul className="divide-y divide-line">{resources.map((r) => (
             <li key={r.id} className="flex items-start justify-between gap-4 px-5 py-3">
               <div className="min-w-0"><p className="font-semibold">{r.title} <span className="pill ml-1 bg-mist text-slate-600">{r.kind}</span></p>
-                <p className="muted break-all">{r.url ?? r.file_path ?? r.body}</p>
+                <p className="muted break-all">{r.bunny_id ? "Uploaded video" : r.url ?? r.file_path ?? r.body}</p>
                 <form action={updateResource} className="mt-2 flex flex-wrap items-center gap-2"><input type="hidden" name="base" value={base} /><input type="hidden" name="id" value={r.id} /><input type="hidden" name="course_id" value={course.id} />
                   <input className="input !h-8 w-56 text-sm" name="module" list="modules" defaultValue={r.module ?? ""} placeholder="Module" aria-label={`Module of ${r.title}`} maxLength={120} />
                   <input className="input !h-8 w-20 text-sm" name="sort_order" type="number" defaultValue={r.sort_order} aria-label={`Order of ${r.title}`} />
@@ -88,8 +90,9 @@ export async function EditCourse({ params, searchParams, base }: { params: Promi
             <input type="hidden" name="course_id" value={course.id} />
             <p className="font-semibold text-navy">Add a resource</p>
             <input className="input" name="title" placeholder="Title (e.g. Week 1 live class)" required aria-label="Title" />
-            <select className="input" name="kind" aria-label="Type"><option value="link">Link (class link, docs)</option><option value="video">Video (recording link)</option><option value="file">File upload (PDF, slides, dataset)</option><option value="note">Note (text only)</option></select>
+            <select className="input" name="kind" aria-label="Type"><option value="link">Link (class link, docs)</option><option value="video">Video (link or upload)</option><option value="file">File upload (PDF, slides, dataset)</option><option value="note">Note (text only)</option></select>
             <input className="input" name="url" type="url" placeholder="https://… (for links and videos)" aria-label="URL" />
+            {bunnyOn() ? <VideoUpload label="Or upload a video file (for the video type)" /> : null}
             <Uploader bucket="course-files" folder={course.id} name="file_path" accept="*/*" label="File (for the file upload type)" />
             <textarea className="input" name="body" placeholder="Description or note (optional)" aria-label="Note" />
             <input className="input" name="module" list="modules" maxLength={120} placeholder="Module (e.g. a syllabus module; groups lessons for students)" aria-label="Module" />

@@ -11,9 +11,10 @@ const csp = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
   `img-src 'self' data: blob: https://images.unsplash.com ${supabase} https://*.razorpay.com https://www.googletagmanager.com https://*.google-analytics.com https://*.clarity.ms https://c.bing.com`,
-  `connect-src 'self' https://challenges.cloudflare.com ${supabase} ${supabaseWs} https://*.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms`,
-  // lesson videos (src/lib/video.ts): YouTube, Vimeo, Google Drive and Loom embeds; video files from storage or any https host
-  "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com https://www.youtube-nocookie.com https://player.vimeo.com https://drive.google.com https://www.loom.com",
+  `connect-src 'self' https://challenges.cloudflare.com ${supabase} ${supabaseWs} https://*.razorpay.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://*.clarity.ms https://video.bunnycdn.com`,
+  // lesson videos (src/lib/video.ts): YouTube, Vimeo, Google Drive and Loom embeds; video files from storage or any https host;
+  // uploaded videos play in Bunny Stream's player (src/lib/bunny.ts) and upload to video.bunnycdn.com (connect-src)
+  "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com https://www.youtube-nocookie.com https://player.vimeo.com https://drive.google.com https://www.loom.com https://player.mediadelivery.net https://iframe.mediadelivery.net",
   "media-src 'self' blob: https:",
   "object-src 'none'",
   "base-uri 'self'",

@@ -9,6 +9,7 @@ import { notify } from "@/lib/notify";
 import { todayIST } from "@/lib/enquiry-query";
 import { START_EARLY_MIN } from "@/lib/classes";
 import { meetOn, newMeetLink } from "@/lib/meet";
+import { deleteVideo, isBunnyId } from "@/lib/bunny";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const isId = (v: string) => /^[0-9a-f-]{36}$/.test(v);
@@ -161,19 +162,23 @@ export async function addMaterial(form: FormData) {
   const { base } = await requireBatchWrite(batch);
   const sb = await createClient();
   const { data: b } = await sb.from("batches").select("course_id").eq("id", batch).single();
-  const title = str(form, "title").slice(0, 160), url = https(str(form, "url")), body = str(form, "body").slice(0, 4000);
+  const title = str(form, "title").slice(0, 160), bunny = isBunnyId(str(form, "bunny_id")) ? str(form, "bunny_id") : null, url = bunny ? null : https(str(form, "url")), body = str(form, "body").slice(0, 4000);
   const file = str(form, "file_path"), filePath = file.startsWith(`${b!.course_id}/batch-${batch}/`) && !file.includes("..") ? file : null; // uploaded from the form, into this batch's folder
-  if (!title || (!url && !body && !filePath)) go(base, batch, "materials", "Give it a title and a file, a link (https://…) or a note.", "error");
+  if (!title || (!url && !body && !filePath && !bunny)) go(base, batch, "materials", "Give it a title and a file, a video, a link (https://…) or a note.", "error");
   const sid = str(form, "session_id");
   const { data: cls } = isId(sid) ? await sb.from("class_sessions").select("id").eq("id", sid).eq("batch_id", batch).maybeSingle() : { data: null }; // only a class of this batch
-  const { error } = await sb.from("course_resources").insert({ course_id: b!.course_id, batch_id: batch, title, kind: url ? (/youtu|vimeo|drive\.google.*video|\.mp4/i.test(url) ? "video" : "link") : filePath ? "file" : "note", url, file_path: url ? null : filePath, body: body || null, summary: str(form, "summary").slice(0, 3000) || null, module: str(form, "module").slice(0, 120) || null, session_id: cls?.id ?? null, sort_order: 0 });
+  const { error } = await sb.from("course_resources").insert({ course_id: b!.course_id, batch_id: batch, title, kind: bunny ? "video" : url ? (/youtu|vimeo|drive\.google.*video|\.mp4/i.test(url) ? "video" : "link") : filePath ? "file" : "note", url, file_path: url || bunny ? null : filePath, bunny_id: bunny, body: body || null, summary: str(form, "summary").slice(0, 3000) || null, module: str(form, "module").slice(0, 120) || null, session_id: cls?.id ?? null, sort_order: 0 });
   if (error) go(base, batch, "materials", error.message, "error");
   go(base, batch, "materials", "Material added. Students in this batch can see it now.");
 }
 export async function deleteMaterial(form: FormData) {
   const batch = str(form, "batch_id"), id = str(form, "id");
   const { base } = await requireBatchWrite(batch);
-  if (isId(id)) await (await createClient()).from("course_resources").delete().eq("id", id).eq("batch_id", batch);
+  if (isId(id)) {
+    const { data } = await (await createClient()).from("course_resources").delete().eq("id", id).eq("batch_id", batch).select("bunny_id, file_path").maybeSingle();
+    if (data?.file_path) await createAdminClient().storage.from("course-files").remove([data.file_path]); // allowed above; trainers can't delete in storage themselves
+    await deleteVideo(data?.bunny_id);
+  }
   go(base, batch, "materials", "Material removed.");
 }
 

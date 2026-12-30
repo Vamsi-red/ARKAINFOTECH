@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { playerFor } from "@/lib/video";
+import { bunnyOn, embedUrl } from "@/lib/bunny";
 import { has } from "@/lib/roles";
 import { lessonsOf, type Lesson } from "@/lib/lessons";
 import { accessOpen, clock } from "@/lib/lms-core";
@@ -36,7 +37,7 @@ export default async function Watch({ params, searchParams }: { params: Promise<
   // no lesson picked: carry on with the one they were last on
   const i = Math.max(0, lessons.findIndex((l) => l.key === (sp.v ?? marks?.[0]?.lesson))), now = lessons[i];
   const url = now.file_path ? (await sb.storage.from("course-files").createSignedUrl(now.file_path, 3600)).data?.signedUrl ?? null : now.url;
-  const play = url ? (now.file_path ? { kind: "video" as const, src: url } : playerFor(url)) : null;
+  const play = now.bunny_id ? (bunnyOn() ? { kind: "iframe" as const, src: embedUrl(now.bunny_id) } : null) : url ? (now.file_path ? { kind: "video" as const, src: url } : playerFor(url)) : null;
   const safe = play && /^https:\/\//.test(play.src);
   const subs = play?.kind === "video" && !now.key.startsWith("s-") ? (await sb.from("lesson_captions").select("resource_id").eq("resource_id", now.key).maybeSingle()).data : null;
   const go = (l: Lesson) => `/portal/courses/${slug}/watch?v=${l.key}`;

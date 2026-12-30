@@ -757,14 +757,14 @@ isOneToOne: true
                   ]
                 },"course_resources": {
                   Row: {
-                    "batch_id": string | null,"body": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"module": string | null,"session_id": string | null,"sort_order": number,"summary": string | null,"title": string,"url": string | null
+                    "batch_id": string | null,"body": string | null,"bunny_id": string | null,"course_id": string,"created_at": string,"file_path": string | null,"id": string,"kind": string,"module": string | null,"session_id": string | null,"sort_order": number,"summary": string | null,"title": string,"url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch_id"?: string | null,"body"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"session_id"?: string | null,"sort_order"?: number,"summary"?: string | null,"title": string,"url"?: string | null
+                    "batch_id"?: string | null,"body"?: string | null,"bunny_id"?: string | null,"course_id": string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"session_id"?: string | null,"sort_order"?: number,"summary"?: string | null,"title": string,"url"?: string | null
                   }
                   Update: {
-                    "batch_id"?: string | null,"body"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"session_id"?: string | null,"sort_order"?: number,"summary"?: string | null,"title"?: string,"url"?: string | null
+                    "batch_id"?: string | null,"body"?: string | null,"bunny_id"?: string | null,"course_id"?: string,"created_at"?: string,"file_path"?: string | null,"id"?: string,"kind"?: string,"module"?: string | null,"session_id"?: string | null,"sort_order"?: number,"summary"?: string | null,"title"?: string,"url"?: string | null
                   }
                   Relationships: [
                     {

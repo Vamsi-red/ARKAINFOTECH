@@ -24,6 +24,8 @@ import Flashcards, { Captions, PracticeProblems } from "./Flashcards";
 import ClassChat from "@/components/app/ClassChat";
 import { ownPlayer } from "@/lib/video";
 import { dayLabel } from "@/lib/periods";
+import { bunnyOn } from "@/lib/bunny";
+import VideoUpload from "@/components/app/VideoUpload";
 
 export const metadata: Metadata = { title: "Batch" };
 const TABS = [["students", "Students & progress"], ["classes", "Classes & attendance"], ["materials", "Materials"], ["assignments", "Assignments"], ["tests", "Tests"], ["messages", "Questions & announcements"]] as const;
@@ -240,7 +242,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
         <section className="card"><h2 className="mb-2 font-bold text-navy">This batch&apos;s materials</h2>
           <p className="muted mb-3 text-sm">Only students in this batch see these (recordings, datasets, slides). Course-wide materials are on the course page{isAdmin ? <> (<a className="underline" href={`/admin/courses/${b.course_id}#resources`}>edit</a>)</> : null}.</p>
           {mats?.length ? <ul className="divide-y divide-line">{mats.map((m) => (
-            <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><div><p className="font-semibold"><KindTag kind={m.kind} />{m.title}{m.session_id ? <span className="font-normal text-slate-500"> · for {(() => { const c = classes?.find((x) => x.id === m.session_id); return c ? classLabel(c) : "a class"; })()}</span> : null}</p>{m.url ? <a className="break-all text-xs text-brand-600 underline" href={m.url} target="_blank" rel="noopener">{m.url}</a> : m.file_path ? <a className="break-all text-xs text-brand-600 underline" href={signed.find((f) => f.path === m.file_path)?.signedUrl ?? undefined} target="_blank" rel="noopener">{m.file_path.split("/").at(-1)!.replace(/^\d+-/, "")}</a> : <p className="muted text-xs">{m.body?.slice(0, 120)}</p>}
+            <li key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><div><p className="font-semibold"><KindTag kind={m.kind} />{m.title}{m.session_id ? <span className="font-normal text-slate-500"> · for {(() => { const c = classes?.find((x) => x.id === m.session_id); return c ? classLabel(c) : "a class"; })()}</span> : null}</p>{m.bunny_id ? <p className="muted text-xs">Uploaded video</p> : m.url ? <a className="break-all text-xs text-brand-600 underline" href={m.url} target="_blank" rel="noopener">{m.url}</a> : m.file_path ? <a className="break-all text-xs text-brand-600 underline" href={signed.find((f) => f.path === m.file_path)?.signedUrl ?? undefined} target="_blank" rel="noopener">{m.file_path.split("/").at(-1)!.replace(/^\d+-/, "")}</a> : <p className="muted text-xs">{m.body?.slice(0, 120)}</p>}
               {own.includes(m.id) ? <Captions id={m.id} on={subs.has(m.id)} back={`${base}/batches/${id}?tab=materials`} /> : null}</div>
               <form action={deleteMaterial}>{bid}<input type="hidden" name="id" value={m.id} /><Confirm message="Remove this material?" className="text-xs text-red-600 underline">Remove</Confirm></form></li>
           ))}</ul> : <p className="muted">Nothing yet.</p>}
@@ -249,6 +251,7 @@ export async function BatchHub({ params, searchParams, base }: { params: Promise
           <h2 className="font-bold text-navy">Add material</h2>
           <label className="block"><span className="label">Title</span><input className="input" name="title" required placeholder="e.g. Week 2 recording, Sales dataset" /></label>
           <Uploader bucket="course-files" folder={`${b.course_id}/batch-${id}`} name="file_path" accept="*/*" label="File from your computer (PDF, slides, dataset, up to 100 MB)" />
+          {bunnyOn() ? <VideoUpload batch={id} label="Or a video from your computer (class recording, any size)" /> : null}
           <label className="block"><span className="label">Or a link</span><input className="input" type="url" name="url" placeholder="https://drive.google.com/… or YouTube (unlisted)" /></label>
           <label className="block"><span className="label">Or a note</span><textarea className="input min-h-20" name="body" placeholder="Text students should read" /></label>
           <label className="block"><span className="label">Key points (optional, for videos)</span><textarea className="input min-h-16" name="summary" maxLength={3000} placeholder="The main points, one per line. Shown under the video and in revision mode." /></label>

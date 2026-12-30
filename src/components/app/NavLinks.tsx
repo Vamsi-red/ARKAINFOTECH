@@ -2,14 +2,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { INSIDE } from "@/lib/menus";
+import { insideOf } from "@/lib/menus";
 
 // A plain string in `nav` is a group heading. Links before the first heading sit under "Overview" ("Menu" when the list has no headings at all).
 export type Nav = ([string, string] | string)[];
 
 // the most specific item that contains this page (so /trainer/batches/x highlights "My batches" at /trainer)
 const currentOf = (nav: Nav, page: string) => {
-  const path = Object.entries(INSIDE).find(([k]) => page === k || page.startsWith(k + "/"))?.[1] ?? page;
+  const path = insideOf(page);
   return nav.flatMap((x) => (typeof x === "string" ? [] : [x[0]])).filter((h) => path === h || path.startsWith(h + "/")).sort((a, b) => b.length - a.length)[0];
 };
 

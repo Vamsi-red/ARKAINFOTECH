@@ -55,6 +55,7 @@ export async function Batches({ searchParams, base }: { searchParams: Promise<{ 
     <>
       <PageTitle title="Batches" sub="Start dates and seat limits for every course. Upcoming batches appear on the home page, the course page and at checkout.">
         <a className="btn-ghost" href={showPast ? `${base}/batches` : `${base}/batches?show=past`}>{showPast ? "Upcoming batches" : "Past batches"}</a>
+        {base === "/manager" ? <a className="btn-ghost" href="/manager/calendar">Calendar</a> : null}
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
       {rule ? (

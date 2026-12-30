@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Content manager" };
 
 const NAMES: Record<string, string> = { courses: "Course", tracks: "Track", batches: "Batch", course_resources: "Course material", posts: "Blog post", trainers: "Trainer", testimonials: "Review", placements: "Placement", site_content: "Website content" };
 const VERB = { insert: "added", update: "changed", delete: "deleted" } as const;
-const ORDER = ["waiting", "sent back", "draft"];
+const ORDER = ["sent back", "draft", "waiting"]; // what needs fixing first, then what to finish, then what the admin has
 
 export default async function ManagerHome() {
   const { profile } = await requireEditor("/manager");
@@ -42,33 +42,33 @@ export default async function ManagerHome() {
   const link = (t: string, id: string | null) => (!id ? null : t === "courses" ? `/manager/courses/${id}` : t === "posts" ? `/manager/blog/${id}` : t === "site_content" ? `/manager/content#${id}` : null);
   return (
     <>
-      <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"}`} sub="Keep the website's courses, blog and pages up to date.">
-        <a className="btn" href="/manager/blog/new">+ New blog post</a><a className="btn-ghost" href="/" target="_blank" rel="noopener">View website</a>
+      <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"}`} sub="Fix what was sent back, finish drafts, and keep courses and pages up to date.">
+        <a className="btn-ghost" href="/manager/blog/new">+ New blog post</a><a className="btn-ghost" href="/" target="_blank" rel="noopener">View website</a>
       </PageTitle>
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Courses" value={(courses ?? []).filter((c) => c.published).length} hint={`${(courses ?? []).filter((c) => !c.published).length} not live`} />
-        <Stat label="Blog posts" value={(posts ?? []).filter((p) => p.published).length} hint={`${(posts ?? []).filter((p) => !p.published).length} not live`} />
-        <Stat label="Upcoming batches" value={batches?.length ?? 0} />
-        <Stat label="Trainers · reviews" value={`${trainers ?? 0} · ${reviews ?? 0}`} />
-      </div>
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="card"><h2 className="mb-3 font-bold text-navy">Content health {issues.length ? <span className="pill ml-1 bg-amber-50 text-amber-800">{issues.length} to fix</span> : null}</h2>
-          <HealthList issues={issues} /></section>
-        <section className="card"><h2 className="mb-1 font-bold text-navy">Pending content</h2>
+        <section className="card"><h2 className="mb-1 font-bold text-navy">Your drafts and approvals {back ? <span className="pill ml-1 bg-red-50 text-red-700">{back} sent back</span> : null}</h2>
           <p className="muted mb-3 text-sm">{waiting ? `${waiting} waiting for an admin's approval` : "Nothing waiting for approval"}{back ? ` · ${back} sent back to you` : ""}. Admins put courses and posts on the website.</p>
           {pending.length ? <ul className="divide-y divide-line">{pending.slice(0, 8).map((x) => (
             <li key={x.id} className="flex items-center justify-between gap-3 py-2.5"><span className="min-w-0"><a className="font-medium hover:text-brand-600" href={x.href}>{x.title}</a> <span className="text-xs text-slate-500">{x.kind}</span>
               {reviewState(x) === "sent back" ? <span className="block truncate text-xs text-red-700">“{x.review_note}”</span> : null}</span>
               <ReviewPill row={x} /></li>))}</ul> : <p className="muted">Every course and post is live.</p>}
           {pending.length > 8 ? <p className="muted mt-2 text-xs">And {pending.length - 8} more in <a className="underline" href="/manager/courses">Courses</a> and <a className="underline" href="/manager/blog">Blog</a>.</p> : null}</section>
-        <section className="card xl:col-span-2"><h2 className="mb-3 font-bold text-navy">Recent updates</h2>
+        <section className="card"><h2 className="mb-3 font-bold text-navy">Content health {issues.length ? <span className="pill ml-1 bg-amber-50 text-amber-800">{issues.length} to fix</span> : null}</h2>
+          <HealthList issues={issues} limit={10} /></section>
+      </div>
+      <div className="my-6 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Courses" value={(courses ?? []).filter((c) => c.published).length} hint={`${(courses ?? []).filter((c) => !c.published).length} not live`} />
+        <Stat label="Blog posts" value={(posts ?? []).filter((p) => p.published).length} hint={`${(posts ?? []).filter((p) => !p.published).length} not live`} />
+        <Stat label="Upcoming batches" value={batches?.length ?? 0} />
+        <Stat label="Trainers · reviews" value={`${trainers ?? 0} · ${reviews ?? 0}`} />
+      </div>
+      <section className="card"><h2 className="mb-3 font-bold text-navy">Recent updates</h2>
           {log?.length ? <ul className="divide-y divide-line text-sm">{log.map((r) => {
             const href = link(r.table_name, r.row_id);
             return <li key={r.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
               <span>{NAMES[r.table_name]} {href && r.action !== "delete" ? <a className="font-medium underline-offset-4 hover:underline" href={href}>{r.label ?? ""}</a> : <b>{r.label ?? ""}</b>} {said(r)}</span>
               <span className="text-xs text-slate-500">by {r.actor_name ?? "the website"} · {when(r.at)}</span></li>;
           })}</ul> : <p className="muted">No changes yet.</p>}</section>
-      </div>
     </>
   );
 }

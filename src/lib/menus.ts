@@ -13,9 +13,9 @@ export const MENUS = {
     "Setup", ["/admin/team", "Team & access"], ["/admin/org", "Org chart"], ["/admin/rules", "Rules"],
   ],
   manager: [
-    ["/manager", "Dashboard"], ["/manager/work", "My Work"], ["/manager/courses", "Courses & tracks"], ["/manager/content", "Website content"], ["/manager/blog", "Blog"],
-    "Library", ["/manager/media", "Media"], ["/manager/brochures", "Brochures"], ["/manager/testimonials", "Testimonials"], ["/manager/trainers", "Trainers"],
-    "Academics", ["/manager/batches", "Batches"], ["/manager/calendar", "Calendar"],
+    // live edits, Dec 2026: courses 85, tracks 43, website content 21, batches 12, blog 6, testimonials 2, trainers 1
+    ["/manager", "Dashboard"], ["/manager/work", "My Work"], ["/manager/courses", "Courses & tracks"], ["/manager/content", "Website content"], ["/manager/batches", "Batches"],
+    "Website", ["/manager/blog", "Blog"], ["/manager/testimonials", "Testimonials"], ["/manager/trainers", "Trainers"], ["/manager/brochures", "Brochures"], ["/manager/media", "Media"],
     "Me", ["/manager/me", "My HR"],
   ],
   counsellor: [
@@ -66,7 +66,9 @@ export const STUDENT_MENU: Nav = [
 export const INSIDE: Record<string, string> = {
   "/portal/plan": "/portal/progress", "/portal/leaderboard": "/portal/progress", "/portal/console-lab": "/portal/practice",
   "/portal/ats-checker": "/portal/resume", "/portal/browse": "/portal/courses",
+  "/manager/calendar": "/manager/batches",
 };
+export const insideOf = (path: string) => Object.entries(INSIDE).find(([k]) => path === k || path.startsWith(k + "/"))?.[1] ?? path;
 
 const BASE = Object.fromEntries(Object.entries(MENUS).map(([a, nav]) => [a, (nav[0] as [string, string])[0]])) as Record<Area, string>;
 const LEAD_ONLY = new Set(["/sales/team", "/sales/org"]);
@@ -77,8 +79,9 @@ const pathOf = (href: string) => href.split("?")[0];
 // Section access (Admin → Team → a person → What they see): the menu pages a person may open, stored as their hrefs in the
 // sign-in record (app_metadata.sections), so every request can check them without a database call. A portal with none of
 // its pages listed stays fully open; the portal itself still needs the role (the layouts and the database check that).
-export function canOpen(path: string, sections: unknown) {
+export function canOpen(page: string, sections: unknown) {
   if (!Array.isArray(sections) || !sections.length) return true;
+  const path = insideOf(page); // a page opened from inside another goes with that page
   const base = Object.values(BASE).find((b) => path === b || path.startsWith(b + "/"));
   if (!base || isOpen(path, base)) return true;
   const mine = sections.filter((s): s is string => typeof s === "string" && s.startsWith(base + "/"));

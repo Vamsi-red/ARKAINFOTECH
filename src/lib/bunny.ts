@@ -5,7 +5,8 @@ import { createHash } from "crypto";
 // to suit the connection. Needs BUNNY_LIBRARY_ID and BUNNY_API_KEY (the library's Stream API key); BUNNY_TOKEN_KEY (the
 // library's token authentication key) makes play links expire. Without the first two, the upload option doesn't show.
 const API = "https://video.bunnycdn.com/library";
-const env = () => ({ lib: process.env.BUNNY_LIBRARY_ID ?? "", key: process.env.BUNNY_API_KEY ?? "", token: process.env.BUNNY_TOKEN_KEY ?? "" });
+// trimmed: a key pasted with a space or line break would sign links Bunny refuses (403)
+const env = () => ({ lib: (process.env.BUNNY_LIBRARY_ID ?? "").trim(), key: (process.env.BUNNY_API_KEY ?? "").trim(), token: (process.env.BUNNY_TOKEN_KEY ?? "").trim() });
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export const bunnyOn = () => !!env().lib && !!env().key;
 export const isBunnyId = (v: string) => /^[0-9a-f-]{36}$/.test(v);

@@ -32,7 +32,7 @@ export default function BulkBar({ formId, admins, templates, isAdmin }: { formId
         <span className="text-slate-500">Tick leads to act on several at once.</span>
       </div>
       {n ? (
-        <div className="fixed inset-x-3 bottom-3 z-30 flex flex-wrap items-center gap-2 rounded-2xl bg-navy p-3 text-sm text-white shadow-2xl lg:left-[266px]">
+        <div className="fixed inset-x-3 bottom-[calc(var(--tabbar,0px)+12px)] z-30 flex flex-wrap items-center gap-2 rounded-2xl bg-navy p-3 text-sm text-white shadow-2xl lg:left-[266px]">
           <b className="px-1">{n} selected</b>
           <select form={formId} name="op" value={op} onChange={(e) => setOp(e.target.value)} className="input !h-10 max-w-48 text-navy" aria-label="Action">
             <option value="stage">Change stage</option><option value="owner">Assign owner</option><option value="followup">Set follow-up date</option>

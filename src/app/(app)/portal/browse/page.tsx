@@ -42,7 +42,7 @@ export default async function Browse() {
             ))}</div>
           </section>
         ))}
-        {courses.length > 1 ? <div className="card sticky bottom-4 flex flex-wrap items-center justify-between gap-3 py-3 shadow-lg">
+        {courses.length > 1 ? <div className="card sticky bottom-[calc(var(--tabbar,0px)+16px)] flex flex-wrap items-center justify-between gap-3 py-3 shadow-lg">
           <p className="muted">Tick two or three courses to see fees, duration, skills and syllabus side by side.</p><button className="btn">Compare</button></div> : null}
       </form>
     </>

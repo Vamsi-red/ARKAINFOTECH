@@ -18,6 +18,7 @@
     "check:attribution": "node --experimental-strip-types --no-warnings scripts/check-attribution.mts",
     "check:templates": "node --experimental-strip-types --no-warnings scripts/check-templates.mts",
     "check:video": "node --experimental-strip-types --no-warnings scripts/check-video.mts",
+    "check:menus": "node --experimental-strip-types --no-warnings scripts/check-menus.mts",
     "check:meet": "node --experimental-strip-types --no-warnings --conditions=react-server scripts/check-meet.mts"
   },
   "dependencies": {

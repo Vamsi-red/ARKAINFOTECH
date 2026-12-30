@@ -25,7 +25,12 @@ const ICONS: Record<string, string> = {
   Practice: "M8 9l-4 3 4 3M16 9l4 3-4 3M13 6l-2 12",
   Learning: "M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z",
   Account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
+  Setup: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2",
+  Library: "M4 19V5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2M4 19a2 2 0 0 1 2-2h13",
+  Records: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
 };
+// Groups that share a picture.
+for (const [g, same] of [["Money", "Finance"], ["Money out", "Finance"], ["Pay", "Finance"], ["Team", "People"], ["Me", "Account"]]) ICONS[g] = ICONS[same];
 const Line = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
 export default function NavLinks({ nav }: { nav: Nav }) {
@@ -51,6 +56,27 @@ export default function NavLinks({ nav }: { nav: Nav }) {
           </div>
         </div>
       ))}
+    </nav>
+  );
+}
+
+// Phones: a bottom bar with the first four pages of the menu (each role's most-used, see lib/menus) and the full menu.
+const PAGE: Record<string, string> = {
+  Dashboard: ICONS.Overview, "My batches": ICONS.Overview, "My Work": "M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9",
+  Leads: ICONS.Students, Students: ICONS.Students, Payments: ICONS.Finance, Dues: ICONS.Finance, "Next lead": "M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
+  "Add lead": "M12 5v14M5 12h14", "Courses & tracks": ICONS.Learning, "My courses": ICONS.Learning, "Website content": ICONS.Website, "Live classes": "M15 10l6-4v12l-6-4M3 6h12v12H3z",
+  Assignments: "M9 4h6v3H9zM7 5H5v16h14V5h-2M9 12h6M9 16h4", Attendance: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4", Leave: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",
+  Reports: ICONS.Insights, Openings: ICONS.Career, Issues: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0",
+  Purchases: "M3 3h2l2.4 12.4a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.6L22 7H6M9 21h.01M19 21h.01", "My HR": ICONS.Account,
+};
+export function TabBar({ nav }: { nav: Nav }) {
+  const path = usePathname(), current = currentOf(nav, path);
+  const links = nav.filter((x): x is [string, string] => typeof x !== "string" && x[0] !== "/auth/signout").slice(0, 4);
+  return (
+    <nav className="tabbar" aria-label="Quick links">
+      {links.map(([href, label]) => <Link key={href} href={href} aria-current={href === current ? "page" : undefined} className={href === current ? "on" : undefined}>
+        {PAGE[label] ? <Line d={PAGE[label]} /> : <i className="my-2 size-1.5 rounded-full bg-current" aria-hidden="true" />}<span>{label}</span></Link>)}
+      <button type="button" onClick={() => document.querySelector(".app")?.classList.add("open")} aria-label="Open the full menu"><Line d="M4 7h16M4 12h16M4 17h16" /><span>Menu</span></button>
     </nav>
   );
 }

@@ -9,7 +9,8 @@ import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
 import { homeFor, requireAdminWrite, requireEditorWrite, requireHr, safeNext } from "@/lib/auth";
-import { EXTRA_ROLES, isExtraRole, type ExtraRole } from "@/lib/roles";
+import { EXTRA_ROLES, areasOf, isExtraRole, type ExtraRole } from "@/lib/roles";
+import { sectionChoices, type Area } from "@/lib/menus";
 import { fromQuery, readSpec, specQuery } from "@/lib/report-builder";
 import { createClient } from "@/lib/supabase/server";
 import { CONTENT_SCHEMA, HR_CONTENT } from "@/lib/content-schema";
@@ -552,6 +553,26 @@ export async function saveAccess(form: FormData) {
     { label: `Open ${EXTRA_ROLES[added[0]].name}`, url: `${siteUrl()}${homeFor(added[0])}` });
   revalidatePath(`/admin/team/${id}`);
   back(here, extras.length ? `Saved: ${names(extras)} on top of their main role.` : "Saved: only their main role.");
+}
+
+// What a team member sees: an admin can narrow each of their areas to some pages (none ticked = the whole area).
+// Kept in their sign-in record (app_metadata, which only the server can write), so the menus and every page request
+// read it without a database call. Their home, My Work and My HR always stay.
+export async function saveSections(form: FormData) {
+  await requireAdminWrite();
+  const id = str(form, "id"), here = `/admin/team/${id}?s=sections#sections`;
+  if (!/^[0-9a-f-]{36}$/.test(id)) redirect("/admin/team");
+  const { data: p } = await (await createClient()).from("profiles").select("role, extra_roles").eq("id", id).maybeSingle();
+  if (!p || p.role === "student" || p.role === "admin") back(here, "Only team members (not admins) can be narrowed to some pages.", "error");
+  const allowed = new Set(areasOf(p!).flatMap((a) => sectionChoices(a as Area).flatMap((g) => g.items.map(([href]) => href))));
+  const picks = [...new Set(form.getAll("section").map(String))].filter((h) => allowed.has(h));
+  const auth = createAdminClient().auth.admin;
+  const { data: u } = await auth.getUserById(id);
+  if (!u.user) back(here, "Couldn't find their sign-in.", "error");
+  const { error } = await auth.updateUserById(id, { app_metadata: { ...u.user!.app_metadata, sections: picks } });
+  if (error) back(here, error.message, "error");
+  revalidatePath(`/admin/team/${id}`);
+  back(here, picks.length ? `Saved: they see only the ${picks.length} ticked page${picks.length === 1 ? "" : "s"}, plus their home, My Work and My HR.` : "Saved: they see everything in their areas.");
 }
 
 // Report builder: saved reports are a name and the builder's address query (admin_settings key "saved_reports").

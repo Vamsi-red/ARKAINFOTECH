@@ -3,18 +3,12 @@ import type { Nav } from "@/components/app/NavLinks";
 import { requireStudent } from "@/lib/auth";
 import { has } from "@/lib/roles";
 import { cookies } from "next/headers";
+import { STUDENT_MENU } from "@/lib/menus";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const [{ profile }, jar] = await Promise.all([requireStudent(), cookies()]);
   const t = jar.get("theme")?.value, theme = t === "dark" || t === "auto" ? t : undefined; // set on Profile → Appearance
-  const nav: Nav = [
-    ["/portal", "Dashboard"], ["/portal/courses", "Courses"], ["/portal/projects", "Projects"], ["/portal/assignments", "Assignments"], ["/portal/quizzes", "Quizzes"], ["/portal/community", "Community"],
-    "Career", ["/portal/career", "Jobs"], ["/portal/resume", "Resume builder"], ["/portal/ats-checker", "ATS checker"], ["/portal/ai-mentor", "AI mentor"], ["/portal/mock-interview", "Mock interview"], ["/portal/portfolio", "Portfolio builder"],
-    "Practice", ["/portal/practice", "Coding practice"], ["/portal/console-lab", "Console lab"], ["/portal/classes", "Live meetings"], ["/portal/messages", "Messages"],
-    "Learning", ["/portal/progress", "My progress"], ["/portal/leaderboard", "Leaderboard"], ["/portal/plan", "My plan"], ["/portal/browse", "Browse courses"], ["/portal/payments", "Payments"],
-    "Account", ["/portal/profile", "Settings"], ["/portal/support", "Report issue"],
-  ];
-  if (profile.role === "admin") nav.push(["/admin", "Admin dashboard"]);
+  const nav: Nav = [...STUDENT_MENU];
   if (has(profile, "manager")) nav.push(["/manager", "Manager portal"]);
   nav.push(["/auth/signout", "Sign out"]);
   return (

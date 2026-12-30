@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import NavLinks, { Crumb, MenuButton, type Nav } from "./NavLinks";
+import NavLinks, { Crumb, MenuButton, TabBar, type Nav } from "./NavLinks";
 import Bell from "./Bell";
 import Areas from "./Areas";
 
@@ -14,7 +14,7 @@ export default function Shell({ area, nav, name, children, search, bell, theme }
     <div className={`app${theme ? ` theme-${theme}` : ""}`}>
       <aside className="side">
         <a href="/" className="brand" aria-label="Arka Infotech website"><img src="/assets/arka-logo.png" alt="Arka Infotech" className="h-[18px] w-fit" /><span className="text-xs text-slate-500">{area}</span></a>
-        <Suspense><Areas /></Suspense>
+        <Suspense><Areas here={nav.find((x): x is [string, string] => typeof x !== "string")?.[0]} /></Suspense>
         <NavLinks nav={nav} />
       </aside>
       <div className="main">
@@ -35,6 +35,7 @@ export default function Shell({ area, nav, name, children, search, bell, theme }
         </header>
         <main className="content" data-clarity-mask="true"><Crumb area={area} nav={nav} />{children}</main>
       </div>
+      <TabBar nav={nav} />
     </div>
   );
 }

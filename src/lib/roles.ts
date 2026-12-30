@@ -16,5 +16,7 @@ type P = { role: string; extra_roles?: string[] | null };
 export const has = (p: P | null | undefined, r: string) => !!p && (p.role === r || (p.role !== "student" && !!p.extra_roles?.includes(r)));
 // PostgREST filter for "people with this role or admins", to send alerts to: filter the rows with has() after.
 export const roleOrAdmin = (r: ExtraRole) => `role.in.(${r},admin),extra_roles.cs.{${r}}`;
-// Every area a person can open, main role first.
-export const areasOf = (p: P) => (p.role === "student" ? [] : [p.role, ...(p.extra_roles ?? []).filter((r) => r !== p.role && isExtraRole(r))]);
+// Every area a person can open, main role first. Admins open every department portal (not Sales or Trainer, which are
+// for the people doing that work: admins see leads and batches in their own portal).
+export const areasOf = (p: P) => (p.role === "student" ? [] : p.role === "admin" ? ["admin", "manager", "placement", "accounts", "hr", "operations"]
+  : [p.role, ...(p.extra_roles ?? []).filter((r) => r !== p.role && isExtraRole(r))]);

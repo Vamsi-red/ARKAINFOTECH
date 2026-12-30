@@ -119,7 +119,17 @@ main .grid > * { min-width: 0; }
   .app.open .shade { display: block; position: fixed; inset: 0; z-index: 45; background: #0f172a55; }
   .top { padding: 0 12px; }
   .content { padding: 16px; }
+  /* the bottom bar: the role's four most-used pages and the menu, in thumb reach */
+  .app { --tabbar: calc(60px + env(safe-area-inset-bottom)); }
+  .content { padding-bottom: calc(var(--tabbar) + 16px); }
+  .tabbar { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: var(--tabbar); padding-bottom: env(safe-area-inset-bottom); background: var(--color-white); border-top: 1px solid var(--color-line); }
+  .tabbar > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; padding: 0 2px; font-size: 11px; font-weight: 600; line-height: 1.15; color: var(--color-slate-500); }
+  .tabbar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabbar svg { width: 22px; height: 22px; }
+  .tabbar .on { color: var(--color-brand); }
 }
+.tabbar { display: none; }
+@media (max-width: 860px) { .tabbar { display: grid; } }
 /* iPhones zoom in, and stay zoomed, when a box with text under 16px is tapped */
 @media (pointer: coarse) { .app input, .app select, .app textarea { font-size: 16px !important; } }
 

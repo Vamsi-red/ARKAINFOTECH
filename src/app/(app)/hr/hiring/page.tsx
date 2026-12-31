@@ -33,7 +33,7 @@ export default async function Hiring({ searchParams }: { searchParams: Promise<{
     ["joined", "Joined", list.filter((c) => c.stage === "joined").length], ["closed", "Closed", list.filter((c) => !OPEN_STAGES.includes(c.stage as Stage)).length], ["all", "All", list.length]];
   return (
     <>
-      <PageTitle title="Hiring" sub="Candidates for each role, from applying to joining. Schedule interviews on a candidate's page: the interviewer gets a bell and gives feedback from their My HR." />
+      <PageTitle title="Hiring" sub="Candidates for each role, from applying to joining. Schedule interviews on a candidate's page: the interviewer gets a bell and gives feedback from their My HR."><Link className="btn-ghost" href="/hr/jobs">Job postings</Link></PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
       <section className="card mb-6">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-navy">Open positions ({roles.length})</h2><Link href="/hr/jobs" className="text-sm text-brand-600 underline">Edit job postings</Link></div>

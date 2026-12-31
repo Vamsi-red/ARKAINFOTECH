@@ -41,37 +41,45 @@ export default async function HrHome() {
   const birthdays = people.filter((p) => p.date_of_birth).map((p) => ({ ...p, in: daysToBirthday(p.date_of_birth!, today) })).filter((p) => p.in <= 30).sort((a, b) => a.in - b.in);
   const noDob = people.filter((p) => !p.date_of_birth).length;
   const count = (st: string) => people.filter((p) => p.employment_status === st).length;
-
+  const stepsDone = (id: string) => (steps ?? []).filter((x) => x.user_id === id).length;
+  const overdue = (revs ?? []).filter((r) => r.due_on < today);
+  const joiningLeft = joined.filter((p) => stepsDone(p.id) < STEPS);
+  const offered = (cands ?? []).filter((c) => c.stage === "offered").length;
+  // what HR has to act on, most urgent first; only the ones with something waiting show
+  const todo: [number, string, string, string, string?][] = [
+    [waitingHr, "leave request to approve", "leave requests to approve", "/hr/leave", waitingMgr ? `${waitingMgr} more with managers` : undefined],
+    [reqs?.length ?? 0, "request to answer", "requests to answer", "/hr/requests"],
+    [overdue.length, "review overdue", "reviews overdue", "/hr/reviews"],
+    [joiningLeft.length, "new joiner with joining steps left", "new joiners with joining steps left", joiningLeft.length === 1 ? `/hr/employees/${joiningLeft[0].id}#joining` : "/hr/employees"],
+    [offered, "offer waiting for an answer", "offers waiting for an answer", "/hr/hiring"],
+  ];
+  const due = todo.filter(([n]) => n > 0);
   return (
     <>
       <PageTitle title="HR" sub={`${niceDay(today)} · ${working ? `office starts ${s.start}` : "not a working day"}`} />
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label="Team" value={<Link href="/hr/employees" className="hover:underline">{people.length}</Link>} hint={`${count("active")} active · ${count("probation")} probation${count("notice") ? ` · ${count("notice")} on notice` : ""}`} />
-        <Stat label="In today" value={inToday.length} hint={`${inToday.filter((a) => isLate(a.check_in!, s)).length} late · ${inToday.filter((a) => a.wfh).length} from home`} />
-        <Stat label="On leave today" value={offToday.length} />
-        <Stat label="Not in yet" value={working ? missing.length : "-"} hint={working ? undefined : "weekly off or holiday"} />
-        <Stat label="Leave to approve" value={<Link href="/hr/leave" className="hover:underline">{waitingHr}</Link>} hint={waitingMgr ? `${waitingMgr} more with managers` : undefined} />
-      </div>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Requests to answer" value={<Link href="/hr/requests" className="hover:underline">{reqs?.length ?? 0}</Link>} />
-        <Stat label="Open positions" value={<Link href="/hr/hiring" className="hover:underline">{jobs.length + (vacant ?? 0)}</Link>} hint={`${jobs.length} on the website${vacant ? ` · ${vacant} on the org chart` : ""}`} />
-        <Stat label="Candidates in progress" value={<Link href="/hr/hiring" className="hover:underline">{cands?.length ?? 0}</Link>}
-          hint={(["interview", "offered"] as Stage[]).map((st) => `${(cands ?? []).filter((c) => c.stage === st).length} ${STAGES[st].toLowerCase()}`).join(" · ")} />
-        <Stat label="Reviews open" value={<Link href="/hr/reviews" className="hover:underline">{revs?.length ?? 0}</Link>} hint={`${(revs ?? []).filter((r) => r.due_on < today).length} overdue`} />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="mb-6 grid gap-4 lg:grid-cols-2">
         <section className="card">
-          <h2 className="font-bold text-navy">Not checked in yet</h2>
+          <h2 className="font-bold text-navy">Needs you</h2>
+          {due.length ? <ul className="mt-2 divide-y divide-line">{due.map(([n, one, many, href, hint]) => (
+            <li key={one}><Link href={href} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-brand-600">
+              <span><b className="text-navy">{n}</b> {n === 1 ? one : many}{hint ? <span className="muted"> · {hint}</span> : null}</span><span className="text-brand-600">Open</span></Link></li>))}</ul>
+            : <p className="muted mt-2 text-sm">Nothing waiting for you. All clear.</p>}
+        </section>
+        <section className="card">
+          <h2 className="font-bold text-navy">Not checked in yet{working && missing.length ? ` (${missing.length})` : ""}</h2>
           {!working ? <p className="muted mt-2 text-sm">Today isn&apos;t a working day.</p> : missing.length ? <ul className="mt-2 flex flex-wrap gap-2">{missing.map((p) => <li key={p.id} className="rounded-full px-3 py-1 text-sm ring-1 ring-line">{p.full_name || p.email}</li>)}</ul>
             : <p className="muted mt-2 text-sm">Everyone is in or on leave.</p>}
           <p className="mt-3 text-sm"><Link href="/hr/attendance" className="text-brand-600 underline">Today&apos;s register</Link></p>
         </section>
-        <section className="card">
-          <h2 className="font-bold text-navy">Away in the next 7 days</h2>
-          {away?.length ? <ul className="mt-2 space-y-1.5 text-sm">{away.map((l, i) => (
-            <li key={i} className="flex flex-wrap justify-between gap-2"><span><b>{name(l.user_id)}</b> · {LEAVE_KINDS[l.kind as LeaveKind]}{l.half_day ? " (half day)" : ""}</span><span className="text-slate-500">{l.from_day === l.to_day ? niceDay(l.from_day) : `${niceDay(l.from_day)} – ${niceDay(l.to_day)}`}</span></li>))}</ul>
-            : <p className="muted mt-2 text-sm">No one has approved leave this week.</p>}
-        </section>
+      </div>
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Team" value={<Link href="/hr/employees" className="hover:underline">{people.length}</Link>} hint={`${count("active")} active · ${count("probation")} probation${count("notice") ? ` · ${count("notice")} on notice` : ""}`} />
+        <Stat label="In today" value={inToday.length} hint={`${inToday.filter((a) => isLate(a.check_in!, s)).length} late · ${inToday.filter((a) => a.wfh).length} from home`} />
+        <Stat label="On leave today" value={offToday.length} />
+        <Stat label="Hiring" value={<Link href="/hr/hiring" className="hover:underline">{cands?.length ?? 0} candidates</Link>}
+          hint={`${jobs.length + (vacant ?? 0)} open positions · ${(["interview", "offered"] as Stage[]).map((st) => `${(cands ?? []).filter((c) => c.stage === st).length} ${STAGES[st].toLowerCase()}`).join(" · ")}`} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
         <section className="card">
           <h2 className="font-bold text-navy">In today</h2>
           {inToday.length ? <ul className="mt-2 space-y-1.5 text-sm">{inToday.map((a) => (
@@ -79,19 +87,27 @@ export default async function HrHome() {
               <span className={isLate(a.check_in!, s) ? "text-amber-700" : "text-slate-500"}>{istTime(a.check_in)}{a.check_out ? ` – ${istTime(a.check_out)}` : ""}</span></li>))}</ul>
             : <p className="muted mt-2 text-sm">No check-ins yet today.</p>}
         </section>
+        <section className="card">
+          <h2 className="font-bold text-navy">Away in the next 7 days</h2>
+          {away?.length ? <ul className="mt-2 space-y-1.5 text-sm">{away.map((l, i) => (
+            <li key={i} className="flex flex-wrap justify-between gap-2"><span><b>{name(l.user_id)}</b> · {LEAVE_KINDS[l.kind as LeaveKind]}{l.half_day ? " (half day)" : ""}</span><span className="text-slate-500">{l.from_day === l.to_day ? niceDay(l.from_day) : `${niceDay(l.from_day)} – ${niceDay(l.to_day)}`}</span></li>))}</ul>
+            : <p className="muted mt-2 text-sm">No one has approved leave this week.</p>}
+        </section>
         <section className="card space-y-4">
-          <div><h2 className="font-bold text-navy">Coming holidays</h2>
-            {hols?.length ? <ul className="mt-2 space-y-1.5 text-sm">{hols.map((h) => <li key={h.day} className="flex justify-between gap-2"><span>{h.name}</span><span className="text-slate-500">{niceDay(h.day)}</span></li>)}</ul>
-              : <p className="muted mt-2 text-sm">None added. <Link href="/hr/holidays" className="text-brand-600 underline">Add holidays</Link></p>}</div>
+          <div><h2 className="font-bold text-navy">New joiners <span className="font-normal text-slate-500">(last 30 days)</span></h2>
+            {joined.length ? <ul className="mt-1 space-y-1 text-sm">{joined.map((p) => { const n = stepsDone(p.id); return <li key={p.id} className="flex justify-between gap-2"><Link href={`/hr/employees/${p.id}#joining`} className="hover:underline">{p.full_name || p.email}</Link><span className="text-slate-500">{niceDay(p.on)} · <span className={n < STEPS ? "text-amber-700" : "text-emerald-700"}>{n}/{STEPS} joining steps</span></span></li>; })}</ul>
+              : <p className="muted mt-1 text-sm">No one.</p>}</div>
+          <div><h2 className="font-bold text-navy">On probation</h2>
+            <p className="mt-1 text-sm">{probation.length ? probation.map((p) => p.full_name || p.email).join(", ") : <span className="muted">No one.</span>}</p></div>
           <div><h2 className="font-bold text-navy">Reviews coming up</h2>
             {revs?.length ? <ul className="mt-1 space-y-1 text-sm">{revs.slice(0, 6).map((r, i) => <li key={i} className="flex justify-between gap-2"><span>{name(r.user_id)} <span className="text-slate-500">· {r.status === "self" ? "self-assessment" : "manager's review"}</span></span>
               <span className={r.due_on < today ? "font-semibold text-red-700" : "text-slate-500"}>{niceDay(r.due_on)}</span></li>)}</ul>
               : <p className="muted mt-1 text-sm">None open. <Link href="/hr/reviews#start" className="text-brand-600 underline">Start reviews</Link></p>}</div>
-          <div><h2 className="font-bold text-navy">On probation</h2>
-            <p className="mt-1 text-sm">{probation.length ? probation.map((p) => p.full_name || p.email).join(", ") : <span className="muted">No one.</span>}</p></div>
-          <div><h2 className="font-bold text-navy">New joiners <span className="font-normal text-slate-500">(last 30 days)</span></h2>
-            {joined.length ? <ul className="mt-1 space-y-1 text-sm">{joined.map((p) => { const n = (steps ?? []).filter((x) => x.user_id === p.id).length; return <li key={p.id} className="flex justify-between gap-2"><Link href={`/hr/employees/${p.id}#joining`} className="hover:underline">{p.full_name || p.email}</Link><span className="text-slate-500">{niceDay(p.on)} · <span className={n < STEPS ? "text-amber-700" : "text-emerald-700"}>{n}/{STEPS} joining steps</span></span></li>; })}</ul>
-              : <p className="muted mt-1 text-sm">No one.</p>}</div>
+        </section>
+        <section className="card space-y-4">
+          <div><h2 className="font-bold text-navy">Coming holidays</h2>
+            {hols?.length ? <ul className="mt-2 space-y-1.5 text-sm">{hols.map((h) => <li key={h.day} className="flex justify-between gap-2"><span>{h.name}</span><span className="text-slate-500">{niceDay(h.day)}</span></li>)}</ul>
+              : <p className="muted mt-2 text-sm">None added. <Link href="/hr/holidays" className="text-brand-600 underline">Add holidays</Link></p>}</div>
           <div><h2 className="font-bold text-navy">Birthdays <span className="font-normal text-slate-500">(next 30 days)</span></h2>
             {birthdays.length ? <ul className="mt-1 space-y-1 text-sm">{birthdays.map((p) => <li key={p.id} className="flex justify-between gap-2"><span>{p.full_name || p.email}</span>
               <span className={p.in === 0 ? "font-semibold text-emerald-700" : "text-slate-500"}>{p.in === 0 ? "Today" : niceDay(addDays(today, p.in))}</span></li>)}</ul>

@@ -44,7 +44,7 @@ export default async function Leave({ searchParams }: { searchParams: Promise<{ 
 
   return (
     <>
-      <PageTitle title="Leave" sub="Requests go to the person's reporting manager first, then to HR for the final approval. HR can also decide a request that's still with the manager. Nobody approves their own leave." />
+      <PageTitle title="Leave" sub="Requests go to the person's reporting manager first, then to HR for the final approval. HR can also decide a request that's still with the manager. Nobody approves their own leave."><a className="btn-ghost" href="/hr/holidays">Holidays</a></PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
       <section className="card mb-6">
         <h2 className="font-bold text-navy">Waiting for HR ({hr.length})</h2>

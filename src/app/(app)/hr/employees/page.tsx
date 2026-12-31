@@ -22,7 +22,7 @@ export default async function Employees({ searchParams }: { searchParams: Promis
   const name = (id: string | null) => { const p = all.find((x) => x.id === id); return p ? p.full_name || p.email : "Admin"; };
   return (
     <>
-      <PageTitle title="Employees" sub={`${all.length} on the team. Click a name to edit their employee details. Roles and reporting lines are set by an admin.`} />
+      <PageTitle title="Employees" sub={`${all.length} on the team. Click a name to edit their employee details. Roles and reporting lines are set by an admin.`}><a className="btn-ghost" href="/hr/assets">Assets</a><a className="btn-ghost" href="/hr/exits">Exits</a></PageTitle>
       <form className="mb-4 flex flex-wrap items-end gap-3">
         <label className="block min-w-56 flex-1"><span className="label">Search</span><input className="input" name="q" defaultValue={sp.q} placeholder="Name, email, phone, ID or designation" /></label>
         <label className="block"><span className="label">Department</span><select className="input" name="dept" defaultValue={sp.dept ?? ""}><option value="">All</option>{(depts ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>

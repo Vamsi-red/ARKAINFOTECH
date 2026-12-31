@@ -29,10 +29,10 @@ export const MENUS = {
     "Me", ["/trainer/me", "My HR"],
   ],
   hr: [
-    ["/hr", "Dashboard"], ["/hr/work", "My Work"], ["/hr/attendance", "Attendance"], ["/hr/leave", "Leave"], ["/hr/requests", "Requests"],
-    "People", ["/hr/employees", "Employees"], ["/hr/hiring", "Hiring"], ["/hr/jobs", "Job postings"], ["/hr/reviews", "Reviews"], ["/hr/exits", "Exits"],
+    // daily: who is in, leave and requests to decide, and hiring (sales roles turn over fast); monthly: payroll; job postings, exits, assets and holidays open from their parent page
+    ["/hr", "Dashboard"], ["/hr/work", "My Work"], ["/hr/attendance", "Attendance"], ["/hr/leave", "Leave"], ["/hr/requests", "Requests"], ["/hr/hiring", "Hiring"],
+    "People", ["/hr/employees", "Employees"], ["/hr/reviews", "Reviews"],
     "Pay", ["/hr/payroll", "Payroll"], ["/hr/reports", "Reports"],
-    "Setup", ["/hr/holidays", "Holidays"], ["/hr/assets", "Assets"],
     "Me", ["/hr/me", "My HR"],
   ],
   accounts: [
@@ -67,6 +67,7 @@ export const INSIDE: Record<string, string> = {
   "/portal/plan": "/portal/progress", "/portal/leaderboard": "/portal/progress", "/portal/console-lab": "/portal/practice",
   "/portal/ats-checker": "/portal/resume", "/portal/browse": "/portal/courses",
   "/manager/calendar": "/manager/batches", "/sales/org": "/sales/team",
+  "/hr/jobs": "/hr/hiring", "/hr/exits": "/hr/employees", "/hr/assets": "/hr/employees", "/hr/holidays": "/hr/leave",
 };
 export const insideOf = (path: string) => Object.entries(INSIDE).find(([k]) => path === k || path.startsWith(k + "/"))?.[1] ?? path;
 

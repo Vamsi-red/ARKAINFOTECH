@@ -13,7 +13,8 @@ import { getAttribution } from "@/lib/attribution";
 import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
 import { getRules } from "@/lib/sales-team";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
-import { gstOn, linkPaid, newLinkCode, openLink, studentFor, ticketFor, ticketOk } from "@/lib/register";
+import { linkPaid, newLinkCode, openLink, studentFor, ticketFor, ticketOk } from "@/lib/register";
+import { MIN_ENROL, gstOn } from "@/lib/gst";
 import { STAGE_LABEL } from "@/lib/stages";
 
 const details = z.object({
@@ -84,7 +85,7 @@ export async function registerPay(input: { ticket: string; name: string; email: 
     // the fee agreed in counselling, typed by the student (before GST)
     list = picked.reduce((a, c) => a + c.fee * 100, 0);
     base = Math.round(Number(input.fee ?? list / 100) * 100);
-    if (!(base >= 100)) return { ok: false, error: "Please enter the enrollment fee agreed with your counsellor." };
+    if (!(base >= Math.min(MIN_ENROL, list))) return { ok: false, error: `Please pay at least ₹${(Math.min(MIN_ENROL, list) / 100).toLocaleString("en-IN")} to enrol.` };
     if (base > 10_000_000_00) return { ok: false, error: "That amount looks too large. Please check the fee." };
     // less than the full fee = a part payment: it opens a balance (same as a counsellor's link) and the
     // course stays locked until the rest is paid, or staff accept the amount as the full fee
@@ -100,7 +101,7 @@ export async function registerPay(input: { ticket: string; name: string; email: 
   }
   const gst = gstOn(base), amount = base + gst;
   const { data: pay, error } = await db.from("payments").insert({
-    student_id: studentId, course_id: ids[0], course_ids: ids, amount, list_amount: Math.max(base, list) + gstOn(Math.max(base, list)), // listed fee incl. GST (reports: discount = list_amount - amount)
+    student_id: studentId, course_id: ids[0], course_ids: ids, amount, list_amount: amount, // no discount here: a part payment leaves a balance, it isn't money off (reports: discount = list_amount - amount)
     gst_amount: gst, link_code: link?.code ?? partCode, currency: "INR", status: "created",
   }).select("id").single();
   if (error || !pay) { console.error("register payment", error); return { ok: false, error: "Could not start the payment. Please try again." }; }

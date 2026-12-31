@@ -4,6 +4,7 @@ import Turnstile from "@/components/Turnstile";
 import { registerDetails, registerPay, registerConfirm, type DetailsResult, type Receipt } from "@/app/actions/register";
 import { trackEvent as track } from "@/lib/analytics";
 import { BRANCHES, plainTitle as name } from "@/lib/branches";
+import { MIN_ENROL, cgstOf, gstOn } from "@/lib/gst";
 
 type Course = { id: string; slug: string; title: string; track: string; fee: number; mode: string };
 type RzpResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
@@ -19,7 +20,6 @@ const loadScript = () => new Promise<boolean>((resolve) => {
   document.body.appendChild(s);
 });
 const rs = (paise: number) => "₹" + (paise / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 });
-const gstOn = (p: number) => Math.round((p * 18) / 100); // same as lib/register (server decides the real amount)
 const STEPS = ["Details", "Course & Pay", "Receipt"];
 
 export default function Register({ prefill, tracks, courses, link, enabled, testMode, whatsapp }: {
@@ -62,7 +62,8 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
   const typed = Math.round(Number(fee) * 100) || 0;
   const base = link ? list : typed;
   const below = !link && typed > 0 && typed < list; // paid, but enrolled only after the counsellor confirms
-  const gst = gstOn(base), total = base + gst;
+  const gst = gstOn(base), cgst = cgstOf(gst), total = base + gst;
+  const minFee = Math.min(MIN_ENROL, list || MIN_ENROL); // no link: at least ₹1,000 to enrol (or the whole fee if smaller)
   const items = link ? link.courses.map((t) => ({ item_name: t, quantity: 1 })) : chosen.map((c) => ({ item_id: c.slug, item_name: c.title, item_category: c.track, item_variant: c.mode, price: c.fee, quantity: 1 }));
 
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
@@ -71,7 +72,7 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
     if (!who) return setStep(1);
     if (!link && !picked.length) return setMsg("Please select at least one course.");
     if (amountErr) return setMsg(`Please enter a valid amount: ${amountErr}.`);
-    if (!link && typed < 100) return setMsg("Please enter the enrollment fee agreed with your counsellor.");
+    if (!link && typed < minFee) return setMsg(`Please pay at least ${rs(minFee)} to enrol.`);
     setBusy(true); setMsg(null);
     track("begin_checkout", { currency: "INR", value: total / 100, items });
     const [ok, res] = await Promise.all([loadScript(), registerPay({ ticket: who.ticket, name: who.name, email: who.email, phone: who.phone, courseIds: picked, link: link?.code ?? "", amount: link ? amt / 100 : undefined, fee: link ? undefined : typed / 100 })]);
@@ -156,8 +157,8 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
                 : branch && !domains.length ? <>Courses for {branch} are coming soon. {whatsapp ? <a className="link" href={whatsapp} target="_blank" rel="noopener">Talk to a counsellor</a> : "Talk to a counsellor"} about what&apos;s available.</>
                 : "No courses match. Try another domain or search."}</p>}</div>
 <label className="reg-amount">Enrollment fee (INR) *
-                <span className="muted" style={{ fontWeight: 400 }}>Enter the fee agreed during counselling. 18% GST is added on top.</span>
-                <span className="reg-phone"><b>₹</b><input type="number" inputMode="decimal" min={1} step="1" required value={fee} onChange={(e) => setFee(e.target.value)} placeholder="Fee agreed with your counsellor" aria-label="Enrollment fee in rupees" /></span>
+                <span className="muted" style={{ fontWeight: 400 }}>Enter the fee agreed during counselling, or enrol now with at least {rs(minFee)} and pay the rest later. GST (9% CGST + 9% SGST) is added on top.</span>
+                <span className="reg-phone"><b>₹</b><input type="number" inputMode="decimal" min={minFee / 100} step="1" required value={fee} onChange={(e) => setFee(e.target.value)} placeholder="Fee agreed with your counsellor" aria-label="Enrollment fee in rupees" /></span>
                 {below ? <small className="muted">This is less than the full course fee, so it counts as a part payment: you&apos;re enrolled and get your login straight away, and the course unlocks once the rest is paid.</small> : null}
               </label>
             </div>
@@ -167,7 +168,8 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
             <h2>3. Fee summary</h2>
             {!link && chosen.length ? chosen.map((c) => <p key={c.id}><span>{name(c.title)}</span></p>) : null}
             <p><span>{link ? "Paying now" : "Enrollment fee"}</span><span>{rs(base)}</span></p>
-            <p><span>GST (18%)</span><span>{rs(gst)}</span></p>
+            <p><span>CGST (9%)</span><span>{rs(cgst)}</span></p>
+            <p><span>SGST (9%)</span><span>{rs(gst - cgst)}</span></p>
             <p className="reg-total"><span>Total payable</span><span>{rs(total)}</span></p>
           </div>
           {testMode && enabled ? <p className="reg-full reg-test"><b>Test mode:</b> no real money is taken. Use UPI success@razorpay, or the Indian test card 5267 3181 8797 5449 (any future date and CVV).</p> : null}
@@ -187,7 +189,8 @@ export default function Register({ prefill, tracks, courses, link, enabled, test
             <p><span>Email / mobile</span><span>{receipt.email} · {receipt.phone}</span></p>
             {receipt.courses.map((t) => <p key={t}><span>Course</span><span>{name(t)}</span></p>)}
             <p><span>Course fee</span><span>{rs(receipt.base)}</span></p>
-            <p><span>GST (18%)</span><span>{rs(receipt.gst)}</span></p>
+            <p><span>CGST (9%)</span><span>{rs(cgstOf(receipt.gst))}</span></p>
+            <p><span>SGST (9%)</span><span>{rs(receipt.gst - cgstOf(receipt.gst))}</span></p>
             <p className="reg-total"><span>{receipt.part ? "Paid now" : "Total paid"}</span><span>{rs(receipt.total)}</span></p>
             {receipt.ref ? <p><span>Payment ref</span><span>{receipt.ref}</span></p> : null}
           </div>

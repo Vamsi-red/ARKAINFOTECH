@@ -13,7 +13,7 @@ export default function LockedCourses({ locked }: { locked: Awaited<ReturnType<t
           <p className="mt-2 font-semibold text-navy">{l.courses.map((c) => c.title).join(", ")}</p>
           <p className="muted mt-1">Paid {paise(l.paid)} of {paise(l.fee)}{l.due ? ` · due by ${l.due}` : ""}</p>
           <div className="mt-3 h-2 rounded-full bg-mist" role="progressbar" aria-valuenow={Math.round((l.paid / l.fee) * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Fee paid"><div className="h-2 rounded-full bg-amber-500" style={{ width: `${Math.round((l.paid / l.fee) * 100)}%` }} /></div>
-          <p className="mt-3 text-sm"><b className="text-navy">{paise(l.balance)}</b> left to unlock (+ 18% GST)</p>
+          <p className="mt-3 text-sm"><b className="text-navy">{paise(l.balance)}</b> left to unlock (+ 9% CGST + 9% SGST)</p>
           <a className="btn mt-3 w-full" href={`/enrol/${l.code}`}>Pay now to unlock</a>
         </div>
       </div>

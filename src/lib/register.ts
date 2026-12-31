@@ -3,10 +3,7 @@ import crypto from "node:crypto";
 import { createAdminClient } from "./supabase/admin";
 import { getAttribution } from "./attribution";
 import { sendEmail, siteUrl } from "./email";
-
-// 18% GST on top of the course fee (all amounts in paise).
-export const GST_PCT = 18;
-export const gstOn = (basePaise: number) => Math.round((basePaise * GST_PCT) / 100);
+import { MIN_ENROL } from "./gst";
 
 // Step 1 passes a Turnstile check and gets this ticket; step 2 (pay) needs it, so bots can't
 // create accounts or Razorpay orders by calling the pay action directly. Valid 2 hours.
@@ -44,7 +41,8 @@ export async function openLink(code: string) {
   const paid = await linkPaid(code);
   if (paid >= data.fee || (!paid && new Date(data.expires_at) < new Date())) return null;
   const balance = data.fee - paid;
-  return { ...data, paid, balance, min: Math.min(data.min_amount ?? 100, balance) };
+  // the first payment enrols, so it's at least ₹1,000 unless the counsellor set another minimum; later parts any amount
+  return { ...data, paid, balance, min: Math.min(data.min_amount ?? (paid ? 100 : MIN_ENROL), balance) };
 }
 
 // Student account for this email: the existing one, or a new one (no password: they sign in with

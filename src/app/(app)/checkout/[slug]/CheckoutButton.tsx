@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { previewCode, startCheckout } from "@/app/actions/checkout";
 import { trackEvent as track, type courseItem } from "@/lib/analytics";
+import { MIN_ENROL, cgstOf, gstOn } from "@/lib/gst";
+import { paise as rs } from "@/components/app/ui";
 
 type RzpResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 type RzpFailure = { error: { code?: string; description?: string; metadata?: { order_id?: string; payment_id?: string } } };
@@ -31,6 +33,12 @@ export default function CheckoutButton({ item, slug, fee, enabled, title, email,
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const total = applied?.final ?? fee;
+  // pay now: the full price, or any amount from ₹1,000 (before GST); the server checks it again
+  const [part, setPart] = useState<string | null>(null); // null = the full price, even after a code changes it
+  const full = total * 100, min = Math.min(MIN_ENROL, full);
+  const now = part === null ? full : Math.round(Number(part) * 100) || 0;
+  const amountErr = now < min ? `Please pay at least ${rs(min)}` : now > full ? `The full fee is ${rs(full)}` : "";
+  const gst = gstOn(now), cgst = cgstOf(gst);
 
   async function apply(c = code) {
     if (!c.trim()) { setApplied(null); setCodeMsg(null); return; }
@@ -41,10 +49,11 @@ export default function CheckoutButton({ item, slug, fee, enabled, title, email,
 
   async function pay() {
     if (batches.length && !batch) { setMsg("All batches are full. Message us on WhatsApp to join the waiting list."); return; }
+    if (amountErr) { setMsg(`${amountErr}.`); return; }
     setBusy(true); setMsg(null);
     const items = [{ ...item, price: total, ...(applied?.code ? { coupon: applied.code } : {}) }];
     track("begin_checkout", { currency: "INR", value: total, coupon: applied?.code, items });
-    const [ok, res] = await Promise.all([loadScript(), startCheckout(slug, batch || null, applied?.code ?? null)]);
+    const [ok, res] = await Promise.all([loadScript(), startCheckout(slug, batch || null, applied?.code ?? null, now / 100)]);
     if (!res.ok) { setBusy(false); if (res.enrolledSlug) router.push(`/portal/courses/${res.enrolledSlug}`); else setMsg(res.error); return; }
     if (!ok || !window.Razorpay) { setBusy(false); setMsg("Could not load Razorpay. Check your connection and try again."); return; }
     track("add_payment_info", { currency: "INR", value: total, payment_type: "razorpay", items });
@@ -94,12 +103,27 @@ export default function CheckoutButton({ item, slug, fee, enabled, title, email,
         {codeMsg ? <p role="alert" className="mt-1 text-sm text-red-700">{codeMsg}</p> : null}
       </div>
 
-      <div className="border-t border-line pt-4 text-sm">
-        <p className="font-semibold text-navy">{title}</p>
-        <p className="mt-1 text-slate-500">You&apos;ll see the amount to pay in the secure Razorpay window before you confirm.</p>
+      {full > min ? (
+        <label className="block">
+          <span className="label">Amount to pay now (₹, before GST)</span>
+          <input className="input" type="number" inputMode="numeric" min={min / 100} max={full / 100} step="1" value={part ?? String(total)}
+            onChange={(e) => setPart(e.target.value)} aria-invalid={amountErr ? true : undefined} />
+          <span className={`mt-1 block text-xs ${amountErr ? "text-red-700" : "text-slate-500"}`}>{amountErr || `Pay the full fee, or enrol now with any amount from ${rs(min)}. Your classes and materials unlock once the full fee is paid.`}</span>
+        </label>
+      ) : null}
+
+      <div className="space-y-1 border-t border-line pt-4 text-sm">
+        <p className="mb-2 font-semibold text-navy">{title}</p>
+        <p className="flex justify-between"><span className="text-slate-500">Course fee</span><span>{rs(fee * 100)}</span></p>
+        {applied ? <p className="flex justify-between text-emerald-700"><span>Code {applied.code}</span><span>−{rs(applied.discount * 100)}</span></p> : null}
+        {now < full ? <p className="flex justify-between"><span className="text-slate-500">Paying now</span><span>{rs(now)}</span></p> : null}
+        <p className="flex justify-between"><span className="text-slate-500">CGST (9%)</span><span>{rs(cgst)}</span></p>
+        <p className="flex justify-between"><span className="text-slate-500">SGST (9%)</span><span>{rs(gst - cgst)}</span></p>
+        <p className="flex justify-between border-t border-line pt-2 text-base font-bold text-navy"><span>{now < full ? "Total to pay now" : "Total"}</span><span>{rs(now + gst)}</span></p>
+        {now < full && !amountErr ? <p className="text-slate-500">Balance {rs(full - now)} + GST, to pay later from your portal, all at once or in parts.</p> : null}
       </div>
       <p className="muted">Signed in as {email}. Pay securely with UPI, cards, net banking or wallets.</p>
-      <button className="btn w-full py-3 text-base" onClick={pay} disabled={busy || !enabled}>{busy ? "Opening secure checkout…" : "Continue to payment"}</button>
+      <button className="btn w-full py-3 text-base" onClick={pay} disabled={busy || !enabled || !!amountErr}>{busy ? "Opening secure checkout…" : `Pay ${rs(now + gst)}`}</button>
       {!enabled ? <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">Online payments are being set up. You can enrol on WhatsApp right now.</p> : null}
       {msg ? <p role="status" className="text-sm text-slate-600">{msg}</p> : null}
       {whatsapp ? <a className="btn-ghost w-full" href={whatsapp} target="_blank" rel="noopener">Enrol via WhatsApp instead</a> : null}

@@ -13,6 +13,7 @@ import { batchLabel, upcomingBatches } from "@/lib/sales";
 import TrackOnMount from "@/components/TrackOnMount";
 import { courseItem } from "@/lib/analytics";
 import { has } from "@/lib/roles";
+import { MIN_ENROL } from "@/lib/gst";
 
 type P = { params: Promise<{ slug: string }>; searchParams?: Promise<{ code?: string }> };
 
@@ -48,9 +49,10 @@ export default async function CoursePage({ params, searchParams }: P) {
   const mentor = course.mode === "Mentor-Led";
   const wa = waLink(contact, `Hi Arka Infotech, I would like to enrol in ${course.title} (${inr(course.fee)}). Please share the next steps.`);
   const item = JSON.stringify(courseItem(course, track?.name));
+  const from = course.fee * 100 > MIN_ENROL; // enrol with ₹1,000 now, the rest later (checkout)
   const buy = enrolled
     ? <a className="btn" href={`/portal/courses/${course.slug}`}>Go to my course</a>
-    : <a className="btn" href={checkout(next?.id)} data-track="add_to_cart" data-track-item={item}>Buy now · {inr(course.fee)}</a>;
+    : <a className="btn" href={checkout(next?.id)} data-track="add_to_cart" data-track-item={item}>{from ? `Enrol now · from ${inr(MIN_ENROL / 100)}` : `Enrol now · ${inr(course.fee)}`}</a>;
 
   return (
     <>
@@ -73,6 +75,7 @@ export default async function CoursePage({ params, searchParams }: P) {
         <aside className="course-card price-card">
           <div className="badges"><span className="badge">{track?.name}</span><span className="badge">{course.mode}</span>{course.original_fee && course.original_fee > course.fee ? <span className="badge hot">Special offer</span> : null}</div>
           <div><span className="now">{inr(course.fee)}</span>{course.original_fee && course.original_fee > course.fee ? <span className="was">{inr(course.original_fee)}</span> : null}</div>
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>+ GST: 9% CGST + 9% SGST{from ? <><br />Enrol with {inr(MIN_ENROL / 100)} now and pay the rest later.</> : null}</p>
           <dl>
             {course.original_fee && course.original_fee > course.fee ? <><dt>You save</dt><dd>{inr(course.original_fee - course.fee)}</dd></> : null}
             {course.duration ? <><dt>Duration</dt><dd>{course.duration}</dd></> : null}

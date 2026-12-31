@@ -41,7 +41,7 @@ export default async function CourseRoom({ params, searchParams }: { params: Pro
     const lock = (await lockedCourses(profile.id)).find((l) => l.courses.some((c) => c.slug === course.slug));
     if (lock) return ( // part-paid: say what's left instead of "buy"
       <div className="card max-w-xl"><p className="pill bg-amber-50 text-amber-800">Locked: fee due</p><h1 className="h1 mt-3">{course.title}</h1>
-        <p className="mt-2 text-slate-600">You&apos;re enrolled. Paid {paise(lock.paid)} of {paise(lock.fee)}: pay the remaining <b>{paise(lock.balance)}</b> (+ 18% GST) to unlock your classes and materials.</p>
+        <p className="mt-2 text-slate-600">You&apos;re enrolled. Paid {paise(lock.paid)} of {paise(lock.fee)}: pay the remaining <b>{paise(lock.balance)}</b> (+ 9% CGST + 9% SGST) to unlock your classes and materials.</p>
         <div className="mt-5 flex flex-wrap gap-3"><a className="btn" href={`/enrol/${lock.code}`}>Pay {paise(lock.balance)} to unlock</a><a className="btn-ghost" href={`/courses/${course.slug}`}>Course details</a></div></div>
     );
     return (

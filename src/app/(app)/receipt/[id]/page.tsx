@@ -26,7 +26,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
   const rupees = (n: number) => "₹" + (n / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
   const date = new Date(p.paid_at ?? p.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   const discount = p.list_amount && p.list_amount > p.amount ? p.list_amount - p.amount : 0;
-  // /enrol payments: several courses + 18% GST on top (amount includes it)
+  // payments with GST: 18% on top (amount includes it), shown as 9% CGST + 9% SGST; /enrol can pay for several courses
   const extra = p.course_ids && p.course_ids.length > 1 ? (await sb.from("courses").select("id, title").in("id", p.course_ids)).data ?? [] : [];
   const titles = extra.length ? p.course_ids!.map((cid) => extra.find((c) => c.id === cid)?.title ?? "Course") : [p.courses?.title];
   // GST charged and we're registered: this is a tax invoice too. Place of supply = the student's state when the payment was
@@ -56,11 +56,10 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
           <tbody>
             {p.gst_amount ? <>
               <tr><td>{titles.map((t) => <p key={t} className="font-semibold">{t}</p>)}{invoice && acc.sac ? <p className="text-xs text-slate-500">SAC {acc.sac} · taxable value</p> : null}{discount ? <p className="text-xs text-emerald-700">Includes a discount of {rupees(discount)}</p> : null}</td><td className="text-right">{rupees(p.amount - p.gst_amount)}</td></tr>
-              {invoice && igst ? <tr><td>IGST (18%)</td><td className="text-right">{rupees(p.gst_amount)}</td></tr>
-              : invoice ? <>
+              {invoice && igst ? <tr><td>IGST (18%)</td><td className="text-right">{rupees(p.gst_amount)}</td></tr> : <>
                 <tr><td>CGST (9%)</td><td className="text-right">{rupees(cgst)}</td></tr>
                 <tr><td>SGST (9%)</td><td className="text-right">{rupees(sgst)}</td></tr>
-              </> : <tr><td>GST (18%){acc.sac ? <span className="text-xs text-slate-500"> · SAC {acc.sac}</span> : null}</td><td className="text-right">{rupees(p.gst_amount)}</td></tr>}
+              </>}
             </> : <>
               <tr><td><p className="font-semibold">{p.courses?.title}</p>{p.batches ? <p className="text-xs text-slate-500">{p.batches.name} · starts {dayLabel(p.batches.starts_on)}</p> : null}</td><td className="text-right">{rupees(p.list_amount ?? p.amount)}</td></tr>
               {discount ? <tr><td>Discount</td><td className="text-right text-emerald-700">−{rupees(discount)}</td></tr> : null}

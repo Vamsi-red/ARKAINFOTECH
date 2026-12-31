@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createOrder, paymentsOpenFor, publicKeyId } from "@/lib/razorpay";
 import { quote, upcomingBatches } from "@/lib/sales";
-import { gstOn } from "@/lib/register";
+import { MIN_ENROL, gstOn } from "@/lib/gst";
+import { newLinkCode } from "@/lib/register";
 
 export type CheckoutResult =
   | { ok: true; orderId: string; paymentId: string; amount: number; keyId: string; course: string; name: string; email: string; phone: string }
@@ -24,8 +25,10 @@ export async function previewCode(slug: string, code: string): Promise<PriceResu
     label: c ? (c.kind === "percent" ? `${c.value}% off` : `₹${c.value.toLocaleString("en-IN")} off`) + (c.description ? ` · ${c.description}` : "") : "" };
 }
 
-// Creates our payment record + a Razorpay order. Price, coupon and seats are all checked here, never trusted from the browser.
-export async function startCheckout(slug: string, batchId: string | null, code: string | null): Promise<CheckoutResult> {
+// Creates our payment record + a Razorpay order. Price, coupon, seats and the amount are all checked here, never trusted from the browser.
+// `pay` = rupees to pay now before GST: ₹1,000 up to the full price (blank = all of it). Less than the full price is a part
+// payment: like /enrol it opens a balance link, and the course unlocks once that's paid (lib/payments markOrderPaid).
+export async function startCheckout(slug: string, batchId: string | null, code: string | null, pay?: number): Promise<CheckoutResult> {
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return { ok: false, error: "Please sign in again." };
@@ -51,20 +54,33 @@ export async function startCheckout(slug: string, batchId: string | null, code: 
   }
   const q = await quote(course, code, user.id);
   if (!q.ok) return { ok: false, error: q.error };
+  const full = q.finalPaise, min = Math.min(MIN_ENROL, full), now = pay == null ? full : Math.round(Number(pay) * 100);
+  if (!(now >= min)) return { ok: false, error: `Please pay at least ₹${(min / 100).toLocaleString("en-IN")} to enrol.` };
+  if (now > full) return { ok: false, error: `The full fee is ₹${(full / 100).toLocaleString("en-IN")}. Please enter that or less.` };
 
   const db = createAdminClient();
-  const { data: pay, error } = await db.from("payments").insert({
-    student_id: user.id, course_id: course.id, amount: q.finalPaise, list_amount: q.listPaise, coupon_id: q.coupon?.id ?? null,
-    batch_id: batch, currency: "INR", status: "created",
+  let part: string | null = null;
+  if (now < full) {
+    part = newLinkCode();
+    const { error: le } = await db.from("registration_links").insert({
+      code: part, name: profile?.full_name || "Student", email: profile?.email ?? user.email ?? null, phone: profile?.phone ?? null, course_ids: [course.id], fee: full,
+      expires_at: new Date(Date.now() + 2 * 86400_000).toISOString(), // only matters until the first payment
+    });
+    if (le) { console.error("part link", le); return { ok: false, error: "Could not start the payment. Please try again." }; }
+  }
+  const gst = gstOn(now), amount = now + gst;
+  const { data: row, error } = await db.from("payments").insert({
+    student_id: user.id, course_id: course.id, amount, gst_amount: gst, list_amount: amount + q.discountPaise, coupon_id: q.coupon?.id ?? null,
+    batch_id: batch, link_code: part, currency: "INR", status: "created",
   }).select("id").single();
-  if (error || !pay) return { ok: false, error: "Could not start the payment. Please try again." };
+  if (error || !row) return { ok: false, error: "Could not start the payment. Please try again." };
   try {
-    const order = await createOrder(q.finalPaise, pay.id, { payment_id: pay.id, course: course.slug, student_id: user.id, coupon: q.coupon?.code ?? "" });
-    await db.from("payments").update({ razorpay_order_id: order.id }).eq("id", pay.id);
-    return { ok: true, orderId: order.id, paymentId: pay.id, amount: q.finalPaise, keyId: publicKeyId(), course: course.title, name: profile?.full_name ?? "", email: profile?.email ?? user.email ?? "", phone: profile?.phone ?? "" };
+    const order = await createOrder(amount, row.id, { payment_id: row.id, course: course.slug, student_id: user.id, coupon: q.coupon?.code ?? "", link: part ?? "" });
+    await db.from("payments").update({ razorpay_order_id: order.id }).eq("id", row.id);
+    return { ok: true, orderId: order.id, paymentId: row.id, amount, keyId: publicKeyId(), course: course.title, name: profile?.full_name ?? "", email: profile?.email ?? user.email ?? "", phone: profile?.phone ?? "" };
   } catch (e) {
     console.error("razorpay order", e);
-    await db.from("payments").update({ status: "failed", error_description: "Could not create Razorpay order" }).eq("id", pay.id);
+    await db.from("payments").update({ status: "failed", error_description: "Could not create Razorpay order" }).eq("id", row.id);
     return { ok: false, error: "Payment gateway is not responding. Please try again in a minute." };
   }
 }

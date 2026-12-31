@@ -36,7 +36,8 @@ export async function markOrderPaid(orderId: string, paymentId: string, method?:
   const part = link && paid < link.fee ? { paid, fee: link.fee, balance: link.fee - paid, due: link.due_on, code: link.code } : null;
   if (link && firstTime) await syncBalance(pay.student_id, courses[0], link.code, part?.balance ?? 0, link.due_on, pay.id);
   if (!part) {
-    await enrolIn(db, pay.student_id, courses.map((course_id) => ({ course_id, payment_id: pay.id, batch_id: course_id === pay.course_id ? pay.batch_id : null })), "payment");
+    const batch = pay.batch_id ?? (link ? await linkBatch(link.code) : null);
+    await enrolIn(db, pay.student_id, courses.map((course_id) => ({ course_id, payment_id: pay.id, batch_id: course_id === pay.course_id ? batch : null })), "payment");
     for (const c of courses) await markLeadsWon(pay.student_id, c);
     if (link && !link.payment_id) await db.from("registration_links").update({ payment_id: pay.id }).eq("code", link.code); // fully paid: link closes
   }
@@ -45,6 +46,11 @@ export async function markOrderPaid(orderId: string, paymentId: string, method?:
   if (firstTime) await sendLoginDetails(pay.student_id); // accounts made on /enrol: login details once
   return pay.id;
 }
+
+// The batch picked at checkout, kept on the link's first payment, for when the balance is paid later.
+// ponytail: a part-paid student holds no seat until fully paid (seats_taken counts enrolments), so a batch can go one over
+const linkBatch = async (code: string) =>
+  (await createAdminClient().from("payments").select("batch_id").eq("link_code", code).eq("status", "paid").not("batch_id", "is", null).limit(1).maybeSingle()).data?.batch_id ?? null;
 
 // The open "balance" due for a link (shown on Dues and in the student's portal, reminders included).
 // Replaced after every part payment; when the fee is fully paid the last one is marked paid.
@@ -73,7 +79,8 @@ export async function settleManual(payId: string, studentId: string, courseId: s
   const left = Math.max(0, l.fee - (await linkPaid(linkCode)));
   await syncBalance(studentId, courseId, linkCode, left, l.due_on, payId);
   if (left) return;
-  await enrolIn(db, studentId, l.course_ids.map((course_id) => ({ course_id, payment_id: payId })), "payment");
+  const batch = await linkBatch(linkCode);
+  await enrolIn(db, studentId, l.course_ids.map((course_id, i) => ({ course_id, payment_id: payId, batch_id: i ? null : batch })), "payment");
   for (const c of l.course_ids) await markLeadsWon(studentId, c);
   await db.from("registration_links").update({ payment_id: payId }).eq("code", linkCode).is("payment_id", null);
 }

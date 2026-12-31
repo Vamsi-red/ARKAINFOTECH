@@ -43,8 +43,9 @@ export const MENUS = {
     "Me", ["/accounts/me", "My HR"],
   ],
   placement: [
-    ["/placement-cell", "Dashboard"], ["/placement-cell/work", "My Work"], ["/placement-cell/openings", "Openings"], ["/placement-cell/students", "Students"], ["/placement-cell/companies", "Companies"],
-    "Records", ["/placement-cell/prep", "Career prep"], ["/placement-cell/placed", "Placed students"], ["/placement-cell/reports", "Reports"],
+    // daily: applicants and interviews (inside Openings), students, company calls, mock interviews; monthly: results
+    ["/placement-cell", "Dashboard"], ["/placement-cell/work", "My Work"], ["/placement-cell/openings", "Openings"], ["/placement-cell/students", "Students"], ["/placement-cell/companies", "Companies"], ["/placement-cell/prep", "Career prep"],
+    "Results", ["/placement-cell/placed", "Placed students"], ["/placement-cell/reports", "Reports"],
     "Me", ["/placement-cell/me", "My HR"],
   ],
   operations: [

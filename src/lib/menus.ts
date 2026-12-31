@@ -49,8 +49,10 @@ export const MENUS = {
     "Me", ["/placement-cell/me", "My HR"],
   ],
   operations: [
+    // daily: the team's day (dashboard, then My Work → Team), the issue desk and purchase approvals; monthly: departments, renewals, reports.
+    // Documents is a My Work tab like everyone's, so it has no menu link of its own
     ["/operations", "Dashboard"], ["/operations/work", "My Work"], ["/operations/issues", "Issues"], ["/operations/purchases", "Purchases"],
-    "Records", ["/operations/departments", "Departments"], ["/operations/renewals", "Renewals"], ["/operations/work?tab=documents", "Documents"], ["/operations/reports", "Reports"],
+    "Records", ["/operations/departments", "Departments"], ["/operations/renewals", "Renewals"], ["/operations/reports", "Reports"],
     "Me", ["/operations/me", "My HR"],
   ],
 } satisfies Record<string, Nav>;

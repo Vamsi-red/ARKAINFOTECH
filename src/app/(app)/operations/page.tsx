@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireOps } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIST } from "@/lib/enquiry-query";
@@ -11,7 +12,7 @@ import { PageTitle, Stat } from "@/components/app/ui";
 export const metadata: Metadata = { title: "Operations" };
 const names = (xs: { name: string }[], n = 6) => xs.slice(0, n).map((x) => x.name).join(", ") + (xs.length > n ? ` and ${xs.length - n} more` : "");
 
-// The team's day at a glance, what needs Operations now, and each department today.
+// What needs Operations now, next to the team's day; then the numbers and each department today.
 export default async function OpsDashboard() {
   const { profile } = await requireOps();
   const today = todayIST(), db = createAdminClient(); // role checked above
@@ -28,34 +29,46 @@ export default async function OpsDashboard() {
   const toApprove = (buys ?? []).filter((p) => p.status === "requested" && p.requested_by !== profile.id);
   const waitingAccounts = (buys ?? []).filter((p) => p.status === "approved" && p.decided_at && p.decided_at.slice(0, 10) <= addDays(today, -3));
   const renLate = (renew ?? []).filter((r) => r.due_on < today), renSoon = (renew ?? []).filter((r) => r.due_on >= today);
-  const attention: [number, string, string, string?][] = [
-    [urgent.length, "urgent issue" + (urgent.length === 1 ? "" : "s") + " open", "/operations/issues"],
-    [unassigned.length, `issue${unassigned.length === 1 ? "" : "s"} nobody is on yet`, "/operations/issues"],
-    [toApprove.length, `purchase request${toApprove.length === 1 ? "" : "s"} to approve`, "/operations/purchases"],
-    [waitingAccounts.length, `approved purchase${waitingAccounts.length === 1 ? "" : "s"} still not bought after 3 days`, "/operations/purchases?tab=to_buy", "Accounts has them"],
-    [renLate.length, `renewal${renLate.length === 1 ? "" : "s"} overdue`, "/operations/renewals", renLate.map((r) => r.name).slice(0, 4).join(", ")],
-    [renSoon.length, `renewal${renSoon.length === 1 ? "" : "s"} due in the next ${rules.renewals.n} days`, "/operations/renewals", renSoon.map((r) => `${r.name} (${dayLabel(r.due_on)})`).slice(0, 4).join(", ")],
-    [stuck.length, `${stuck.length === 1 ? "person is" : "people are"} stuck in today's report`, "/operations/work?tab=team", names(stuck)],
-    [late.length, `${late.length === 1 ? "person has" : "people have"} overdue tasks (${late.reduce((a, r) => a + r.overdue, 0)} in all)`, "/operations/work?tab=team", names(late.sort((a, b) => b.overdue - a.overdue))],
-    [started ? out.length : 0, `not checked in yet`, "/operations/work?tab=team", names(out)],
+  // what Operations has to act on, most urgent first; only the ones with something waiting show
+  const todo: [number, string, string, string, string?][] = [
+    [urgent.length, "urgent issue open", "urgent issues open", "/operations/issues"],
+    [unassigned.length, "issue nobody is on yet", "issues nobody is on yet", "/operations/issues"],
+    [toApprove.length, "purchase request to approve", "purchase requests to approve", "/operations/purchases"],
+    [renLate.length, "renewal overdue", "renewals overdue", "/operations/renewals", renLate.map((r) => r.name).slice(0, 3).join(", ")],
+    [waitingAccounts.length, "approved purchase not bought after 3 days", "approved purchases not bought after 3 days", "/operations/purchases?tab=to_buy", "Accounts has them"],
+    [renSoon.length, `renewal due in the next ${rules.renewals.n} days`, `renewals due in the next ${rules.renewals.n} days`, "/operations/renewals", renSoon.map((r) => `${r.name} (${dayLabel(r.due_on)})`).slice(0, 3).join(", ")],
   ];
+  const due = todo.filter(([n]) => n > 0), missing = started ? out : [];
   const by = (id: string | null) => rows.filter((r) => r.dept === id);
   const raisedIn = (id: string | null) => open.filter((i) => rows.find((r) => r.id === i.raised_by)?.dept === id).length;
   const groups = [...depts.map((d) => ({ id: d.id, name: d.name, head: rows.find((r) => r.id === d.head_id)?.name ?? null })), { id: null, name: "No department", head: null }].filter((g) => g.id || by(null).length);
   return (
     <>
-      <PageTitle title="Operations" sub={`${niceDay(today)}${working ? "" : " · not a working day"}. The team's day, what needs you, and each department.`} />
+      <PageTitle title="Operations" sub={`${niceDay(today)}${working ? "" : " · not a working day"}`} />
+      <div className="mb-6 grid gap-4 lg:grid-cols-2">
+        <section className="card">
+          <h2 className="font-bold text-navy">Needs you</h2>
+          {due.length ? <ul className="mt-2 divide-y divide-line">{due.map(([n, one, many, href, hint]) => (
+            <li key={one}><Link href={href} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-brand-600">
+              <span><b className="text-navy">{n}</b> {n === 1 ? one : many}{hint ? <span className="muted"> · {hint}</span> : null}</span><span className="text-brand-600">Open</span></Link></li>))}</ul>
+            : <p className="muted mt-2 text-sm">Nothing waiting for you. All clear.</p>}
+        </section>
+        <section className="card">
+          <h2 className="font-bold text-navy">The team today</h2>
+          {!working ? <p className="muted mt-2 text-sm">Today isn&apos;t a working day.</p> : <ul className="mt-2 space-y-2 text-sm">
+            <li><b className="text-navy">Not checked in yet{missing.length ? ` (${missing.length})` : ""}:</b> {missing.length ? names(missing, 8) : started ? "everyone is in or on leave" : "the office hasn't started"}</li>
+            <li><b className="text-navy">Stuck in today&apos;s report{stuck.length ? ` (${stuck.length})` : ""}:</b> {stuck.length ? names(stuck) : "nobody"}</li>
+            <li><b className="text-navy">Overdue tasks{late.length ? ` (${late.reduce((a, r) => a + r.overdue, 0)})` : ""}:</b> {late.length ? names(late.sort((a, b) => b.overdue - a.overdue)) : "none"}</li>
+          </ul>}
+          <p className="mt-3 text-sm"><Link href="/operations/work?tab=team" className="text-brand-600 underline">Everyone&apos;s day</Link></p>
+        </section>
+      </div>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="In today" value={`${inToday.length} / ${rows.length}`} hint={`${rows.filter((r) => r.status === "wfh").length} working from home`} />
         <Stat label="On leave" value={away.length} hint={away.length ? names(away, 3) : "nobody"} />
-        <Stat label="Not in yet" value={out.length} hint={started ? "after the office start time" : working ? "office hasn't started" : "day off"} />
+        <Stat label="Open issues" value={<Link href="/operations/issues" className="hover:underline">{open.length}</Link>} hint={`${urgent.length} urgent · ${unassigned.length} with nobody on them`} />
         <Stat label="Daily reports" value={`${rows.filter((r) => r.report).length} / ${rows.length}`} hint="sent today" />
       </div>
-      <section className="card mb-6"><h2 className="font-bold text-navy">Needs attention</h2>
-        {attention.some(([n]) => n) ? <ul className="mt-2 space-y-2 text-sm">{attention.filter(([n]) => n).map(([n, l, href, more]) => (
-          <li key={l}><a className="text-brand-600 underline" href={href}><b>{n}</b> {l}</a>{more ? <span className="muted"> · {more}</span> : null}</li>))}</ul>
-          : <p className="muted mt-2 text-sm">Nothing right now.</p>}
-      </section>
       <section className="card overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Departments today</h2>
         <table className="table mt-2"><thead><tr><th>Department</th><th>People</th><th>In</th><th>On leave</th><th>Reports sent</th><th>Overdue tasks</th><th>Open issues</th></tr></thead>
           <tbody>{groups.map((g) => { const p = by(g.id); return (

@@ -36,9 +36,10 @@ export const MENUS = {
     "Me", ["/hr/me", "My HR"],
   ],
   accounts: [
-    ["/accounts", "Dashboard"], ["/accounts/work", "My Work"], ["/accounts/payments", "Payments"], ["/accounts/dues", "Dues"], ["/accounts/reconcile", "Reconcile"],
-    "Money out", ["/accounts/refunds", "Refunds"], ["/accounts/expenses", "Expenses"], ["/accounts/purchases", "Purchases"], ["/accounts/trainers", "Trainer pay"], ["/accounts/incentives", "Incentives"],
-    "Records", ["/accounts/invoices", "Invoices"], ["/accounts/tax", "Tax records"], ["/accounts/vendors", "Vendors"],
+    // live money edits, Dec 2026: payments 65, invoices 6, instalments 6; daily: confirm payments, chase dues, refunds, claims and bills; monthly: payouts, reconcile, tax
+    ["/accounts", "Dashboard"], ["/accounts/work", "My Work"], ["/accounts/payments", "Payments"], ["/accounts/dues", "Dues"], ["/accounts/refunds", "Refunds"], ["/accounts/expenses", "Expenses"],
+    "Payouts", ["/accounts/trainers", "Trainer pay"], ["/accounts/incentives", "Incentives"],
+    "Records", ["/accounts/invoices", "Invoices"], ["/accounts/reconcile", "Reconcile"], ["/accounts/tax", "Tax records"],
     "Me", ["/accounts/me", "My HR"],
   ],
   placement: [
@@ -67,6 +68,7 @@ export const INSIDE: Record<string, string> = {
   "/portal/plan": "/portal/progress", "/portal/leaderboard": "/portal/progress", "/portal/console-lab": "/portal/practice",
   "/portal/ats-checker": "/portal/resume", "/portal/browse": "/portal/courses",
   "/manager/calendar": "/manager/batches", "/sales/org": "/sales/team",
+  "/accounts/purchases": "/accounts/expenses", "/accounts/vendors": "/accounts/expenses",
   "/hr/jobs": "/hr/hiring", "/hr/exits": "/hr/employees", "/hr/assets": "/hr/employees", "/hr/holidays": "/hr/leave",
 };
 export const insideOf = (path: string) => Object.entries(INSIDE).find(([k]) => path === k || path.startsWith(k + "/"))?.[1] ?? path;

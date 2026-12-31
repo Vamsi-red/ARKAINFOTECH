@@ -31,7 +31,7 @@ export default async function Invoices({ searchParams }: { searchParams: Promise
         <Stat label="Paid this month" value={paise(all.filter((i) => i.status === "paid" && i.paid_on?.startsWith(today.slice(0, 7))).reduce((a, i) => a + i.total, 0))} hint="counts in Accounts as money in" />
       </div>
       <details id="new" className="card mb-6 scroll-mt-6" open={!!sp.new}><summary className="cursor-pointer font-bold text-navy">New invoice</summary>
-        {!ours ? <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">No GSTIN is set on the Accounts dashboard, so invoices go out without GST. Add it there first if you&apos;re registered.</p> : null}
+        {!ours ? <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">No GSTIN is set (Tax records), so invoices go out without GST. Add it there first if you&apos;re registered.</p> : null}
         <form action={createInvoice} className="mt-3 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block"><span className="label">Customer</span><input className="input" name="customer_name" required maxLength={160} placeholder="Company or college name" /></label>

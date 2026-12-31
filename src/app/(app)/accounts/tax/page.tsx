@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import { requireFinance } from "@/lib/auth";
 import { todayIST } from "@/lib/enquiry-query";
 import { accountsSettings, fyLabel, fyOf, monthLabel, taxYear, type TaxRow } from "@/lib/accounts";
-import { Downloads, PageTitle, Stat, paise } from "@/components/app/ui";
+import { Downloads, Flash, PageTitle, Stat, paise } from "@/components/app/ui";
+import { saveAccountsSettings } from "@/app/actions/accounts";
 
 export const metadata: Metadata = { title: "Tax records" };
 const cell = (n: number) => (n ? paise(n) : "-");
 
 // What the books say for GST returns and payroll filings, month by month in a financial year.
-export default async function Tax({ searchParams }: { searchParams: Promise<{ fy?: string }> }) {
+export default async function Tax({ searchParams }: { searchParams: Promise<{ fy?: string; ok?: string; error?: string }> }) {
   await requireFinance();
-  const current = fyOf(todayIST()), pick = Number((await searchParams).fy), fy = Number.isInteger(pick) && pick <= current && pick >= current - 5 ? pick : current;
+  const sp = await searchParams, current = fyOf(todayIST()), pick = Number(sp.fy), fy = Number.isInteger(pick) && pick <= current && pick >= current - 5 ? pick : current;
   const [{ rows, total }, acc] = await Promise.all([taxYear(fy), accountsSettings()]);
   const row = (r: TaxRow, strong = false) => (
     <tr key={r.month} className={strong ? "font-bold" : undefined}><td>{r.month === "Total" ? "Total" : monthLabel(r.month)}</td><td className="text-right">{cell(r.feeGst)}{r.feeIgst ? <span className="block text-xs font-normal text-slate-500">IGST {paise(r.feeIgst)}</span> : null}</td><td className="text-right">{cell(r.invoiceGst)}</td>
@@ -22,7 +23,15 @@ export default async function Tax({ searchParams }: { searchParams: Promise<{ fy
         <div className="flex flex-wrap items-center gap-2">{[current, current - 1, current - 2].map((y) => <a key={y} href={`?fy=${y}`} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${y === fy ? "bg-brand text-white" : "bg-white text-navy ring-1 ring-line"}`}>{fyLabel(y)}</a>)}
           <Downloads href={`/accounts/export?kind=tax&fy=${fy}`} /></div>
       </PageTitle>
-      {!acc.gstin ? <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">No GSTIN is set on the Accounts dashboard, so receipts and invoices carry no GST.</p> : null}
+      <Flash ok={sp.ok} error={sp.error} />
+      <section id="settings" className={`card mb-6 scroll-mt-6 ${acc.gstin ? "" : "border-l-4 border-amber-400"}`}><h2 className="font-bold text-navy">Receipt details</h2>
+        <p className="muted mb-3 text-sm">{acc.gstin ? "Printed on every payment receipt and invoice." : "No GSTIN is set, so receipts and invoices carry no GST. Add it here once you're registered."}</p>
+        <form action={saveAccountsSettings} className="grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
+          <label className="block"><span className="label">GSTIN</span><input className="input uppercase" name="gstin" defaultValue={acc.gstin} maxLength={15} placeholder="36ABCDE1234F1Z5" /></label>
+          <label className="block"><span className="label">SAC code</span><input className="input" name="sac" defaultValue={acc.sac} inputMode="numeric" maxLength={8} placeholder="999293" /></label>
+          <button className="btn">Save</button>
+        </form>
+      </section>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="GST to pay (year)" value={paise(total.gstToPay)} hint={`${paise(total.feeGst + total.invoiceGst)} out − ${paise(total.inputGst)} in`} />
         <Stat label="TDS from salaries" value={paise(total.tds)} hint="deducted, to deposit" />

@@ -43,7 +43,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <PageTitle title="Expenses" sub="Bills, vendor and trainer payments, salaries, and claims from the team."><div className="flex gap-2"><Downloads href={`/accounts/export?kind=expenses&month=${month}`} label={`Export ${monthLabel(month)} (CSV)`} /></div></PageTitle>
+      <PageTitle title="Expenses" sub="Bills, vendor and trainer payments, salaries, and claims from the team."><div className="flex flex-wrap gap-2"><a className="btn-ghost" href="/accounts/purchases">Purchases</a><a className="btn-ghost" href="/accounts/vendors">Vendors</a><Downloads href={`/accounts/export?kind=expenses&month=${month}`} label={`Export ${monthLabel(month)} (CSV)`} /></div></PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
 
       {claims.length ? <section id="claims" className="card mb-6 scroll-mt-6 overflow-x-auto border-l-4 border-blue-400 p-0">

@@ -233,12 +233,12 @@ export async function decideRefundRequest(form: FormData) {
 /* ---------- receipt details ---------- */
 export async function saveAccountsSettings(form: FormData) {
   await requireFinance();
-  const gstin = str(form, "gstin").toUpperCase(), sac = str(form, "sac"), back = "/accounts#settings";
+  const gstin = str(form, "gstin").toUpperCase(), sac = str(form, "sac"), back = "/accounts/tax#settings";
   if (gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) go(back, "That GSTIN doesn't look right: it's 15 characters, like 36ABCDE1234F1Z5.", "error");
   if (sac && !/^\d{4,8}$/.test(sac)) go(back, "The SAC code is 4 to 8 digits.", "error");
   const { error } = await createAdminClient().from("admin_settings").upsert({ key: "accounts", value: { gstin, sac } });
   if (error) go(back, error.message, "error");
-  revalidatePath("/accounts");
+  revalidatePath("/accounts", "layout");
   go(back, "Saved. Receipts now show these details.");
 }
 

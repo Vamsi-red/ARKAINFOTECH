@@ -4,11 +4,13 @@ import { requireStudent } from "@/lib/auth";
 import { has } from "@/lib/roles";
 import { cookies } from "next/headers";
 import { STUDENT_MENU } from "@/lib/menus";
+import { referralRule } from "@/lib/referrals";
 
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
-  const [{ profile }, jar] = await Promise.all([requireStudent(), cookies()]);
+  const [{ profile }, jar, referral] = await Promise.all([requireStudent(), cookies(), referralRule()]);
   const t = jar.get("theme")?.value, theme = t === "dark" || t === "auto" ? t : undefined; // set on Profile → Appearance
   const nav: Nav = [...STUDENT_MENU];
+  if (referral.enabled) nav.push(["/portal/refer", "Refer a friend"]); // only while the programme runs
   if (has(profile, "manager")) nav.push(["/manager", "Manager portal"]);
   nav.push(["/auth/signout", "Sign out"]);
   return (

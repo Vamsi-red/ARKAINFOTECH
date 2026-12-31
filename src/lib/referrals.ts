@@ -1,6 +1,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import { createAdminClient } from "./supabase/admin";
+import { siteUrl } from "./email";
 
 export type ReferralRule = { enabled: boolean; discount: number; reward: number }; // rupees
 export async function referralRule(): Promise<ReferralRule> {
@@ -8,6 +9,15 @@ export async function referralRule(): Promise<ReferralRule> {
   const v = (data?.value ?? {}) as Partial<ReferralRule>;
   return { enabled: !!v.enabled, discount: Number(v.discount) || 500, reward: Number(v.reward) || 500 };
 }
+
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+export const referralLink = (code: string) => `${siteUrl()}/courses?code=${code}`;
+// The three steps, worded the same for students and admins.
+export const referralSteps = (r: ReferralRule): [string, string][] => [
+  ["Share your code or link", "Send it to friends who want to learn. The link opens our courses with your code already filled in."],
+  ["Your friend joins", `They get ${rupees(r.discount)} off any course when they pay with your code, online or through our counsellor.`],
+  ["You get your reward", `You earn ${rupees(r.reward)} for each friend who pays. Our team pays you by UPI, cash or a discount on your own fees.`],
+];
 
 // The student's own code (a coupon they own), created on first visit to "Refer a friend".
 export async function referralCode(student: { id: string; full_name: string }, rule: ReferralRule) {

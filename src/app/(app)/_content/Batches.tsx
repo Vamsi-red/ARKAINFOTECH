@@ -35,7 +35,8 @@ function BatchRow({ b, courses, base, trainers }: { b?: BatchRowData; courses: {
   );
 }
 
-export async function Batches({ searchParams, base }: { searchParams: Promise<{ ok?: string; error?: string; show?: string }>; base: Area }) {
+type Search = { ok?: string; error?: string; show?: string; q?: string; course?: string; trainer?: string };
+export async function Batches({ searchParams, base }: { searchParams: Promise<Search>; base: Area }) {
   await requireEditor(base);
   const sp = await searchParams;
   const sb = await createClient();
@@ -51,6 +52,16 @@ export async function Batches({ searchParams, base }: { searchParams: Promise<{ 
   // students asking to move batch (admins decide)
   const { data: reqs } = base === "/admin" ? await sb.from("batch_requests").select("id, reason, created_at, student_id, profiles!batch_requests_student_id_fkey(full_name, email), from:batches!batch_requests_from_batch_fkey(name), to:batches!batch_requests_to_batch_fkey(id, name, seats, courses(title))").eq("status", "pending").order("created_at") : { data: [] };
   const taken = (id: string) => (enrol ?? []).filter((e) => e.batch_id === id).length;
+  const who = new Map((trainers ?? []).map((t) => [t.id, t.full_name || t.email || ""]));
+  // ponytail: filtered in memory (15 batches on live); move to the query if batches run into hundreds
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const all = batches ?? [];
+  const shown = all.filter((b) =>
+    (!sp.course || b.course_id === sp.course) &&
+    (!sp.trainer || (sp.trainer === "none" ? !b.trainer_id : b.trainer_id === sp.trainer)) &&
+    (!q || [b.courses?.title, b.name, b.schedule, who.get(b.trainer_id ?? "")].some((t) => t?.toLowerCase().includes(q))));
+  const withBatches = (courses ?? []).filter((c) => all.some((b) => b.course_id === c.id));
+  const cols = "lg:grid lg:grid-cols-[minmax(0,2fr)_8.5rem_minmax(0,1.3fr)_minmax(0,1fr)_7rem_4.5rem_3rem] lg:gap-3";
   return (
     <>
       <PageTitle title="Batches" sub="Start dates and seat limits for every course. Upcoming batches appear on the home page, the course page and at checkout.">
@@ -58,14 +69,6 @@ export async function Batches({ searchParams, base }: { searchParams: Promise<{ 
         {base === "/manager" ? <a className="btn-ghost" href="/manager/calendar">Calendar</a> : null}
       </PageTitle>
       <Flash ok={sp.ok} error={sp.error} />
-      {rule ? (
-        <form action={saveCompletionRule} className="card mb-6 flex flex-wrap items-end gap-3 text-sm">
-          <div className="min-w-60 flex-1"><p className="font-semibold text-navy">Certificate rule</p><p className="muted">A student is eligible with this much attendance and every assignment approved.</p></div>
-          <label className="block"><span className="label">Minimum attendance %</span><input className="input !h-10 w-28" type="number" name="min_attendance" min={0} max={100} defaultValue={rule.minAttendance} /></label>
-          <label className="flex items-center gap-2 pb-2.5"><input type="checkbox" name="auto" defaultChecked={rule.auto} /> Issue automatically when a batch ends</label>
-          <button className="btn">Save rule</button>
-        </form>
-      ) : null}
       {reqs?.length ? (
         <section id="requests" className="card mb-6 scroll-mt-6"><h2 className="font-bold text-navy">Batch change requests ({reqs.length})</h2>
           <p className="muted text-sm">Approving moves the student into the new batch and sends them its welcome, like Allocate on their page. Declining needs a note: they see it.</p>
@@ -80,24 +83,59 @@ export async function Batches({ searchParams, base }: { searchParams: Promise<{ 
             </li>))}</ul>
         </section>
       ) : null}
-      {!showPast ? <div className="card mb-6"><p className="mb-3 font-semibold text-navy">Add a batch</p><BatchRow courses={courses ?? []} base={base} trainers={trainers ?? []} /></div> : null}
-      <div className="space-y-3">
-        {(batches ?? []).map((b) => (
-          <div key={b.id} className="card">
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-              <b className="text-navy">{b.courses?.title}</b><span className="text-slate-400">·</span><span>{day(b.starts_on)}</span>
-              <Status s={b.published ? "published" : "draft"} label={b.published ? "shown" : "hidden"} />
-              <span className={`pill ${b.seats && taken(b.id) >= b.seats ? "bg-red-50 text-red-700" : "bg-mist text-slate-600"}`}>{taken(b.id)} enrolled{b.seats ? ` / ${b.seats} seats` : ""}</span>
-              {base === "/admin" ? <a className="ml-auto text-sm font-semibold text-brand-600 underline" href={`/admin/batches/${b.id}`}>Open batch →</a> : null}
-            </div>
-            <BatchRow b={b} courses={courses ?? []} base={base} trainers={trainers ?? []} />
-            <form action={deleteBatch} className="mt-2"><input type="hidden" name="base" value={base} /><input type="hidden" name="return" value="batches" />
-              <input type="hidden" name="id" value={b.id} /><input type="hidden" name="course_id" value={b.course_id} />
-              <Confirm message={`Delete “${b.name}”? Enrolled students keep their access.`} className="text-sm text-red-600 underline">Delete</Confirm></form>
-          </div>
-        ))}
-        {!batches?.length ? <p className="muted card text-center">{showPast ? "No past batches." : "No upcoming batches yet. Add one above."}</p> : null}
+      {!showPast ? (
+        <details className="card mb-6" open={!all.length}><summary className="cursor-pointer font-semibold text-brand-600">+ Add a batch</summary>
+          <div className="mt-3"><BatchRow courses={courses ?? []} base={base} trainers={trainers ?? []} /></div></details>
+      ) : null}
+      {all.length > 3 ? (
+        <form method="get" className="mb-3 flex flex-wrap gap-2" role="search">
+          {showPast ? <input type="hidden" name="show" value="past" /> : null}
+          <input className="input !h-10 min-w-56 flex-1" name="q" defaultValue={sp.q} placeholder="Search course, batch, schedule or trainer" aria-label="Search batches" />
+          <select className="input !h-10 w-auto" name="course" defaultValue={sp.course ?? ""} aria-label="Course"><option value="">All courses</option>{withBatches.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
+          <select className="input !h-10 w-auto" name="trainer" defaultValue={sp.trainer ?? ""} aria-label="Trainer"><option value="">All trainers</option><option value="none">No trainer yet</option>{(trainers ?? []).map((t) => <option key={t.id} value={t.id}>{t.full_name || t.email}</option>)}</select>
+          <button className="btn-ghost !h-10">Filter</button>
+          {sp.q || sp.course || sp.trainer ? <a className="self-center text-sm text-slate-500 underline" href={showPast ? `${base}/batches?show=past` : `${base}/batches`}>Clear</a> : null}
+        </form>
+      ) : null}
+      <div className="card p-0">
+        <div className={`hidden border-b border-line bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-500 ${cols}`}>
+          <span>Course and batch ({shown.length}{shown.length < all.length ? ` of ${all.length}` : ""})</span><span>Dates</span><span>Schedule</span><span>Trainer</span><span>Seats</span><span>Status</span><span />
+        </div>
+        {shown.map((b) => {
+          const full = !!b.seats && taken(b.id) >= b.seats;
+          return (
+            <details key={b.id} id={`b-${b.id}`} className="group border-b border-slate-100 last:border-b-0">
+              <summary className={`flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm hover:bg-slate-50 ${cols} lg:items-center`}>
+                <span className="min-w-0 basis-full lg:basis-auto">
+                  {base === "/admin" ? <a className="block truncate font-semibold text-navy hover:underline" href={`/admin/batches/${b.id}`}>{b.courses?.title}</a> : <b className="block truncate text-navy">{b.courses?.title}</b>}
+                  <span className="block truncate text-slate-500">{b.name}</span>
+                </span>
+                <span className="whitespace-nowrap">{day(b.starts_on)}{b.ends_on ? <span className="block text-xs text-slate-500">to {day(b.ends_on)}</span> : null}</span>
+                <span className="min-w-0 truncate text-slate-600">{b.schedule || <span className="text-slate-400">No schedule</span>}</span>
+                <span className="min-w-0 truncate">{b.trainer_id ? who.get(b.trainer_id) : <span className="text-amber-700">No trainer</span>}</span>
+                <span className={`pill w-fit ${full ? "bg-red-50 text-red-700" : "bg-mist text-slate-600"}`}>{taken(b.id)}{b.seats ? ` / ${b.seats}` : " enrolled"}</span>
+                <span><Status s={b.published ? "published" : "draft"} label={b.published ? "shown" : "hidden"} /></span>
+                <span className="ml-auto text-sm font-semibold text-brand-600 underline group-open:no-underline lg:ml-0">Edit</span>
+              </summary>
+              <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-4">
+                <BatchRow b={b} courses={courses ?? []} base={base} trainers={trainers ?? []} />
+                <form action={deleteBatch} className="mt-2"><input type="hidden" name="base" value={base} /><input type="hidden" name="return" value="batches" />
+                  <input type="hidden" name="id" value={b.id} /><input type="hidden" name="course_id" value={b.course_id} />
+                  <Confirm message={`Delete “${b.name}”? Enrolled students keep their access.`} className="text-sm text-red-600 underline">Delete</Confirm></form>
+              </div>
+            </details>
+          );
+        })}
+        {!shown.length ? <p className="muted p-6 text-center">{all.length ? "No batches match. Clear the filters to see all." : showPast ? "No past batches." : "No upcoming batches yet. Add one above."}</p> : null}
       </div>
+      {rule ? (
+        <form action={saveCompletionRule} className="card mt-6 flex flex-wrap items-end gap-3 text-sm">
+          <div className="min-w-60 flex-1"><p className="font-semibold text-navy">Certificate rule</p><p className="muted">A student is eligible with this much attendance and every assignment approved.</p></div>
+          <label className="block"><span className="label">Minimum attendance %</span><input className="input !h-10 w-28" type="number" name="min_attendance" min={0} max={100} defaultValue={rule.minAttendance} /></label>
+          <label className="flex items-center gap-2 pb-2.5"><input type="checkbox" name="auto" defaultChecked={rule.auto} /> Issue automatically when a batch ends</label>
+          <button className="btn">Save rule</button>
+        </form>
+      ) : null}
     </>
   );
 }

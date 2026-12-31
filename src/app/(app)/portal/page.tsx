@@ -1,5 +1,4 @@
-import { referralCode, referralRule } from "@/lib/referrals";
-import { siteUrl } from "@/lib/email";
+import { referralCode, referralLink, referralRule } from "@/lib/referrals";
 import type { Metadata } from "next";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -54,7 +53,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const rule = await referralRule();
   const myCode = rule.enabled ? await referralCode({ id: profile.id, full_name: profile.full_name }, rule) : null;
   const { data: refs } = myCode ? await sb.from("referrals").select("reward, status").eq("referrer_id", profile.id) : { data: [] };
-  const shareText = myCode ? `I'm learning at Arka Infotech. Use my code ${myCode} for ₹${rule.discount.toLocaleString("en-IN")} off any course: ${siteUrl()}/courses?code=${myCode}` : "";
+  const shareText = myCode ? `I'm learning at Arka Infotech. Use my code ${myCode} for ₹${rule.discount.toLocaleString("en-IN")} off any course: ${referralLink(myCode)}` : "";
   const nextCourse = next ? courseOfBatch(next.batch_id) : null;
   const [time, recent] = enrolments?.length ? await Promise.all([learningTime(sb, profile.id), recentLessons(sb, profile.id, [...mine], 5)]) : [null, []];
   const slugOf = (courseId: string) => (enrolments ?? []).find((e) => e.course_id === courseId)?.courses?.slug;
@@ -167,10 +166,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {myCode ? (
         <section className="card mb-6 flex flex-wrap items-center justify-between gap-4">
           <div><p className="text-xs font-semibold uppercase tracking-wide text-brand-600">Refer a friend</p>
-            <p className="mt-1 text-sm text-slate-600">Friends get <b>₹{rule.discount.toLocaleString("en-IN")} off</b> with your code; you earn <b>₹{rule.reward.toLocaleString("en-IN")}</b> for each friend who joins.</p>
+            <p className="mt-1 text-sm text-slate-600">Share your code. Friends get <b>₹{rule.discount.toLocaleString("en-IN")} off</b> any course and you earn <b>₹{rule.reward.toLocaleString("en-IN")}</b> for each friend who joins.</p>
             <p className="mt-2 font-mono text-2xl font-bold tracking-wider text-navy">{myCode}</p>
             {refs?.length ? <p className="muted text-xs">{refs.length} friend{refs.length === 1 ? "" : "s"} joined · {paise(refs.reduce((a, r) => a + r.reward, 0))} earned ({paise(refs.filter((r) => r.status === "paid").reduce((a, r) => a + r.reward, 0))} paid)</p> : null}</div>
-          <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener">Share on WhatsApp</a>
+          <div className="flex flex-wrap items-center gap-3">
+            <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener">Share on WhatsApp</a>
+            <a className="text-sm font-semibold text-brand-600 underline" href="/portal/refer">How it works</a>
+          </div>
         </section>
       ) : null}
 

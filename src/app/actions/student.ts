@@ -9,7 +9,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { DOC_KINDS, type DocKind } from "@/lib/support";
 import type { FormState } from "./auth";
 import { STATES } from "@/lib/invoices";
-import { LESSON_KEY, RATE_CLASS_DAYS, accessOpen } from "@/lib/lms-core";
+import { LESSON_KEY, RATE_CLASS_DAYS, accessOpen, reached } from "@/lib/lms-core";
+import { playedOnly } from "@/lib/lessons";
 import { todayIST } from "@/lib/enquiry-query";
 import { financePeople, refundedOn } from "@/lib/accounts";
 import { notify, tell } from "@/lib/notify";
@@ -104,8 +105,12 @@ export async function watchLesson(form: FormData) {
   const course = get("course_id"), lesson = get("lesson"), next = get("next"), slug = get("slug");
   const key = /^(s-)?[0-9a-f-]{36}$/;
   if (!/^[0-9a-f-]{36}$/.test(course) || !key.test(lesson) || !/^[a-z0-9-]+$/.test(slug)) redirect("/portal/courses");
-  const sb = await createClient(); // RLS: only their own ticks
-  if (get("done") === "1") await sb.from("lessons_watched").upsert({ student_id: profile.id, course_id: course, lesson }, { onConflict: "student_id,lesson", ignoreDuplicates: true });
+  const sb = await createClient(); // RLS: only their own ticks (taking one back)
+  if (get("done") === "1") {
+    // a video that reports where it is counts only once played to the end (lessonEnded), so only other lessons are ticked by hand
+    if ((await enrolledIn(profile.id, course)) && !(await playedOnly(sb, lesson)))
+      await createAdminClient().from("lessons_watched").upsert({ student_id: profile.id, course_id: course, lesson }, { onConflict: "student_id,lesson", ignoreDuplicates: true });
+  }
   else await sb.from("lessons_watched").delete().eq("student_id", profile.id).eq("lesson", lesson);
   revalidatePath(`/portal/courses/${slug}`, "layout");
   if (key.test(next)) redirect(`/portal/courses/${slug}/watch?v=${next}`); // otherwise the page refreshes in place, so the video keeps playing
@@ -119,10 +124,17 @@ const enrolledIn = async (studentId: string, courseId: string) => {
 };
 
 // A video played to the end counts as watched.
-export async function lessonEnded(courseId: string, slug: string, lesson: string) {
+// The player sends how far they've watched and the video's length: it counts only if the server agrees they got to the end.
+export async function lessonEnded(courseId: string, slug: string, lesson: string, furthest = 0, duration = 0) {
   const { profile } = await requireStudent();
-  if (!isUuid(courseId) || !LESSON_KEY.test(lesson)) return;
-  await (await createClient()).from("lessons_watched").upsert({ student_id: profile.id, course_id: courseId, lesson }, { onConflict: "student_id,lesson", ignoreDuplicates: true });
+  if (!isUuid(courseId) || !LESSON_KEY.test(lesson) || !(await enrolledIn(profile.id, courseId))) return;
+  const db = createAdminClient();
+  const { data: cur } = await db.from("lesson_progress").select("furthest, at").eq("student_id", profile.id).eq("lesson", lesson).maybeSingle();
+  const far = reached(cur, furthest);
+  if (cur && far > cur.furthest) await db.from("lesson_progress").update({ furthest: far }).eq("student_id", profile.id).eq("lesson", lesson);
+  // ponytail: the length comes from the player; a student who fakes it in the browser's developer tools can still get past this
+  if (Number(duration) > 0 && far < Number(duration) - 15) return; // skipped to the end: not watched
+  await db.from("lessons_watched").upsert({ student_id: profile.id, course_id: courseId, lesson }, { onConflict: "student_id,lesson", ignoreDuplicates: true });
   revalidatePath(`/portal/courses/${/^[a-z0-9-]+$/.test(slug) ? slug : ""}`, "layout");
 }
 

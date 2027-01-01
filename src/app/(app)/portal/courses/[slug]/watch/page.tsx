@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { playerFor } from "@/lib/video";
+import { playerFor, tracksTime } from "@/lib/video";
 import { bunnyOn, embedUrl } from "@/lib/bunny";
 import { has } from "@/lib/roles";
 import { lessonsOf, type Lesson } from "@/lib/lessons";
@@ -28,7 +28,7 @@ export default async function Watch({ params, searchParams }: { params: Promise<
   const [{ lessons, groups }, { data: seen }, { data: marks }, { data: quizzes }] = await Promise.all([
     lessonsOf(sb, course.id, enrolment?.batch_id ?? null),
     sb.from("lessons_watched").select("lesson").eq("student_id", profile.id).eq("course_id", course.id),
-    sb.from("lesson_progress").select("lesson, position, bookmarked, at").eq("student_id", profile.id).eq("course_id", course.id).order("at", { ascending: false }),
+    sb.from("lesson_progress").select("lesson, position, furthest, bookmarked, at").eq("student_id", profile.id).eq("course_id", course.id).order("at", { ascending: false }),
     enrolment?.batch_id ? sb.from("assessments").select("id, title, module").eq("batch_id", enrolment.batch_id).not("published_at", "is", null).not("module", "is", null) : Promise.resolve({ data: [] }),
   ]);
   const watched = new Set((seen ?? []).map((w) => w.lesson)), starred = new Set((marks ?? []).filter((m) => m.bookmarked).map((m) => m.lesson));
@@ -42,8 +42,11 @@ export default async function Watch({ params, searchParams }: { params: Promise<
   const subs = play?.kind === "video" && !now.key.startsWith("s-") ? (await sb.from("lesson_captions").select("resource_id").eq("resource_id", now.key).maybeSingle()).data : null;
   const go = (l: Lesson) => `/portal/courses/${slug}/watch?v=${l.key}`;
   const done = watched.has(now.key), next = lessons[i + 1], count = lessons.filter((l) => watched.has(l.key)).length;
-  const t = Number(sp.t), saved = (marks ?? []).find((m) => m.lesson === now.key)?.position ?? 0;
-  const start = sp.t !== undefined && Number.isInteger(t) && t >= 0 ? t : done ? 0 : saved; // a watched lesson starts again from the top
+  const t = Number(sp.t), mine = (marks ?? []).find((m) => m.lesson === now.key), saved = mine?.position ?? 0, furthest = Math.max(mine?.furthest ?? 0, saved);
+  // first watch of a video that reports where it is: no skipping ahead, and it counts as watched only when played to the end
+  const lock = !!enrolment && !done && !!play && play.kind !== "link" && tracksTime(play);
+  const want = sp.t !== undefined && Number.isInteger(t) && t >= 0 ? t : done ? 0 : saved; // a watched lesson starts again from the top
+  const start = lock ? Math.min(want, furthest) : want;
   const [{ data: notes }, { data: asked }, { data: b }] = enrolment ? await Promise.all([
     sb.from("lesson_notes").select("id, body, at_second").eq("student_id", profile.id).eq("lesson", now.key).order("at_second", { nullsFirst: false }).order("created_at"),
     sb.from("tickets").select("id, subject, status").eq("student_id", profile.id).eq("lesson", now.key).order("created_at", { ascending: false }),
@@ -69,8 +72,9 @@ export default async function Watch({ params, searchParams }: { params: Promise<
             {i > 0 ? <a className="btn-ghost" href={go(lessons[i - 1])}>← Previous</a> : <span />}
             <div className="flex flex-wrap items-center gap-3">
               {enrolment ? (done ? <span className="flex items-center gap-2 text-sm font-semibold text-emerald-700">✓ Watched {tick(false, "Undo", undefined, "text-xs font-normal text-slate-500 underline")}</span>
+                : lock ? <span className="text-sm text-slate-500">Watch to the end to mark it watched</span>
                 : tick(true, next ? "Mark as watched" : "Mark as watched ✓", undefined, next ? "text-sm text-slate-600 underline" : "btn")) : null}
-              {next ? (enrolment && !done ? tick(true, "Done, next lesson →", next, "btn") : <a className="btn" href={go(next)}>Next lesson →</a>) : null}
+              {next ? (enrolment && !done && !lock ? tick(true, "Done, next lesson →", next, "btn") : <a className="btn" href={go(next)}>Next lesson →</a>) : null}
             </div>
           </div>
   </>;
@@ -79,7 +83,7 @@ export default async function Watch({ params, searchParams }: { params: Promise<
       <p className="mb-2">{back}</p>
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
         <section className="min-w-0">
-          {safe && play.kind !== "link" ? <LessonPlayer key={now.key} kind={play.kind} src={play.src} captions={subs ? `/api/captions/${now.key}` : null} title={now.title} start={start} next={next ? go(next) : null}
+          {safe && play.kind !== "link" ? <LessonPlayer key={now.key} kind={play.kind} src={play.src} captions={subs ? `/api/captions/${now.key}` : null} title={now.title} start={start} lock={lock} furthest={furthest} next={next ? go(next) : null}
               track={enrolment ? { courseId: course.id, slug, lesson: now.key } : null} notes={notes ?? []} doubts={doubts}>{info}</LessonPlayer>
             : <><div className="grid aspect-video place-items-center rounded-xl bg-navy p-6 text-center text-white"><div><p className="font-semibold">This video plays on its own site.</p>
                 {safe ? <a className="btn mt-4 bg-white text-navy" href={play.src} target="_blank" rel="noopener">Open the video ↗</a> : <p className="mt-2 text-sm text-white/70">The link is missing. Ask your trainer to add it again.</p>}</div></div>{info}</>}

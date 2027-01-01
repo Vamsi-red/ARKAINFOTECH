@@ -1513,14 +1513,14 @@ isOneToOne: false
                   ]
                 },"lesson_progress": {
                   Row: {
-                    "at": string,"bookmarked": boolean,"course_id": string,"lesson": string,"position": number,"seconds": number,"student_id": string
+                    "at": string,"bookmarked": boolean,"course_id": string,"furthest": number,"lesson": string,"position": number,"seconds": number,"student_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "at"?: string,"bookmarked"?: boolean,"course_id": string,"lesson": string,"position"?: number,"seconds"?: number,"student_id": string
+                    "at"?: string,"bookmarked"?: boolean,"course_id": string,"furthest"?: number,"lesson": string,"position"?: number,"seconds"?: number,"student_id": string
                   }
                   Update: {
-                    "at"?: string,"bookmarked"?: boolean,"course_id"?: string,"lesson"?: string,"position"?: number,"seconds"?: number,"student_id"?: string
+                    "at"?: string,"bookmarked"?: boolean,"course_id"?: string,"furthest"?: number,"lesson"?: string,"position"?: number,"seconds"?: number,"student_id"?: string
                   }
                   Relationships: [
                     {

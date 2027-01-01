@@ -22,3 +22,6 @@ export function playerFor(url: string): Player {
 
 // Plays in our own <video> (an uploaded file or a link to a video file): the only lessons that can carry our subtitles.
 export const ownPlayer = (r: { url: string | null; file_path: string | null }) => !!r.file_path || (!!r.url && playerFor(r.url).kind === "video");
+
+// Players that tell our page where the video is, so skipping ahead can be stopped: our own <video>, YouTube, Vimeo and Bunny.
+export const tracksTime = (p: Player) => p.kind === "video" || /^https:\/\/(www\.youtube(-nocookie)?\.com|player\.vimeo\.com|(player|iframe)\.mediadelivery\.net)\//.test(p.src);

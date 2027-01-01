@@ -143,3 +143,11 @@ export const classOn = (s: { starts_at: string; minutes: number; cancelled_at: s
 
 // Students can rate a class for this many days after it starts.
 export const RATE_CLASS_DAYS = 14;
+
+// How far a student has really watched a video: what the player says, but never faster than about 2.5x real time since
+// the last report (speeds up to 2x are fine), so a skipped-to end doesn't count. Seconds; `cur` = what we had.
+export const reached = (cur: { furthest: number; at: string } | null, claimed: number, now = Date.now()) => {
+  const had = cur?.furthest ?? 0, c = Math.max(0, Math.min(86400, Math.floor(Number(claimed)) || 0));
+  const since = cur ? Math.max(0, (now - Date.parse(cur.at)) / 1000) : 0;
+  return Math.max(had, Math.min(c, Math.floor(had + since * 2.5 + 15)));
+};

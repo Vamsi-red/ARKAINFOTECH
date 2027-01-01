@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { byModule } from "./lms-core";
+import { playerFor, tracksTime } from "./video";
+import { bunnyOn } from "./bunny";
 
 export type Lesson = { key: string; title: string; module: string | null; url: string | null; file_path: string | null; bunny_id: string | null; body: string | null; summary: string | null; starts_at: string | null };
 
@@ -20,4 +22,12 @@ export async function lessonsOf(db: SupabaseClient<Database>, courseId: string, 
   ];
   const groups = byModule(all), lessons = groups.flatMap((g) => g.lessons);
   return { lessons, groups, keys: lessons.map((l) => l.key) };
+}
+
+// A lesson whose video reports where it is: it counts as watched only once played to the end (no ticking it off by hand).
+export async function playedOnly(db: SupabaseClient<Database>, key: string) {
+  const l = key.startsWith("s-")
+    ? (await db.from("class_sessions").select("url:recording_url").eq("id", key.slice(2)).maybeSingle()).data
+    : (await db.from("course_resources").select("url, file_path, bunny_id").eq("id", key).maybeSingle()).data;
+  return !!l && ((("file_path" in l && !!l.file_path) || ("bunny_id" in l && !!l.bunny_id && bunnyOn())) || (!!l.url && tracksTime(playerFor(l.url))));
 }

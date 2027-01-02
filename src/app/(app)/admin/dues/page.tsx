@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { decideCash } from "@/app/actions/sales";
 import WhatsAppPicker from "@/components/app/WhatsAppPicker";
 import { dayLabel } from "@/lib/periods";
+import { feeLinks } from "@/lib/register";
 
 export const metadata: Metadata = { title: "Fee dues" };
 const plus = (d: string, n: number) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
@@ -19,10 +20,14 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ o
   const { data: cash } = await db.from("cash_logs").select("*").eq("status", "pending").order("created_at");
   const ppl = cash?.length ? (await db.from("profiles").select("id, full_name").in("id", [...new Set(cash.flatMap((c) => [c.student_id, c.logged_by ?? ""]).filter(Boolean))])).data ?? [] : [];
   const nm = (id: string | null) => ppl.find((p) => p.id === id)?.full_name ?? "-";
-  const [{ data }, msg] = await Promise.all([
+  const [{ data }, msg, regs] = await Promise.all([
     db.from("instalments").select("id, amount, due_on, course_id, note, student_id, profiles!instalments_student_id_fkey(full_name, email, phone), courses(title)").is("payment_id", null).order("due_on").limit(500),
     messageContext(),
+    feeLinks(),
   ]);
+  // registrations paid in parts: still locked first, then fully paid in the last 90 days
+  const since = new Date(Date.parse(todayIST()) - 90 * 864e5).toISOString(), locked = regs.filter((r) => !r.open), done = regs.filter((r) => r.open && r.parts > 1 && r.lastPaid >= since);
+  const who = regs.length ? (await db.from("profiles").select("id, full_name, email").in("id", [...new Set(regs.map((r) => r.studentId))])).data ?? [] : [];
   const rows = data ?? [], today = todayIST(), week = plus(today, 7);
   const groups = [
     { t: "Overdue", tone: "text-red-700", r: rows.filter((d) => d.due_on < today) },
@@ -41,6 +46,15 @@ export default async function Dues({ searchParams }: { searchParams: Promise<{ o
           <div className="flex gap-3">{(["confirm", "reject"] as const).map((d) => <form key={d} action={decideCash}><input type="hidden" name="id" value={c.id} />
             <button name="decision" value={d} className={d === "confirm" ? "btn !py-2" : "text-sm text-red-600 underline"}>{d === "confirm" ? "Confirm received" : "Not received"}</button></form>)}</div></li>)}</ul></section> : null}
       <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">{groups.map((g) => <Stat key={g.t} label={g.t} value={paise(sum(g.r))} hint={`${g.r.length} instalment${g.r.length === 1 ? "" : "s"}`} />)}</div>
+      {locked.length || done.length ? <section className="card mb-6 overflow-x-auto p-0"><h2 className="px-5 pt-5 font-bold text-navy">Registrations paid in parts</h2>
+        <p className="muted px-5 text-sm">{locked.length} locked until the rest is paid ({paise(locked.reduce((a, r) => a + r.balance, 0))} to come) · {done.length} fully paid in the last 90 days. Amounts before GST.</p>
+        <table className="table mt-2"><thead><tr><th>Student</th><th>Course</th><th>Listed</th><th>Agreed</th><th>Paid</th><th>Balance</th><th>Course access</th></tr></thead>
+          <tbody>{[...locked, ...done].map((r) => { const p = who.find((x) => x.id === r.studentId); return (
+            <tr key={r.code}><td>{isAdmin ? <a className="font-semibold text-navy hover:underline" href={`/admin/students/${r.studentId}`}>{p?.full_name || p?.email}</a> : <span className="font-semibold text-navy">{p?.full_name || p?.email}</span>}<p className="muted text-xs">link {r.code}</p></td>
+              <td>{r.titles.join(", ")}</td><td>{paise(r.list)}</td><td>{paise(r.fee)}</td><td>{paise(r.paid)}</td>
+              <td className={r.balance ? "font-semibold text-amber-800" : undefined}>{paise(r.balance)}</td>
+              <td>{r.open ? <span className="pill bg-emerald-50 text-emerald-700">Open · fully paid</span> : <span className="pill bg-amber-50 text-amber-800">Locked</span>}</td></tr>); })}</tbody></table>
+      </section> : null}
       {groups.map((g) => g.r.length ? (
         <section key={g.t} className="card mb-6 overflow-x-auto p-0"><h2 className={`px-5 pt-5 font-bold ${g.tone}`}>{g.t}</h2>
           <table className="table mt-2"><thead><tr><th>Due</th><th>Student</th><th>Course</th><th>Amount</th><th></th></tr></thead>

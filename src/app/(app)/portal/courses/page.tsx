@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import FeeStatus from "@/app/(app)/portal/FeeStatus";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { accessOpen } from "@/lib/lms-core";
@@ -20,6 +21,7 @@ export default async function MyCourses() {
   return (
     <>
       <PageTitle title="My courses" sub="Your courses and how far along you are. Open a course for attendance, assignments and classes."><a className="btn-ghost" href="/portal/browse">Browse more courses</a></PageTitle>
+      <FeeStatus studentId={profile.id} />
       <LockedCourses locked={locked} />
       {data?.length ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.map((e) => e.courses && (

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import FeeStatus from "@/app/(app)/portal/FeeStatus";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Empty, Flash, PageTitle, Status, paise, when } from "@/components/app/ui";
@@ -23,6 +24,7 @@ export default async function Payments({ searchParams }: { searchParams: Promise
     <>
       <PageTitle title="Payments & enrolments" sub="Your payment history and enrolment record." />
       <Flash ok={sp.ok} error={sp.error} />
+      <FeeStatus studentId={profile.id} />
       {dues?.length ? <section className="card mb-6"><h2 className="mb-3 font-bold text-navy">Upcoming fee instalments</h2>
         <ul className="divide-y divide-line">{dues.map((d) => <li key={d.id} className="flex flex-wrap justify-between gap-2 py-2.5 text-sm"><span>{d.courses?.title}</span><span><b>{paise(d.amount)}</b> due {when(d.due_on + "T12:00:00+05:30").split(",")[0]}{/^Balance · link [A-Z0-9]+$/.test(d.note ?? "") ? <a className="ml-3 font-semibold text-brand-600 underline" href={`/enrol/${d.note!.slice(15)}`}>Pay online</a> : null}</span></li>)}</ul>
         <p className="muted mt-3 text-xs">Pay by UPI or bank transfer as agreed and send the reference to Arka on WhatsApp. Your receipt appears here once it&apos;s recorded.</p></section> : null}

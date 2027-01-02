@@ -1,5 +1,6 @@
 import { referralCode, referralLink, referralRule } from "@/lib/referrals";
 import type { Metadata } from "next";
+import FeeStatus from "@/app/(app)/portal/FeeStatus";
 import { requireStudent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { Empty, Flash, PageTitle, Stat, inr, paise, when } from "@/components/app/ui";
@@ -63,6 +64,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageTitle title={`Hi ${profile.full_name.split(" ")[0] || "there"}`} sub="Your classes, work due and learning, in one place." />
+      <FeeStatus studentId={profile.id} />
       <Flash ok={sp.welcome ? "Your account is ready. Pick a course to get started." : sp.ok} />
       {overdue.length ? <a href="/portal/payments" className="mb-4 block rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{paise(overdue.reduce((a, d) => a + d.amount, 0))} of your fee is overdue since {niceDay(overdue[0].due_on)}. <b className="underline">Pay now</b></a> : null}
       {next ? (

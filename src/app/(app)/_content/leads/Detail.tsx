@@ -19,7 +19,7 @@ import { acceptPaidAsFull, decideLink, logCall, meetLead, switchVersion } from "
 import { plainTitle } from "@/lib/branches";
 import { isOpen, leadNo, MEETING_KINDS, STAGES, stageLabel } from "@/lib/stages";
 import { meetingInput, meetingWhen, PRIORITY } from "@/lib/work";
-import { CALL_OUTCOMES, SCORE_TONE, SOURCES, leadScore } from "@/lib/sales-team";
+import { CALL_OUTCOMES, SCORE_TONE, SOURCES, getRules, leadScore } from "@/lib/sales-team";
 import { dayLabel } from "@/lib/periods";
 
 export const metadata: Metadata = { title: "Lead" };
@@ -37,10 +37,10 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
   ]);
   if (!e) notFound();
   // lead access is already checked by RLS above; links have no policies, so read them with the admin client
-  const [{ templates, vars }, { data: regLinks }, { data: allCourses }, { data: calls }] = await Promise.all([messageContext(),
+  const [{ templates, vars }, { data: regLinks }, { data: allCourses }, { data: calls }, { discount_pct }] = await Promise.all([messageContext(),
     createAdminClient().from("registration_links").select("*").eq("enquiry_id", e.id).order("created_at", { ascending: false }).limit(10),
     sb.from("courses").select("id, title, fee").eq("published", true).order("sort_order"),
-    createAdminClient().from("call_logs").select("outcome, note, created_at").eq("enquiry_id", e.id).order("created_at", { ascending: false }).limit(8)]);
+    createAdminClient().from("call_logs").select("outcome, note, created_at").eq("enquiry_id", e.id).order("created_at", { ascending: false }).limit(8), getRules()]);
   const [{ data: owners }, { data: meetings }] = await Promise.all([
     createAdminClient().from("change_log").select("at, actor_name, diff").eq("table_name", "enquiries").eq("row_id", e.id).contains("changed", ["owner_id"]).order("id").limit(50),
     createAdminClient().from("meetings").select("id, title, starts_at, minutes, place, agenda, notes, created_by").eq("enquiry_id", e.id).order("starts_at", { ascending: false }).limit(20)]);
@@ -132,8 +132,9 @@ export default async function Lead({ params, searchParams, base }: { params: Pro
                   <label key={c.id} className="flex items-start gap-2 text-sm"><input type="checkbox" name="course_ids" value={c.id} defaultChecked={c.id === e.course_id} className="mt-1" />
                     <span>{c.title} <span className="text-slate-400">· {rupee(c.fee * 100)}</span></span></label>))}</div></fieldset>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block"><span className="label">Total agreed fee (₹, before GST)</span><input className="input" name="fee" type="number" min={1} step="1" required placeholder="e.g. 15000" defaultValue={e.courses?.fee || undefined} /></label>
-                <label className="block"><span className="label">Minimum per payment (₹, optional)</span><input className="input" name="min" type="number" min={1} step="1" placeholder="e.g. 2000 (blank = any amount)" /></label>
+                <label className="block"><span className="label">Total agreed fee (₹, before GST)</span><input className="input" name="fee" type="number" min={1} step="1" required placeholder="e.g. 15000" defaultValue={e.courses?.fee || undefined} />
+                  {discount_pct ? <span className="muted mt-1 block text-xs">Up to {discount_pct}% below the listed fee{e.courses?.fee ? ` (lowest ${rupee(Math.ceil(e.courses.fee * (100 - discount_pct)))} for ${plainTitle(e.courses.title)})` : ""}. Lower needs a team lead or admin to approve. Once sent, the fee can&apos;t be changed.</span> : null}</label>
+                <label className="block"><span className="label">Minimum per payment (₹, optional)</span><input className="input" name="min" type="number" min={1} step="1" placeholder="blank = ₹1,000 first, then any" /></label>
                 <label className="block"><span className="label">Balance due by (optional)</span><input className="input" name="due_on" type="date" /></label>
                 <label className="block"><span className="label">Link valid for (until the first payment)</span><select className="input" name="days" defaultValue="7">{[1, 3, 7, 14, 30].map((d) => <option key={d} value={d}>{d} day{d === 1 ? "" : "s"}</option>)}</select></label>
               </div>

@@ -4,16 +4,16 @@ import { redirect } from "next/navigation";
 import { z } from "@/lib/zod-friendly";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { requireLeadsWrite } from "@/lib/auth";
+import { requireLeadsWrite, requireOps } from "@/lib/auth";
 import { createOrder, paymentsOpenFor, publicKeyId, verifyPaymentSignature } from "@/lib/razorpay";
-import { markOrderPaid } from "@/lib/payments";
+import { markOrderPaid, syncBalance } from "@/lib/payments";
 import { mergeRepeat } from "@/lib/hot-lead";
 import { pickOwner } from "@/lib/assign";
 import { getAttribution } from "@/lib/attribution";
 import { HUMAN_ERROR, isHuman } from "@/lib/turnstile";
 import { getRules } from "@/lib/sales-team";
 import { adminInbox, sendEmail, siteUrl } from "@/lib/email";
-import { linkPaid, newLinkCode, openLink, studentFor, ticketFor, ticketOk } from "@/lib/register";
+import { feeLinks, linkPaid, newLinkCode, openLink, studentFor, ticketFor, ticketOk } from "@/lib/register";
 import { MIN_ENROL, gstOn } from "@/lib/gst";
 import { STAGE_LABEL } from "@/lib/stages";
 
@@ -192,3 +192,51 @@ export async function cancelRegLink(form: FormData) {
   revalidatePath(`${base}/enquiries/${id}`);
   redirect(`${base}/enquiries/${id}?ok=${encodeURIComponent("Link cancelled.")}#reg-links`);
 }
+
+/* ---------- Operations: agreed fee for students who enrolled before agreed fees existed ---------- */
+
+// Set (Operations, once) or change (admin) the agreed fee of a course a student already has. It becomes an enrol link in their
+// name: their earlier payments for the course count towards it, and the rest replaces the course's unpaid instalments as one
+// balance they can pay online. They keep the course meanwhile. Like sales links, more than the set % below the listed fee is
+// for an admin only. approved_by = the admin who last changed it (the page shows who set and who changed it).
+export async function setAgreedFee(form: FormData) {
+  const { profile, isAdmin } = await requireOps();
+  const sid = String(form.get("student_id") ?? ""), cid = String(form.get("course_id") ?? ""), back = "/operations/fees";
+  const fee = Math.round(Number(form.get("fee")) * 100), due = String(form.get("due_on") ?? "");
+  const no = (m: string): never => redirect(`${back}?error=${encodeURIComponent(m)}#s-${sid}`);
+  if (!z.uuid().safeParse(sid).success || !z.uuid().safeParse(cid).success) redirect(back);
+  if (!(fee >= 100 && fee <= 10_000_000_00)) no("Enter the agreed fee in rupees.");
+  if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) no("Pick a valid due date.");
+  const db = createAdminClient();
+  const [{ data: enr }, { data: course }, { data: s }] = await Promise.all([
+    db.from("enrolments").select("id").eq("student_id", sid).eq("course_id", cid).eq("status", "active").maybeSingle(),
+    db.from("courses").select("fee").eq("id", cid).maybeSingle(),
+    db.from("profiles").select("full_name, email, phone").eq("id", sid).maybeSingle(),
+  ]);
+  if (!enr || !course || !s) no("This student doesn't have this course.");
+  const had = (await feeLinks(sid)).find((l) => l.courseIds.length === 1 && l.courseIds[0] === cid);
+  if (had && !isAdmin) no("The agreed fee is already set. Only an admin can change it.");
+  const { discount_pct } = await getRules(), list = course!.fee * 100;
+  if (!isAdmin && discount_pct > 0 && list > 0 && fee < list * (1 - discount_pct / 100)) no(`That's more than ${discount_pct}% below the listed fee. Ask an admin to set it.`);
+  let code = had?.code ?? "";
+  if (had) await db.from("registration_links").update({ fee, approved_by: profile.id, approval: "approved", due_on: due || null }).eq("code", code);
+  else {
+    code = newLinkCode();
+    const { data: lead } = await db.from("enquiries").select("id").eq("student_id", sid).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const { error } = await db.from("registration_links").insert({ code, enquiry_id: lead?.id ?? null, name: s!.full_name, email: s!.email, phone: s!.phone, course_ids: [cid], fee,
+      due_on: due || null, created_by: profile.id, expires_at: new Date(Date.now() + 2 * 365 * 86400_000).toISOString() });
+    if (error) no("Could not save the fee. Please try again.");
+    // payments they already made for this course count towards it (ponytail: a payment for several courses at once is left out)
+    const { data: old } = await db.from("payments").select("id, course_ids").eq("student_id", sid).eq("course_id", cid).eq("status", "paid").eq("renewal", false).is("link_code", null);
+    const ids = (old ?? []).filter((p) => (p.course_ids?.length ?? 1) <= 1).map((p) => p.id);
+    if (ids.length) await db.from("payments").update({ link_code: code }).in("id", ids);
+  }
+  const paid = await linkPaid(code), left = Math.max(0, fee - paid);
+  const { data: last } = await db.from("payments").select("id").eq("link_code", code).eq("status", "paid").order("paid_at", { ascending: false }).limit(1).maybeSingle();
+  await db.from("instalments").delete().eq("student_id", sid).eq("course_id", cid).is("payment_id", null); // one balance instead of the old plan
+  await db.from("registration_links").update({ payment_id: left ? null : last?.id ?? null }).eq("code", code);
+  if (left) await syncBalance(sid, cid, code, left, due || null, last?.id ?? "");
+  revalidatePath(back);
+  redirect(`${back}?ok=${encodeURIComponent(`Agreed fee ₹${(fee / 100).toLocaleString("en-IN")} saved for ${s!.full_name || s!.email}: paid ₹${(paid / 100).toLocaleString("en-IN")}, ${left ? `balance ₹${(left / 100).toLocaleString("en-IN")} (they see it in their portal and can pay online)` : "fully paid"}.`)}#s-${sid}`);
+}
+

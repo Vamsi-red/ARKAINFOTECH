@@ -45,24 +45,32 @@ export async function openLink(code: string) {
   return { ...data, paid, balance, min: Math.min(paid ? data.min_amount ?? 100 : Math.max(MIN_ENROL, data.min_amount ?? 0), balance) };
 }
 
-// Enrol links with at least one payment: listed price, agreed fee, paid (before GST) and whether the course is open yet.
-// For one student's portal, or (no student) the latest 300 for Dues. Paise throughout.
-export type FeeLink = { code: string; studentId: string; courseIds: string[]; titles: string[]; list: number; fee: number; paid: number; balance: number; open: boolean; lastPaid: string; parts: number };
+// Agreed fees: enrol links with a payment or an open balance (existing students' fees set on Operations > Student fees have
+// no payment yet). Listed price, agreed fee, paid (before GST), fully paid or not, and whether the student already has the
+// course (existing students keep access while they pay). For one student's portal, or (no student) the latest 300. Paise.
+export type FeeLink = { code: string; studentId: string; courseIds: string[]; titles: string[]; list: number; fee: number; paid: number; balance: number; open: boolean; enrolled: boolean; lastPaid: string; parts: number };
 export async function feeLinks(studentId?: string): Promise<FeeLink[]> {
   const db = createAdminClient();
   let q = db.from("payments").select("link_code, student_id, amount, gst_amount, paid_at").eq("status", "paid").not("link_code", "is", null).order("paid_at", { ascending: false }).limit(2000);
-  if (studentId) q = q.eq("student_id", studentId);
-  const { data: pays } = await q;
-  const codes = [...new Set((pays ?? []).map((p) => p.link_code!))].slice(0, 300);
+  let d = db.from("instalments").select("student_id, note").is("payment_id", null).like("note", "Balance · link %");
+  if (studentId) { q = q.eq("student_id", studentId); d = d.eq("student_id", studentId); }
+  const [{ data: pays }, { data: dues }] = await Promise.all([q, d]);
+  const owner = new Map((dues ?? []).map((x) => [x.note!.slice(15), x.student_id]));
+  const codes = [...new Set([...(pays ?? []).map((p) => p.link_code!), ...owner.keys()])].slice(0, 300);
   if (!codes.length) return [];
   const { data: links } = await db.from("registration_links").select("code, course_ids, fee, payment_id").in("code", codes);
-  const { data: cs } = await db.from("courses").select("id, title, fee").in("id", [...new Set((links ?? []).flatMap((l) => l.course_ids))]);
+  const who = [...new Set([...(pays ?? []).map((p) => p.student_id), ...owner.values()])];
+  const [{ data: cs }, { data: enr }] = await Promise.all([
+    db.from("courses").select("id, title, fee").in("id", [...new Set((links ?? []).flatMap((l) => l.course_ids))]),
+    db.from("enrolments").select("student_id, course_id").eq("status", "active").in("student_id", who),
+  ]);
   return codes.map((code) => {
-    const l = (links ?? []).find((x) => x.code === code), mine = (pays ?? []).filter((p) => p.link_code === code);
-    if (!l) return null;
+    const l = (links ?? []).find((x) => x.code === code), mine = (pays ?? []).filter((p) => p.link_code === code), sid = mine[0]?.student_id ?? owner.get(code);
+    if (!l || !sid) return null;
     const paid = mine.reduce((a, p) => a + p.amount - p.gst_amount, 0), picked = l.course_ids.map((id) => cs?.find((c) => c.id === id));
-    return { code, studentId: mine[0].student_id, courseIds: l.course_ids, titles: picked.map((c) => c?.title ?? "Course"), list: picked.reduce((a, c) => a + (c?.fee ?? 0) * 100, 0),
-      fee: l.fee, paid, balance: Math.max(0, l.fee - paid), open: !!l.payment_id || paid >= l.fee, lastPaid: mine[0].paid_at ?? "", parts: mine.length };
+    return { code, studentId: sid, courseIds: l.course_ids, titles: picked.map((c) => c?.title ?? "Course"), list: picked.reduce((a, c) => a + (c?.fee ?? 0) * 100, 0),
+      fee: l.fee, paid, balance: Math.max(0, l.fee - paid), open: !!l.payment_id || paid >= l.fee,
+      enrolled: l.course_ids.every((c) => (enr ?? []).some((e) => e.student_id === sid && e.course_id === c)), lastPaid: mine[0]?.paid_at ?? "", parts: mine.length };
   }).filter((x): x is FeeLink => !!x);
 }
 
